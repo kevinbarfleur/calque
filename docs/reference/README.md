@@ -9,12 +9,12 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
 <!-- reference:pages -->
 | Page | What it lists | Entries |
 | --- | --- | --- |
-| [cli.md](cli.md) | the agents' command line, `levelsmith.py`, with its whole help | 77 commands |
+| [cli.md](cli.md) | the agents' command line, `levelsmith.py`, with its whole help | 80 commands |
 | [remote.md](remote.md) | the game's remote, the HTTP API a running game serves | 39 routes |
 | [http.md](http.md) | the core's HTTP API, which the application reads | 33 routes |
 | [app.md](app.md) | the application's commands, the same for a click, a chord and `appctl` | 74 commands |
 | [appctl.md](appctl.md) | `appctl`, which drives a running application | 35 commands |
-| [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 69 tools |
+| [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 70 tools |
 | [coverage.md](coverage.md) | the entries no automated proof exercises | 0 today |
 <!-- /reference:pages -->
 
@@ -101,7 +101,9 @@ Run them from the game repository with `python -X utf8 -B experiences/levelsmith
 2. Make the change, start the game again, and `ls game captures dir=C:/.../after`.
 3. `ls compare C:/.../before C:/.../after --out board.png`: which views changed, how much and where, most changed first, and a board for the person.
    To read one spot closely: `ls zoom <capture> --at x,y --with <the other capture>`: the same box of each, enlarged pixel for pixel, so a slit one pixel wide stays sharp.
-4. To replay a walk on the version before without copying anything over the sources, keep the place's folder before the change and start it in the place's stead: `ls game start <place> --scene <kept folder>` (`game state` says `scene_file`).
+4. To replay a walk on the version before without copying anything over the sources: `ls keep <place> --label "before ..."` before the change, then `ls game start <place> --scene <its id>` (`game state` says `scene_file`); a folder kept by hand works too.
+   `ls kept <place>` lists the versions and which one the place is now, `ls kept <place> <id>` the files that differ, and `ls restore <place> <id>` puts the place back byte for byte, the place as it was kept first so that another restore undoes it.
+   Files are stored once by digest: a version that only changed `lieu.scn` costs `lieu.scn`.
 5. When the image may depend on the way in (the shadow atlas keeps a history): `ls game arrive dir=... stations=[5] from=[0,3]`, then compare the `from-NN` folders.
 
 ### Try a layout before writing it
@@ -193,6 +195,7 @@ Every other command works the same in a folder with no repository, a local one o
 | `epreuves/livrables_proof.py`, `compare_proof.py`, `style_proof.py`, `paires_proof.py` | deliverables, image comparison, styles, blind pairs | nothing running |
 | `epreuves/target_proof.py` | the reference PC's estimate, the stations a sweep measures again, the watch over a measure | nothing running |
 | `epreuves/film_proof.py` | `game film`'s client (a long walk in legs, its jumps across the joints) and the command line's arguments | nothing running |
+| `epreuves/keep_proof.py` | the versions of a made-up place: keep, keep unchanged, what a second version stores, the list and the differences, a restore byte for byte and its undo, the refusals | nothing running |
 | `epreuves/zoom_proof.py` | `zoom` on made-up captures: the same box in each, a one-pixel slit kept sharp, the box kept inside the image, its refusals | nothing running |
 | `epreuves/version_proof.py` | `version` in throwaway folders: init, saves of some paths, the log, publish as a dry run, sync against a bare repository standing for GitHub (push, pull, diverged), and the same with git off the PATH | git, nothing running |
 

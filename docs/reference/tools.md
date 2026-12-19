@@ -79,6 +79,7 @@ Each is listed with the first paragraph it says of itself; a tool that says noth
 | `atelier.mjs` | Exercise the scene panel of the Atelier (Outliner, critics, changes, Diff, Revert) in headless Edge. Needs a running Atelier and a headless Edge with --remote-debugging-port (see experiences/levelsmith/README.md, "Épreuves"). The page sends the player's token itself, so the run speaks as the player: use a throwaway scene. |
 | `compare_proof.py` | Proof of `levelsmith.py compare` (compare.py) on made-up captures, without Godot: run it after any change to it. |
 | `film_proof.py` | Proof of the game commands' client against a made-up game, without Godot: `game film` (remote.film, remote._film_walk), a walk the game refuses as too long filmed leg by leg and joined, jumps still found across the joints; and the command line's arguments (remote.parse_args). Run it after any change to film, _film_walk, film_jumps or parse_args. |
+| `keep_proof.py` | Proof of the versions of a place (keep.py) on a made-up place in a temporary folder, without Godot. |
 | `livrables_proof.py` | Proof of the deliverables (livrables.py, `levelsmith.py deliver`, the Atelier's /api/deliverables), without Godot. |
 | `paires_proof.py` | Proof of the verdicts on a run and the blind pairs (noyau.verdict, next_pair, pair, pairs; the Atelier's /api/verdict, /api/pair/next, /api/pair and /api/pairs; `levelsmith.py pairs`), without Godot. |
 | `plan_proof.py` | Proof of a scene's plan seen from above (plan.py; the Atelier's GET /api/scenes/<name>/plan; `levelsmith.py plan`), without Godot. |

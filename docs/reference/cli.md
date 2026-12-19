@@ -48,6 +48,14 @@ Levelsmith application (Keep, Rework, Reject and a note).
     deliverables [place]          newest first, with their state: waiting, kept, rework, rejected
     deliverable <id>              one, whole, with its verdict and its folder
 
+Versions of a place (keep.py): a playable place's folder kept aside, compared and restored byte for byte; files stored
+once by digest, so a version that only changed lieu.scn costs lieu.scn. <place> may be family/name.
+    keep <place> [--label "..."]  keep the place as it is now: its id, files, size and what it newly stored
+    kept <place> [id]             the versions, newest first, which one the place is now; with an id, the files that differ
+    restore <place> <id>          put the place back as that version, verified; the place as it was is kept first, so
+                                  `restore <place> <kept_before>` undoes it. game start <place> --scene <id> plays a
+                                  version without restoring it
+
 Zones of the dédale (experiences/methode-dedale/<zone>/zone.json):
     apercu <zone> [--style doux_fleurs]
                                   the walkable preview before the stone (apercu.py, outils/apercu_dedale.ps1): the
@@ -103,7 +111,7 @@ Running game (remote.py, godot/levelsmith/remote/remote.gd): ask the game itself
                                   share is started as family/name
     game start <place | res://…> [--size 1280x720] [--limit 1800] [--gpu-profile]   (--limit in seconds;
                                   --gpu-profile: the renderer captures its timestamps, for game gpu_steps;
-                                  --scene <lieu.scn>: another version of the place's scene for this run only)
+                                  --scene <lieu.scn | folder | kept id>: another version of the place for this run only)
     game gpu_steps [frames=60]    the GPU time of each step of the renderer, largest first (needs --gpu-profile)
                                   run it on the private desktop, silent, until walkable (a few seconds); one per actor
     game list                     the games agents run, with their actor and port
@@ -243,11 +251,14 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `explain` | `socle.py` |
 | `game` | `activity.rs`, `client.rs`, `dock.rs`, `model.rs` and 3 more |
 | `history` | `lib.rs`, `socle.py` |
+| `keep` | `keep_proof.py` |
+| `kept` | `keep_proof.py` |
 | `list` | `socle.py` |
 | `pairs` | `paires_proof.py` |
 | `plan` | `plan_proof.py` |
 | `redo` | `socle.py` |
 | `render` | `socle.py` |
+| `restore` | `keep_proof.py` |
 | `revert` | `socle.py` |
 | `runs` | `socle.py` |
 | `scene` | `lib.rs` |
@@ -300,7 +311,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `game set` | remote route | `remote_proof.py` |
 | `game shadow_costs` | remote route | `remote_proof.py` |
 | `game speed` | remote route | `remote_proof.py` |
-| `game start` | the command line's own | `livrables_proof.py`, `remote_proof.py` |
+| `game start` | the command line's own | `keep_proof.py`, `livrables_proof.py`, `remote_proof.py` |
 | `game state` | remote route | `remote_proof.py` |
 | `game station` | remote route | `remote_proof.py` |
 | `game stations` | remote route | `remote_proof.py` |
