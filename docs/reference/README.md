@@ -175,7 +175,7 @@ Every other command works the same in a folder with no repository, a local one o
 
 1. `ls version status [root=<folder>]`: whether the folder is versioned, and its mode: `none`, `local`, `remote` or `github` (with `ahead` and `behind` once published).
 2. `ls version init`: a local repository, everything in a first commit, a `.gitignore` for Godot's caches when there is none; nothing leaves the machine.
-3. `ls version save message="..." paths=["experiences/levelsmith"]`: a commit of the paths named only, since other agents may be working in the same folder; `all=true` for everything. `ls version log` reads them back.
+3. `ls version save message="..." paths=["experiences/levelsmith"]`: a commit of the paths named only, since other agents may be working in the same folder; `all=true` for everything. `dry_run=true` lists what it would record first: a folder sweeps in every change made in it, another agent's work in progress too, so name the files themselves when one works there. `ls version log` reads them back.
 4. Only when the owner asks: `ls version publish [name=<repo>]` creates a private GitHub repository through `gh` and pushes to it (`dry_run=true` says what it would do); it refuses a file over 100 MB, which GitHub refuses.
 5. Then `ls version sync`: pushes the local commits, or brings the remote ones; when both sides moved it refuses (`DIVERGED`) and says how to bring them together.
 

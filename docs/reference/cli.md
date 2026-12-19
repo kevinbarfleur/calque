@@ -83,9 +83,10 @@ a folder with no repository, a local one or a published one. root=<folder> (defa
                                   local, remote or github (with ahead and behind once published)
     version init [message="..."]  make the folder a local repository and record it all in a first commit (a Godot
                                   .gitignore when there is none); nothing leaves the machine
-    version save message="..." paths=["experiences/levelsmith"] | all=true
+    version save message="..." paths=["experiences/levelsmith"] | all=true [dry_run=true]
                                   a local commit of the paths named (only them: others may be working in the folder),
-                                  or of everything
+                                  or of everything; dry_run lists what it would record: a folder sweeps in every
+                                  change made in it, another agent's too, so name the files when one works there
     version log [n=20] [paths=[...]]
                                   the last commits
     version publish [name=<repo>] [public=true] [dry_run=true]
