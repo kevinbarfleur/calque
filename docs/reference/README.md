@@ -14,7 +14,7 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
 | [http.md](http.md) | the core's HTTP API, which the application reads | 33 routes |
 | [app.md](app.md) | the application's commands, the same for a click, a chord and `appctl` | 74 commands |
 | [appctl.md](appctl.md) | `appctl`, which drives a running application | 35 commands |
-| [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 66 tools |
+| [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 67 tools |
 | [coverage.md](coverage.md) | the entries no automated proof exercises | 0 today |
 <!-- /reference:pages -->
 
@@ -76,7 +76,7 @@ Run them from the game repository with `python -X utf8 -B experiences/levelsmith
    Each link says its walked length, its rise and its lock; a link the walker may cut straight says `shortcut_m`; the stations the place has not built yet are counted.
    Read the image: the route's length against the target, the climbs, the gestures.
 2. Edit `zone.json`, then `ls apercu <zone>`: the walkable preview, without the stone, into `<zone>-apercu` (the dressed place is never touched), with the time of each step and the walk measured on the preview.
-3. `ls game start res://ateliers/dedale/<zone>-apercu/Visiter.tscn`, then `ls game stations`, `ls game station index=N`, `ls game screenshot path=... hud=false`, and `ls game stop`.
+3. `ls game start res://ateliers/dedale/<zone>-apercu/Visiter.tscn` (or a place's name; a name two families share is refused, `AMBIGUOUS_PLACE`, and started as `family/name`), then `ls game stations`, `ls game station index=N`, `ls game screenshot path=... hud=false`, and `ls game stop`.
 4. `ls plan <zone>` again: after the build, each link says `walked_m`, what the game's route really walked there, and the plan carries the route itself (`walked.path`).
 5. Only once the layout is right, the stone: `pwsh -NoProfile -File experiences/methode-dedale/outils/chaine_dedale.ps1 <zone>`, then `retoucher_tuiles.py` for the tiles a correction touched.
 
@@ -163,6 +163,7 @@ Never discard the answer of a command that moves the walker (`| Out-Null`): read
 
 1. On the version before a change: `ls game reach out=<before.json>` (start it with `ls game start <place> --scene <kept folder>` when the change is already made).
    One exploration on foot over the whole place, from every station: the matrix of walked lengths, the one-way links, the stuck places (no walk back to the home station).
+   The answer names first the stations no other reaches (`unreachable_from_all`), those that reach none (`reaches_none`), and apart the stations set in the air on purpose, an overview camera (`stations_off_floor`); over 20 stations the matrix is left out of the printed answer and kept whole in `out` (`matrix=true` prints it).
 2. Every stuck place is tried by the game's walker before it is reported: `walked_out` are the grid's mistakes; a `trap` is a place the walker walks into and cannot leave, with no gesture of the place near it (`gestures_near` names a drop, a ladder or a door within 3 m).
 3. On the version after: `ls game reach against=<before.json>`: the links lost, gained and much longer, and for each link lost the first step the walk refuses now along the old path, why (`rise`, `drop`, `no_floor`, `water`, `thick_volume`, `blocked`) and what it belongs to.
 4. `ls game holes`: the holes of the walk's floor inside the floor it reaches, each with `drawn_floor` (ground the eye sees and the foot does not find) and the nearest station; replay one with `ls game teleport` and `ls game walk`, and aim as the foot with `ls game raycast ... mask=walker`.
@@ -183,7 +184,7 @@ Every other command works the same in a folder with no repository, a local one o
 | Proof | What it exercises | Needs |
 | --- | --- | --- |
 | `native/check.ps1` | format, lint, every test of the application (units, contracts on recorded answers of the core, views, the coverage rule that every control declares its node and every command has a case on the control surface), then this reference | nothing running |
-| `epreuves/remote_proof.py` | every route of the game's remote through `levelsmith.py game`, on a real game (the mine), with what each changed, the weather, trials, selectors and their undo, and the display's hold; a route added to the game without a case fails it | a free machine: it refuses while another Godot runs or another program holds the GPU; about 2 minutes |
+| `epreuves/remote_proof.py` | every route of the game's remote through `levelsmith.py game`, on a real game (the mine), with what each changed, the weather, trials, selectors and their undo, and the display's hold; a route added to the game without a case fails it | a free machine: it refuses while another Godot runs or another program holds the GPU; `--shared` runs it beside another agent's Godot, every route checked and the measures kept as functional proofs only (never beside the player's game); about 2 to 4 minutes |
 | `epreuves/socle.py` | the scene core (revisions, conflicts, Undo and Redo, styles), the command line's verbs, the server's token and refusals, a render with its provenance | Godot for two renders |
 | `epreuves/plan_proof.py` | the plan of a study and of a zone: lengths, rises, locks, shortcuts, walked lengths, stations built, the image | nothing running |
 | `epreuves/apercu_proof.py` | the preview's command, its answer and its refusals | nothing running |

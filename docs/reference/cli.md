@@ -94,7 +94,8 @@ a folder with no repository, a local one or a published one. root=<folder> (defa
     version sync                  once published: push the local commits, or bring the remote ones
 
 Running game (remote.py, godot/levelsmith/remote/remote.gd): ask the game itself instead of writing a probe script.
-    game places                   the playable places (name, kind, stations, scene)
+    game places                   the playable places (name, family, kind, stations, scene); a name two families
+                                  share is started as family/name
     game start <place | res://…> [--size 1280x720] [--limit 1800] [--gpu-profile]   (--limit in seconds;
                                   --gpu-profile: the renderer captures its timestamps, for game gpu_steps;
                                   --scene <lieu.scn>: another version of the place's scene for this run only)
@@ -125,7 +126,7 @@ Running game (remote.py, godot/levelsmith/remote/remote.gd): ask the game itself
     game path from=<station or [x,y,z]> to=<station or [x,y,z]> [cell=0.5]
                                   the shortest path the walk can take between them, found in the game by the walk's
                                   own step rule; its points, walked length to each (along_m), or NO_PATH and how close it came
-    game reach [out=<file.json>] [against=<file.json>] [home=0] [cell=0.5]
+    game reach [out=<file.json>] [against=<file.json>] [home=0] [cell=0.5] [matrix=true]
                                   the walk's links between every pair of stations, explored once over the whole place:
                                   the matrix of walked lengths, the one-way links, the stuck places (no walk back to
                                   home), each tried by the game's walker (traps: it walks in and cannot get out); out
@@ -278,7 +279,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `game places` | the command line's own | `socle.py` |
 | `game quit` | remote route; call `game stop` instead, which sends it and clears the actor's session | `remote_proof.py` |
 | `game raycast` | remote route | `remote_proof.py` |
-| `game reach` | remote route | `remote_proof.py` |
+| `game reach` | remote route | `film_proof.py`, `remote_proof.py` |
 | `game remove` | remote route | `model.rs`, `remote_proof.py` |
 | `game routes` | the command line's own | `remote_proof.py` |
 | `game screenshot` | remote route | `remote_proof.py` |

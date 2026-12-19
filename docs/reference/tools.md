@@ -64,6 +64,7 @@ Each is listed with the first paragraph it says of itself; a tool that says noth
 | `planche_sols.py` | Ground bench, second study: eight compositions in the layered relief ground, three views each, and the ground the assembled places use today, from the walking view. |
 | `planche_style.py` | Style board: the same flora specimens in the game's current style and in a proposed one, side by side. |
 | `profiler_lieu.gd` | Where the frame time of a place goes. At each station given, the walker turns a full circle (60 frames, vertical sync off) once with everything shown, then once with each family of drawn things hidden in turn. A family is the shader that draws it (grass tufts, crops, bark and leaves of trees, ground, far ground...). Prints, per family, the GPU and CPU time it costs (all shown minus hidden), its lots and... |
+| `roches_polyhaven.py` | Scanned rock from Poly Haven (CC0) packed as the game's rock textures, for a trial against our own stone. |
 | `sol_roche.py` | Ground of the stone zones from the scanned grounds of Levelsmith (17 December 2026). |
 | `style_lieu.py` | Give a playable place a Levelsmith style, whatever its archetype (open place dressed from a scene, graph-first zone of experiences/methode-dedale, Cabinet place). |
 | `telecharger_sols.py` | Download ground materials from Poly Haven (CC0) for research: colour, height and normal (OpenGL) maps at 1k. |
