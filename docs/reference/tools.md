@@ -87,3 +87,4 @@ Each is listed with the first paragraph it says of itself; a tool that says noth
 | `style_proof.py` | Proof of the style switch over HTTP (the Atelier's POST /api/scenes/<name>/style), without Godot. |
 | `target_proof.py` | Proof of the reference PC's estimate (target_pc.py), of the stations a sweep measures again (remote._confirm_worst) and of the watch over a measure (remote._Watch), on made-up sweeps and processes, without Godot: run it after any change to them. |
 | `version_proof.py` | Proof of Levelsmith's versioning (version.py) through the command line, in throwaway folders: local first, a remote only when asked, and the rest of Levelsmith indifferent to whether there is a repository or git at all. |
+| `zoom_proof.py` | Proof of the close look at a spot (zoom.py) through the command line, on made-up captures, without Godot. |

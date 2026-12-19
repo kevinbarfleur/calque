@@ -33,6 +33,9 @@ Levelsmith command line: the agents' tools. Every command prints JSON, so an age
                                   [--all] [--max 24]
                                   two folders of captures (game captures) paired by name: which views changed, how
                                   much and where, most changed first, and a board before | after | change
+    zoom <image> --at x,y [--size 320x180] [--scale 3] [--with other.png ...] [--box x0,y0,x1,y1] [--out file.png]
+                                  a close look at one spot: the region around the pixel, enlarged pixel for pixel
+                                  (a slit one pixel wide stays sharp), beside the same region of the other captures
 
 Deliverables (livrables.py): what an agent hands over to the player at the end of a lot; the player judges it in the
 Levelsmith application (Keep, Rework, Reject and a note).
@@ -256,6 +259,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `undo` | `socle.py` |
 | `verdicts` | `socle.py` |
 | `version` | `version_proof.py` |
+| `zoom` | `zoom_proof.py` |
 
 `game <route>` passes any route of the game's remote through ([remote.md](remote.md)), its arguments as `key=value` (values read as JSON) or one JSON object.
 
