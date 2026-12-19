@@ -203,8 +203,10 @@ Running game (remote.py, godot/levelsmith/remote/remote.gd): ask the game itself
                                   play one as the player's E: the walker stands within its reach (a barrier from the
                                   side it opens from), then the game plays it; result, state after, walker; then
                                   game reach against=<file> says what the open lock gained
-    game teleport feet=[x,y,z] [heading_deg=90] [pitch_deg=0]
-                                  on the floor from 1 m above to 4 m under; else on_floor false and floors_in_column
+    game teleport feet=[x,y,z] [heading_deg=90] [pitch_deg=0] [step_m=0.3]
+                                  on the floor from 1 m above to 4 m under; else on_floor false and floors_in_column.
+                                  On a floor: can_step, and a step tried in eight headings by the walk's rule,
+                                  steps_open (rise) and steps_refused (why: rise, drop, no_floor, blocked...)
     game walk distance=3 [heading_deg=90 | direction=[x,z]]
                                   walk with the game's 8 cm steps; feet every 16 cm, distance gained, blocked or not
     game look heading_deg=90 [pitch_deg=-10]
