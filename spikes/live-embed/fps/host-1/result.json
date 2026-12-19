@@ -1,0 +1,60 @@
+{
+ "steps": [
+  {
+   "pid": 55888,
+   "cmd": [
+    "--path",
+    "C:\\Users\\kbarf\\Documents\\GitHub\\advanced-roguelike-prototype\\godot",
+    "--wid",
+    "3089316",
+    "--resolution",
+    "1452x869",
+    "--audio-driver",
+    "Dummy",
+    "--print-fps",
+    "--disable-vsync",
+    "res://ateliers/assemblage_tuiles/moulin-de-la-basse-vive/Visiter.tscn"
+   ],
+   "name": "launched",
+   "t": 0.016
+  },
+  {
+   "hwnd": 6296594,
+   "style": "0x86000000",
+   "exstyle": "0x10",
+   "owner": 3089316,
+   "name": "window found",
+   "t": 0.25
+  },
+  {
+   "to": "another application",
+   "name": "keyboard",
+   "t": 4.719
+  },
+  {
+   "printwindow_ok": true,
+   "name": "first picture",
+   "t": 4.75
+  },
+  {
+   "name": "time limit (interactive): closing the host as a user would",
+   "t": 45.031
+  },
+  {
+   "name": "host closed by the user",
+   "t": 45.078
+  },
+  {
+   "name": "godot closed",
+   "t": 45.719
+  }
+ ],
+ "checks": {
+  "owner_is_host": true,
+  "parent": 3089316,
+  "popup": true,
+  "child": false,
+  "taskbar_entry": false
+ },
+ "first_picture_s": 4.75
+}

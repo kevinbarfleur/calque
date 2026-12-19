@@ -1,0 +1,50 @@
+[package]
+name = "desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+# The control server's handler is an asynchronous trait.
+async-trait = "0.1"
+control = { path = "../control" }
+futures = "0.3"
+gpui-kit.workspace = true
+# Live: a place of the game running in Godot inside the window.
+live = { path = "../live" }
+log = "0.4"
+# Window captures for the control surface.
+png = "0.18"
+raw-window-handle = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The core service's client: discovery, the owned service, the contract.
+service = { path = "../service" }
+# The control server and the service's client run on a background runtime.
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+# The component gallery opens in the window (`gallery.open`).
+ui = { path = "../ui", features = ["gallery"] }
+
+[target.'cfg(windows)'.dependencies]
+# Window operations that never activate, captures of covered windows, memory figures.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+# The answers recorded from the real service, which the view tests read.
+fake-service = { path = "../fake-service" }
+# Headless windows for the view tests.
+gpui-kit = { workspace = true, features = ["test-support"] }
+# The coverage rule that reads the sources of the crates that draw the window.
+syn = { version = "2", features = ["full", "visit"] }
+tempfile = "3"
+# The view-test harness.
+ui = { path = "../ui", features = ["test-support", "gallery"] }

@@ -1,0 +1,32 @@
+[package]
+name = "fake-service"
+description = "Local stand-in for the Levelsmith core's service: replays answers recorded from the real one, for tests."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "fake_service"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fake-service"
+path = "src/main.rs"
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["server", "http1"] }
+hyper-util = { version = "0.1.21", features = ["tokio"] }
+# The images the fake serves in place of the renders it never recorded.
+png = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "io-util", "signal"] }
+
+[dev-dependencies]
+# The real client, to start the fake as an owned service. Never a normal
+# dependency: the fake serves recorded JSON and must not share decoding code
+# with the client it is testing.
+service = { path = "../service" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }

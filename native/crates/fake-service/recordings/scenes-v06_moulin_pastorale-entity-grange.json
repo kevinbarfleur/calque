@@ -1,0 +1,26 @@
+{
+ "id": "grange",
+ "name": "La grange",
+ "kind": "maison",
+ "at": [
+  -18,
+  -22
+ ],
+ "cap": 0.1,
+ "largeur": 10,
+ "profondeur": 7,
+ "h": 4.5,
+ "toit": 4.0,
+ "mur": [
+  0.52,
+  0.36,
+  0.24
+ ],
+ "couverture": [
+  0.66,
+  0.54,
+  0.3
+ ],
+ "matiere_mur": "bois",
+ "matiere_toit": "chaume"
+}

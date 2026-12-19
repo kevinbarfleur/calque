@@ -1,0 +1,5429 @@
+[
+ {
+  "t": "2026-12-18T05:29:00",
+  "actor": "Fil de l'outil",
+  "place": "g-creux-des-verriers",
+  "scene": "res://ateliers/dedale/g-creux-des-verriers/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 49.868,
+  "median_of_medians_ms": 12.365,
+  "worst": {
+   "frame_ms_p99": 49.868,
+   "id": "fraude",
+   "index": 14,
+   "name": "Vers la ville basse"
+  },
+  "stations": 17,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 50.6,
+  "rows": [
+   {
+    "index": 0,
+    "id": "sables",
+    "verdict": "between",
+    "frame_ms_median": 6.872,
+    "frame_ms_p99": 14.437,
+    "gpu_ms_median": 2.526,
+    "cpu_ms_median": 3.346,
+    "draw_calls": 1113.0,
+    "primitives": 6411647.0
+   },
+   {
+    "index": 1,
+    "id": "carrefour",
+    "verdict": "between",
+    "frame_ms_median": 6.696,
+    "frame_ms_p99": 12.318,
+    "gpu_ms_median": 2.452,
+    "cpu_ms_median": 3.156,
+    "draw_calls": 761.0,
+    "primitives": 4223027.0
+   },
+   {
+    "index": 2,
+    "id": "tete-du-puits",
+    "verdict": "between",
+    "frame_ms_median": 5.253,
+    "frame_ms_p99": 8.946,
+    "gpu_ms_median": 2.508,
+    "cpu_ms_median": 2.385,
+    "draw_calls": 499.0,
+    "primitives": 3805863.0
+   },
+   {
+    "index": 3,
+    "id": "balcon",
+    "verdict": "under_floor",
+    "frame_ms_median": 12.85,
+    "frame_ms_p99": 18.605,
+    "gpu_ms_median": 3.662,
+    "cpu_ms_median": 7.349,
+    "draw_calls": 4706.0,
+    "primitives": 19184033.0
+   },
+   {
+    "index": 4,
+    "id": "pied",
+    "verdict": "between",
+    "frame_ms_median": 12.365,
+    "frame_ms_p99": 16.218,
+    "gpu_ms_median": 3.811,
+    "cpu_ms_median": 7.006,
+    "draw_calls": 4106.0,
+    "primitives": 19595315.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.337,
+    "frame_ms_p99": 23.307,
+    "gpu_ms_median": 3.87,
+    "cpu_ms_median": 9.205,
+    "draw_calls": 5221.0,
+    "primitives": 21650132.0
+   },
+   {
+    "index": 6,
+    "id": "grande-salle",
+    "verdict": "between",
+    "frame_ms_median": 7.409,
+    "frame_ms_p99": 11.145,
+    "gpu_ms_median": 2.173,
+    "cpu_ms_median": 3.933,
+    "draw_calls": 1879.0,
+    "primitives": 9170939.0
+   },
+   {
+    "index": 7,
+    "id": "corniche",
+    "verdict": "between",
+    "frame_ms_median": 10.746,
+    "frame_ms_p99": 15.584,
+    "gpu_ms_median": 3.341,
+    "cpu_ms_median": 6.139,
+    "draw_calls": 3285.0,
+    "primitives": 17448283.0
+   },
+   {
+    "index": 8,
+    "id": "fours",
+    "verdict": "under_floor",
+    "frame_ms_median": 12.225,
+    "frame_ms_p99": 20.398,
+    "gpu_ms_median": 3.722,
+    "cpu_ms_median": 7.212,
+    "draw_calls": 4685.0,
+    "primitives": 20954830.0
+   },
+   {
+    "index": 9,
+    "id": "halte",
+    "verdict": "between",
+    "frame_ms_median": 6.888,
+    "frame_ms_p99": 13.096,
+    "gpu_ms_median": 2.712,
+    "cpu_ms_median": 3.593,
+    "draw_calls": 1232.0,
+    "primitives": 9303991.0
+   },
+   {
+    "index": 10,
+    "id": "reserve",
+    "verdict": "under_floor",
+    "frame_ms_median": 5.842,
+    "frame_ms_p99": 18.482,
+    "gpu_ms_median": 1.816,
+    "cpu_ms_median": 2.722,
+    "draw_calls": 843.0,
+    "primitives": 3874536.0
+   },
+   {
+    "index": 11,
+    "id": "perte",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.624,
+    "frame_ms_p99": 25.662,
+    "gpu_ms_median": 2.559,
+    "cpu_ms_median": 7.717,
+    "draw_calls": 928.0,
+    "primitives": 8961910.0
+   },
+   {
+    "index": 12,
+    "id": "lac",
+    "verdict": "under_floor",
+    "frame_ms_median": 22.337,
+    "frame_ms_p99": 35.499,
+    "gpu_ms_median": 3.295,
+    "cpu_ms_median": 10.588,
+    "draw_calls": 1567.0,
+    "primitives": 12102168.0
+   },
+   {
+    "index": 13,
+    "id": "chapelle",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.784,
+    "frame_ms_p99": 24.726,
+    "gpu_ms_median": 2.102,
+    "cpu_ms_median": 8.422,
+    "draw_calls": 1024.0,
+    "primitives": 4080577.0
+   },
+   {
+    "index": 14,
+    "id": "fraude",
+    "verdict": "under_floor",
+    "frame_ms_median": 35.601,
+    "frame_ms_p99": 49.868,
+    "gpu_ms_median": 4.889,
+    "cpu_ms_median": 22.207,
+    "draw_calls": 5816.0,
+    "primitives": 24300977.0
+   },
+   {
+    "index": 15,
+    "id": "porche",
+    "verdict": "under_floor",
+    "frame_ms_median": 14.035,
+    "frame_ms_p99": 20.783,
+    "gpu_ms_median": 1.916,
+    "cpu_ms_median": 5.742,
+    "draw_calls": 349.0,
+    "primitives": 2994473.0
+   },
+   {
+    "index": 16,
+    "id": "doline-verte",
+    "verdict": "under_floor",
+    "frame_ms_median": 31.164,
+    "frame_ms_p99": 45.983,
+    "gpu_ms_median": 4.319,
+    "cpu_ms_median": 17.849,
+    "draw_calls": 4826.0,
+    "primitives": 22130198.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T05:42:28",
+  "actor": "Fil de l'outil",
+  "place": "d-moutier",
+  "scene": "res://ateliers/dedale/d-moutier/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 32.725,
+  "median_of_medians_ms": 10.993,
+  "worst": {
+   "frame_ms_p99": 32.725,
+   "id": "galerie-haute",
+   "index": 10,
+   "name": "Galerie haute"
+  },
+  "stations": 22,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 49.7,
+  "rows": [
+   {
+    "index": 0,
+    "id": "gue",
+    "name": "Gué des Trois-Dalles (arrivée)",
+    "verdict": "under_floor",
+    "frame_ms_median": 18.332,
+    "frame_ms_p99": 23.213,
+    "gpu_ms_median": 17.202,
+    "cpu_ms_median": 2.734,
+    "draw_calls": 2473.0,
+    "primitives": 49632343.0
+   },
+   {
+    "index": 1,
+    "id": "parvis",
+    "name": "Parvis du Moutier",
+    "verdict": "between",
+    "frame_ms_median": 9.346,
+    "frame_ms_p99": 14.516,
+    "gpu_ms_median": 7.851,
+    "cpu_ms_median": 1.617,
+    "draw_calls": 1066.0,
+    "primitives": 21520460.0
+   },
+   {
+    "index": 2,
+    "id": "nef",
+    "name": "Nef sans voûte",
+    "verdict": "between",
+    "frame_ms_median": 10.246,
+    "frame_ms_p99": 14.059,
+    "gpu_ms_median": 8.818,
+    "cpu_ms_median": 2.067,
+    "draw_calls": 1184.0,
+    "primitives": 24542237.0
+   },
+   {
+    "index": 3,
+    "id": "cloitre",
+    "name": "Cloître noyé",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.584,
+    "frame_ms_p99": 19.132,
+    "gpu_ms_median": 10.328,
+    "cpu_ms_median": 1.978,
+    "draw_calls": 1220.0,
+    "primitives": 30648770.0
+   },
+   {
+    "index": 4,
+    "id": "source",
+    "name": "Les Trois-Dalles (la source)",
+    "verdict": "under_floor",
+    "frame_ms_median": 10.573,
+    "frame_ms_p99": 16.764,
+    "gpu_ms_median": 9.653,
+    "cpu_ms_median": 1.6,
+    "draw_calls": 1502.0,
+    "primitives": 34748314.0
+   },
+   {
+    "index": 5,
+    "id": "porche",
+    "name": "Porche de la résurgence",
+    "verdict": "between",
+    "frame_ms_median": 11.887,
+    "frame_ms_p99": 16.633,
+    "gpu_ms_median": 10.892,
+    "cpu_ms_median": 2.175,
+    "draw_calls": 1356.0,
+    "primitives": 34973924.0
+   },
+   {
+    "index": 6,
+    "id": "siphon",
+    "name": "Siphon (plus tard)",
+    "verdict": "between",
+    "frame_ms_median": 11.591,
+    "frame_ms_p99": 16.206,
+    "gpu_ms_median": 10.589,
+    "cpu_ms_median": 2.164,
+    "draw_calls": 1483.0,
+    "primitives": 38799590.0
+   },
+   {
+    "index": 7,
+    "id": "salle",
+    "name": "Salle des concrétions",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.856,
+    "frame_ms_p99": 17.959,
+    "gpu_ms_median": 10.868,
+    "cpu_ms_median": 1.882,
+    "draw_calls": 1455.0,
+    "primitives": 42199377.0
+   },
+   {
+    "index": 8,
+    "id": "puits-bas",
+    "name": "Fond du puits de la cloche",
+    "verdict": "between",
+    "frame_ms_median": 10.181,
+    "frame_ms_p99": 14.363,
+    "gpu_ms_median": 9.285,
+    "cpu_ms_median": 2.137,
+    "draw_calls": 1704.0,
+    "primitives": 35709153.0
+   },
+   {
+    "index": 9,
+    "id": "puits-haut",
+    "name": "Haut du puits",
+    "verdict": "between",
+    "frame_ms_median": 7.28,
+    "frame_ms_p99": 12.295,
+    "gpu_ms_median": 6.267,
+    "cpu_ms_median": 1.568,
+    "draw_calls": 1492.0,
+    "primitives": 39148286.0
+   },
+   {
+    "index": 10,
+    "id": "galerie-haute",
+    "name": "Galerie haute",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.111,
+    "frame_ms_p99": 32.725,
+    "gpu_ms_median": 9.945,
+    "cpu_ms_median": 2.201,
+    "draw_calls": 1383.0,
+    "primitives": 26470294.0
+   },
+   {
+    "index": 11,
+    "id": "fenetre",
+    "name": "Fenêtre sur le cirque",
+    "verdict": "between",
+    "frame_ms_median": 11.636,
+    "frame_ms_p99": 12.577,
+    "gpu_ms_median": 10.655,
+    "cpu_ms_median": 2.153,
+    "draw_calls": 1372.0,
+    "primitives": 33762879.0
+   },
+   {
+    "index": 12,
+    "id": "conduit",
+    "name": "Conduit du karst (plus tard)",
+    "verdict": "between",
+    "frame_ms_median": 12.159,
+    "frame_ms_p99": 16.495,
+    "gpu_ms_median": 11.212,
+    "cpu_ms_median": 2.347,
+    "draw_calls": 1646.0,
+    "primitives": 33741366.0
+   },
+   {
+    "index": 13,
+    "id": "fond-aven",
+    "name": "Fond de l'aven",
+    "verdict": "between",
+    "frame_ms_median": 12.028,
+    "frame_ms_p99": 13.403,
+    "gpu_ms_median": 11.092,
+    "cpu_ms_median": 1.988,
+    "draw_calls": 1573.0,
+    "primitives": 42353098.0
+   },
+   {
+    "index": 14,
+    "id": "aven-sortie",
+    "name": "Sortie de l'aven",
+    "verdict": "between",
+    "frame_ms_median": 12.13,
+    "frame_ms_p99": 16.333,
+    "gpu_ms_median": 11.208,
+    "cpu_ms_median": 1.977,
+    "draw_calls": 1203.0,
+    "primitives": 38434860.0
+   },
+   {
+    "index": 15,
+    "id": "belvedere",
+    "name": "Belvédère du cirque (sortie)",
+    "verdict": "between",
+    "frame_ms_median": 10.336,
+    "frame_ms_p99": 14.153,
+    "gpu_ms_median": 9.433,
+    "cpu_ms_median": 1.596,
+    "draw_calls": 1059.0,
+    "primitives": 30037922.0
+   },
+   {
+    "index": 16,
+    "id": "palier-1",
+    "name": "Premier palier de l'escalier des moines",
+    "verdict": "between",
+    "frame_ms_median": 8.28,
+    "frame_ms_p99": 12.607,
+    "gpu_ms_median": 7.36,
+    "cpu_ms_median": 1.55,
+    "draw_calls": 968.0,
+    "primitives": 23470162.0
+   },
+   {
+    "index": 17,
+    "id": "palier-2",
+    "name": "Second palier",
+    "verdict": "between",
+    "frame_ms_median": 7.993,
+    "frame_ms_p99": 9.162,
+    "gpu_ms_median": 6.73,
+    "cpu_ms_median": 1.159,
+    "draw_calls": 648.0,
+    "primitives": 24986395.0
+   },
+   {
+    "index": 18,
+    "id": "vire",
+    "name": "Vire des moines",
+    "verdict": "between",
+    "frame_ms_median": 11.574,
+    "frame_ms_p99": 15.019,
+    "gpu_ms_median": 10.608,
+    "cpu_ms_median": 1.516,
+    "draw_calls": 1069.0,
+    "primitives": 36075987.0
+   },
+   {
+    "index": 19,
+    "id": "clocher-haut",
+    "name": "Haut du clocher brisé",
+    "verdict": "between",
+    "frame_ms_median": 10.993,
+    "frame_ms_p99": 15.546,
+    "gpu_ms_median": 9.912,
+    "cpu_ms_median": 2.093,
+    "draw_calls": 1315.0,
+    "primitives": 29530923.0
+   },
+   {
+    "index": 20,
+    "id": "choeur",
+    "name": "Chœur (au-dessus de la crypte)",
+    "verdict": "between",
+    "frame_ms_median": 10.584,
+    "frame_ms_p99": 14.897,
+    "gpu_ms_median": 9.503,
+    "cpu_ms_median": 2.065,
+    "draw_calls": 1298.0,
+    "primitives": 29246510.0
+   },
+   {
+    "index": 21,
+    "id": "crypte",
+    "name": "Crypte",
+    "verdict": "between",
+    "frame_ms_median": 9.816,
+    "frame_ms_p99": 13.586,
+    "gpu_ms_median": 8.823,
+    "cpu_ms_median": 1.863,
+    "draw_calls": 1301.0,
+    "primitives": 28404236.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T05:42:58",
+  "actor": "Fil de l'outil",
+  "place": "c-mine",
+  "scene": "res://ateliers/dedale/c-mine/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 14.454,
+  "median_of_medians_ms": 7.838,
+  "worst": {
+   "frame_ms_p99": 14.454,
+   "id": "dalle",
+   "index": 12,
+   "name": "Vers Hautecombe"
+  },
+  "stations": 13,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 23.1,
+  "rows": [
+   {
+    "index": 0,
+    "id": "camp",
+    "name": "Camp de la bande (départ)",
+    "verdict": "between",
+    "frame_ms_median": 8.284,
+    "frame_ms_p99": 12.418,
+    "gpu_ms_median": 7.233,
+    "cpu_ms_median": 1.143,
+    "draw_calls": 944.0,
+    "primitives": 21783751.0
+   },
+   {
+    "index": 1,
+    "id": "fosse-commune",
+    "name": "Fosse commune",
+    "verdict": "between",
+    "frame_ms_median": 9.136,
+    "frame_ms_p99": 13.59,
+    "gpu_ms_median": 8.025,
+    "cpu_ms_median": 1.217,
+    "draw_calls": 1225.0,
+    "primitives": 28524972.0
+   },
+   {
+    "index": 2,
+    "id": "recette",
+    "name": "Recette",
+    "verdict": "between",
+    "frame_ms_median": 7.593,
+    "frame_ms_p99": 12.179,
+    "gpu_ms_median": 6.505,
+    "cpu_ms_median": 0.996,
+    "draw_calls": 739.0,
+    "primitives": 17850761.0
+   },
+   {
+    "index": 3,
+    "id": "chantier-haut",
+    "name": "Chantier haut",
+    "verdict": "between",
+    "frame_ms_median": 7.595,
+    "frame_ms_p99": 12.11,
+    "gpu_ms_median": 6.49,
+    "cpu_ms_median": 0.991,
+    "draw_calls": 757.0,
+    "primitives": 18874192.0
+   },
+   {
+    "index": 4,
+    "id": "carrefour-bas",
+    "name": "Carrefour du bas",
+    "verdict": "between",
+    "frame_ms_median": 9.28,
+    "frame_ms_p99": 11.85,
+    "gpu_ms_median": 8.217,
+    "cpu_ms_median": 1.095,
+    "draw_calls": 1003.0,
+    "primitives": 25606664.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits",
+    "verdict": "between",
+    "frame_ms_median": 6.668,
+    "frame_ms_p99": 11.547,
+    "gpu_ms_median": 5.578,
+    "cpu_ms_median": 1.023,
+    "draw_calls": 916.0,
+    "primitives": 20357382.0
+   },
+   {
+    "index": 6,
+    "id": "chevalement",
+    "name": "Chevalement",
+    "verdict": "between",
+    "frame_ms_median": 8.774,
+    "frame_ms_p99": 13.926,
+    "gpu_ms_median": 7.772,
+    "cpu_ms_median": 1.087,
+    "draw_calls": 770.0,
+    "primitives": 22074064.0
+   },
+   {
+    "index": 7,
+    "id": "breche",
+    "name": "La brèche",
+    "verdict": "between",
+    "frame_ms_median": 4.8,
+    "frame_ms_p99": 10.501,
+    "gpu_ms_median": 3.757,
+    "cpu_ms_median": 0.632,
+    "draw_calls": 385.0,
+    "primitives": 10604512.0
+   },
+   {
+    "index": 8,
+    "id": "caverne",
+    "name": "Caverne",
+    "verdict": "between",
+    "frame_ms_median": 5.783,
+    "frame_ms_p99": 10.509,
+    "gpu_ms_median": 4.746,
+    "cpu_ms_median": 0.836,
+    "draw_calls": 467.0,
+    "primitives": 11554688.0
+   },
+   {
+    "index": 9,
+    "id": "nid",
+    "name": "Nid",
+    "verdict": "between",
+    "frame_ms_median": 7.838,
+    "frame_ms_p99": 12.829,
+    "gpu_ms_median": 6.637,
+    "cpu_ms_median": 1.126,
+    "draw_calls": 878.0,
+    "primitives": 21364717.0
+   },
+   {
+    "index": 10,
+    "id": "doline",
+    "name": "Doline",
+    "verdict": "between",
+    "frame_ms_median": 8.213,
+    "frame_ms_p99": 13.971,
+    "gpu_ms_median": 7.049,
+    "cpu_ms_median": 1.273,
+    "draw_calls": 1089.0,
+    "primitives": 25550987.0
+   },
+   {
+    "index": 11,
+    "id": "haut-des-racines",
+    "name": "Haut de l'escalier des racines",
+    "verdict": "between",
+    "frame_ms_median": 7.706,
+    "frame_ms_p99": 13.521,
+    "gpu_ms_median": 6.539,
+    "cpu_ms_median": 1.103,
+    "draw_calls": 860.0,
+    "primitives": 20498782.0
+   },
+   {
+    "index": 12,
+    "id": "dalle",
+    "name": "Vers Hautecombe",
+    "verdict": "between",
+    "frame_ms_median": 8.353,
+    "frame_ms_p99": 14.454,
+    "gpu_ms_median": 7.214,
+    "cpu_ms_median": 1.238,
+    "draw_calls": 993.0,
+    "primitives": 23866485.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T05:56:52",
+  "actor": "fil-scenes-rendu",
+  "place": "g-creux-des-verriers",
+  "scene": "res://ateliers/dedale/g-creux-des-verriers/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 20.64,
+  "median_of_medians_ms": 6.118,
+  "worst": {
+   "frame_ms_p99": 20.64,
+   "id": "balcon",
+   "index": 3,
+   "name": "Le Balcon"
+  },
+  "stations": 17,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 29.5,
+  "rows": [
+   {
+    "index": 0,
+    "id": "sables",
+    "name": "Doline des sables (départ)",
+    "verdict": "between",
+    "frame_ms_median": 5.543,
+    "frame_ms_p99": 7.384,
+    "gpu_ms_median": 3.216,
+    "cpu_ms_median": 2.639,
+    "draw_calls": 1613.0,
+    "primitives": 8279742.0
+   },
+   {
+    "index": 1,
+    "id": "carrefour",
+    "name": "Le Carrefour des sabliers",
+    "verdict": "between",
+    "frame_ms_median": 3.892,
+    "frame_ms_p99": 7.871,
+    "gpu_ms_median": 2.739,
+    "cpu_ms_median": 1.709,
+    "draw_calls": 761.0,
+    "primitives": 4223027.0
+   },
+   {
+    "index": 2,
+    "id": "tete-du-puits",
+    "name": "Tête du puits des sabliers",
+    "verdict": "between",
+    "frame_ms_median": 3.816,
+    "frame_ms_p99": 8.81,
+    "gpu_ms_median": 2.605,
+    "cpu_ms_median": 1.419,
+    "draw_calls": 498.0,
+    "primitives": 3805543.0
+   },
+   {
+    "index": 3,
+    "id": "balcon",
+    "name": "Le Balcon",
+    "verdict": "under_floor",
+    "frame_ms_median": 8.393,
+    "frame_ms_p99": 20.64,
+    "gpu_ms_median": 4.358,
+    "cpu_ms_median": 4.66,
+    "draw_calls": 4706.0,
+    "primitives": 19182689.0
+   },
+   {
+    "index": 4,
+    "id": "pied",
+    "name": "Pied de l'escalier",
+    "verdict": "under_floor",
+    "frame_ms_median": 9.585,
+    "frame_ms_p99": 19.719,
+    "gpu_ms_median": 4.431,
+    "cpu_ms_median": 4.299,
+    "draw_calls": 4218.0,
+    "primitives": 19833839.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits des sabliers",
+    "verdict": "between",
+    "frame_ms_median": 10.786,
+    "frame_ms_p99": 13.128,
+    "gpu_ms_median": 4.287,
+    "cpu_ms_median": 6.285,
+    "draw_calls": 5446.0,
+    "primitives": 22975295.0
+   },
+   {
+    "index": 6,
+    "id": "grande-salle",
+    "name": "La Grande Salle",
+    "verdict": "between",
+    "frame_ms_median": 6.118,
+    "frame_ms_p99": 8.014,
+    "gpu_ms_median": 2.704,
+    "cpu_ms_median": 3.435,
+    "draw_calls": 2162.0,
+    "primitives": 10847347.0
+   },
+   {
+    "index": 7,
+    "id": "corniche",
+    "name": "La Corniche sud",
+    "verdict": "between",
+    "frame_ms_median": 8.809,
+    "frame_ms_p99": 12.467,
+    "gpu_ms_median": 3.808,
+    "cpu_ms_median": 5.043,
+    "draw_calls": 3582.0,
+    "primitives": 19267247.0
+   },
+   {
+    "index": 8,
+    "id": "fours",
+    "name": "Les Fours",
+    "verdict": "between",
+    "frame_ms_median": 10.453,
+    "frame_ms_p99": 13.702,
+    "gpu_ms_median": 3.793,
+    "cpu_ms_median": 6.085,
+    "draw_calls": 4798.0,
+    "primitives": 22119319.0
+   },
+   {
+    "index": 9,
+    "id": "halte",
+    "name": "La Halte des fraudeurs",
+    "verdict": "goal",
+    "frame_ms_median": 4.364,
+    "frame_ms_p99": 6.614,
+    "gpu_ms_median": 2.863,
+    "cpu_ms_median": 2.309,
+    "draw_calls": 1229.0,
+    "primitives": 9303223.0
+   },
+   {
+    "index": 10,
+    "id": "reserve",
+    "name": "La Réserve",
+    "verdict": "between",
+    "frame_ms_median": 3.647,
+    "frame_ms_p99": 8.408,
+    "gpu_ms_median": 1.94,
+    "cpu_ms_median": 1.709,
+    "draw_calls": 843.0,
+    "primitives": 3874632.0
+   },
+   {
+    "index": 11,
+    "id": "perte",
+    "name": "La Perte",
+    "verdict": "between",
+    "frame_ms_median": 4.72,
+    "frame_ms_p99": 7.051,
+    "gpu_ms_median": 2.44,
+    "cpu_ms_median": 2.129,
+    "draw_calls": 925.0,
+    "primitives": 8961782.0
+   },
+   {
+    "index": 12,
+    "id": "lac",
+    "name": "Le Lac noir",
+    "verdict": "between",
+    "frame_ms_median": 6.161,
+    "frame_ms_p99": 8.403,
+    "gpu_ms_median": 2.854,
+    "cpu_ms_median": 3.099,
+    "draw_calls": 1565.0,
+    "primitives": 12102104.0
+   },
+   {
+    "index": 13,
+    "id": "chapelle",
+    "name": "La Chapelle des verres",
+    "verdict": "between",
+    "frame_ms_median": 3.78,
+    "frame_ms_p99": 7.601,
+    "gpu_ms_median": 1.891,
+    "cpu_ms_median": 1.838,
+    "draw_calls": 1024.0,
+    "primitives": 4080481.0
+   },
+   {
+    "index": 14,
+    "id": "fraude",
+    "name": "Vers la ville basse",
+    "verdict": "between",
+    "frame_ms_median": 10.993,
+    "frame_ms_p99": 13.753,
+    "gpu_ms_median": 4.128,
+    "cpu_ms_median": 6.621,
+    "draw_calls": 5825.0,
+    "primitives": 24608314.0
+   },
+   {
+    "index": 15,
+    "id": "porche",
+    "name": "Le Porche",
+    "verdict": "between",
+    "frame_ms_median": 3.608,
+    "frame_ms_p99": 8.302,
+    "gpu_ms_median": 2.523,
+    "cpu_ms_median": 1.251,
+    "draw_calls": 349.0,
+    "primitives": 2994473.0
+   },
+   {
+    "index": 16,
+    "id": "doline-verte",
+    "name": "La Doline verte",
+    "verdict": "between",
+    "frame_ms_median": 10.145,
+    "frame_ms_p99": 15.572,
+    "gpu_ms_median": 3.984,
+    "cpu_ms_median": 5.794,
+    "draw_calls": 4824.0,
+    "primitives": 22109820.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T06:48:54",
+  "actor": "fil-scenes-rendu",
+  "place": "g-creux-des-verriers",
+  "scene": "res://ateliers/dedale/g-creux-des-verriers/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 37.974,
+  "median_of_medians_ms": 14.894,
+  "worst": {
+   "frame_ms_p99": 37.974,
+   "id": "fours",
+   "index": 8,
+   "name": "Les Fours"
+  },
+  "stations": 17,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 55.5,
+  "rows": [
+   {
+    "index": 0,
+    "id": "sables",
+    "name": "Doline des sables (départ)",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.174,
+    "frame_ms_p99": 22.277,
+    "gpu_ms_median": 3.055,
+    "cpu_ms_median": 7.471,
+    "draw_calls": 762.0,
+    "primitives": 6451339.0
+   },
+   {
+    "index": 1,
+    "id": "carrefour",
+    "name": "Le Carrefour des sabliers",
+    "verdict": "under_floor",
+    "frame_ms_median": 14.804,
+    "frame_ms_p99": 22.349,
+    "gpu_ms_median": 2.869,
+    "cpu_ms_median": 6.443,
+    "draw_calls": 626.0,
+    "primitives": 4249019.0
+   },
+   {
+    "index": 2,
+    "id": "tete-du-puits",
+    "name": "Tête du puits des sabliers",
+    "verdict": "under_floor",
+    "frame_ms_median": 10.659,
+    "frame_ms_p99": 17.881,
+    "gpu_ms_median": 2.81,
+    "cpu_ms_median": 4.674,
+    "draw_calls": 393.0,
+    "primitives": 3817639.0
+   },
+   {
+    "index": 3,
+    "id": "balcon",
+    "name": "Le Balcon",
+    "verdict": "under_floor",
+    "frame_ms_median": 22.415,
+    "frame_ms_p99": 33.091,
+    "gpu_ms_median": 4.673,
+    "cpu_ms_median": 11.976,
+    "draw_calls": 2779.0,
+    "primitives": 19623162.0
+   },
+   {
+    "index": 4,
+    "id": "pied",
+    "name": "Pied de l'escalier",
+    "verdict": "under_floor",
+    "frame_ms_median": 23.931,
+    "frame_ms_p99": 33.857,
+    "gpu_ms_median": 4.574,
+    "cpu_ms_median": 12.616,
+    "draw_calls": 2978.0,
+    "primitives": 23324012.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits des sabliers",
+    "verdict": "under_floor",
+    "frame_ms_median": 22.576,
+    "frame_ms_p99": 35.954,
+    "gpu_ms_median": 5.176,
+    "cpu_ms_median": 12.17,
+    "draw_calls": 3771.0,
+    "primitives": 26782861.0
+   },
+   {
+    "index": 6,
+    "id": "grande-salle",
+    "name": "La Grande Salle",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.804,
+    "frame_ms_p99": 20.175,
+    "gpu_ms_median": 2.769,
+    "cpu_ms_median": 5.648,
+    "draw_calls": 1290.0,
+    "primitives": 7748388.0
+   },
+   {
+    "index": 7,
+    "id": "corniche",
+    "name": "La Corniche sud",
+    "verdict": "under_floor",
+    "frame_ms_median": 20.239,
+    "frame_ms_p99": 32.575,
+    "gpu_ms_median": 4.253,
+    "cpu_ms_median": 10.279,
+    "draw_calls": 2725.0,
+    "primitives": 19395945.0
+   },
+   {
+    "index": 8,
+    "id": "fours",
+    "name": "Les Fours",
+    "verdict": "under_floor",
+    "frame_ms_median": 28.37,
+    "frame_ms_p99": 37.974,
+    "gpu_ms_median": 4.775,
+    "cpu_ms_median": 15.524,
+    "draw_calls": 3098.0,
+    "primitives": 23634252.0
+   },
+   {
+    "index": 9,
+    "id": "halte",
+    "name": "La Halte des fraudeurs",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.846,
+    "frame_ms_p99": 21.155,
+    "gpu_ms_median": 3.169,
+    "cpu_ms_median": 6.545,
+    "draw_calls": 795.0,
+    "primitives": 7698223.0
+   },
+   {
+    "index": 10,
+    "id": "reserve",
+    "name": "La Réserve",
+    "verdict": "under_floor",
+    "frame_ms_median": 14.595,
+    "frame_ms_p99": 21.334,
+    "gpu_ms_median": 2.504,
+    "cpu_ms_median": 6.985,
+    "draw_calls": 901.0,
+    "primitives": 6351730.0
+   },
+   {
+    "index": 11,
+    "id": "perte",
+    "name": "La Perte",
+    "verdict": "under_floor",
+    "frame_ms_median": 18.623,
+    "frame_ms_p99": 27.135,
+    "gpu_ms_median": 3.479,
+    "cpu_ms_median": 8.333,
+    "draw_calls": 1534.0,
+    "primitives": 13829403.0
+   },
+   {
+    "index": 12,
+    "id": "lac",
+    "name": "Le Lac noir",
+    "verdict": "under_floor",
+    "frame_ms_median": 14.894,
+    "frame_ms_p99": 23.089,
+    "gpu_ms_median": 3.915,
+    "cpu_ms_median": 7.152,
+    "draw_calls": 1489.0,
+    "primitives": 15124386.0
+   },
+   {
+    "index": 13,
+    "id": "chapelle",
+    "name": "La Chapelle des verres",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.206,
+    "frame_ms_p99": 20.257,
+    "gpu_ms_median": 2.633,
+    "cpu_ms_median": 6.459,
+    "draw_calls": 1067.0,
+    "primitives": 6571115.0
+   },
+   {
+    "index": 14,
+    "id": "fraude",
+    "name": "Vers la ville basse",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.345,
+    "frame_ms_p99": 24.001,
+    "gpu_ms_median": 4.862,
+    "cpu_ms_median": 9.204,
+    "draw_calls": 4089.0,
+    "primitives": 28596015.0
+   },
+   {
+    "index": 15,
+    "id": "porche",
+    "name": "Le Porche",
+    "verdict": "between",
+    "frame_ms_median": 5.322,
+    "frame_ms_p99": 9.292,
+    "gpu_ms_median": 1.888,
+    "cpu_ms_median": 2.092,
+    "draw_calls": 349.0,
+    "primitives": 2994473.0
+   },
+   {
+    "index": 16,
+    "id": "doline-verte",
+    "name": "La Doline verte",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.983,
+    "frame_ms_p99": 18.61,
+    "gpu_ms_median": 4.911,
+    "cpu_ms_median": 7.555,
+    "draw_calls": 3309.0,
+    "primitives": 24699024.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T06:49:42",
+  "actor": "fil-scenes-rendu",
+  "place": "g-creux-des-verriers",
+  "scene": "res://ateliers/dedale/g-creux-des-verriers/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 36.773,
+  "median_of_medians_ms": 15.371,
+  "worst": {
+   "frame_ms_p99": 36.773,
+   "id": "porche",
+   "index": 15,
+   "name": "Le Porche"
+  },
+  "stations": 17,
+  "frames": 120,
+  "back": true,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 46.8,
+  "rows": [
+   {
+    "index": 0,
+    "id": "sables",
+    "name": "Doline des sables (départ)",
+    "verdict": "between",
+    "frame_ms_median": 7.477,
+    "frame_ms_p99": 12.533,
+    "gpu_ms_median": 2.646,
+    "cpu_ms_median": 3.055,
+    "draw_calls": 463.0,
+    "primitives": 4348464.0
+   },
+   {
+    "index": 1,
+    "id": "carrefour",
+    "name": "Le Carrefour des sabliers",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.771,
+    "frame_ms_p99": 25.938,
+    "gpu_ms_median": 3.918,
+    "cpu_ms_median": 8.452,
+    "draw_calls": 2296.0,
+    "primitives": 19747182.0
+   },
+   {
+    "index": 2,
+    "id": "tete-du-puits",
+    "name": "Tête du puits des sabliers",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.371,
+    "frame_ms_p99": 22.84,
+    "gpu_ms_median": 4.298,
+    "cpu_ms_median": 8.792,
+    "draw_calls": 2843.0,
+    "primitives": 23971264.0
+   },
+   {
+    "index": 3,
+    "id": "balcon",
+    "name": "Le Balcon",
+    "verdict": "between",
+    "frame_ms_median": 8.253,
+    "frame_ms_p99": 14.619,
+    "gpu_ms_median": 2.095,
+    "cpu_ms_median": 3.844,
+    "draw_calls": 590.0,
+    "primitives": 3298838.0
+   },
+   {
+    "index": 4,
+    "id": "pied",
+    "name": "Pied de l'escalier",
+    "verdict": "between",
+    "frame_ms_median": 10.19,
+    "frame_ms_p99": 14.561,
+    "gpu_ms_median": 1.904,
+    "cpu_ms_median": 3.794,
+    "draw_calls": 262.0,
+    "primitives": 1873119.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits des sabliers",
+    "verdict": "between",
+    "frame_ms_median": 10.973,
+    "frame_ms_p99": 16.238,
+    "gpu_ms_median": 1.757,
+    "cpu_ms_median": 3.728,
+    "draw_calls": 181.0,
+    "primitives": 1168237.0
+   },
+   {
+    "index": 6,
+    "id": "grande-salle",
+    "name": "La Grande Salle",
+    "verdict": "under_floor",
+    "frame_ms_median": 19.923,
+    "frame_ms_p99": 29.244,
+    "gpu_ms_median": 3.781,
+    "cpu_ms_median": 10.362,
+    "draw_calls": 2031.0,
+    "primitives": 16909979.0
+   },
+   {
+    "index": 7,
+    "id": "corniche",
+    "name": "La Corniche sud",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.599,
+    "frame_ms_p99": 22.768,
+    "gpu_ms_median": 3.03,
+    "cpu_ms_median": 7.987,
+    "draw_calls": 964.0,
+    "primitives": 10857291.0
+   },
+   {
+    "index": 8,
+    "id": "fours",
+    "name": "Les Fours",
+    "verdict": "between",
+    "frame_ms_median": 7.224,
+    "frame_ms_p99": 12.993,
+    "gpu_ms_median": 1.653,
+    "cpu_ms_median": 2.729,
+    "draw_calls": 109.0,
+    "primitives": 1043250.0
+   },
+   {
+    "index": 9,
+    "id": "halte",
+    "name": "La Halte des fraudeurs",
+    "verdict": "under_floor",
+    "frame_ms_median": 18.606,
+    "frame_ms_p99": 25.038,
+    "gpu_ms_median": 4.392,
+    "cpu_ms_median": 9.93,
+    "draw_calls": 2514.0,
+    "primitives": 20088106.0
+   },
+   {
+    "index": 10,
+    "id": "reserve",
+    "name": "La Réserve",
+    "verdict": "under_floor",
+    "frame_ms_median": 19.212,
+    "frame_ms_p99": 26.579,
+    "gpu_ms_median": 4.682,
+    "cpu_ms_median": 10.619,
+    "draw_calls": 3318.0,
+    "primitives": 24120862.0
+   },
+   {
+    "index": 11,
+    "id": "perte",
+    "name": "La Perte",
+    "verdict": "under_floor",
+    "frame_ms_median": 23.86,
+    "frame_ms_p99": 31.781,
+    "gpu_ms_median": 4.753,
+    "cpu_ms_median": 12.011,
+    "draw_calls": 2938.0,
+    "primitives": 23081174.0
+   },
+   {
+    "index": 12,
+    "id": "lac",
+    "name": "Le Lac noir",
+    "verdict": "under_floor",
+    "frame_ms_median": 23.558,
+    "frame_ms_p99": 31.875,
+    "gpu_ms_median": 3.785,
+    "cpu_ms_median": 11.04,
+    "draw_calls": 2033.0,
+    "primitives": 14717288.0
+   },
+   {
+    "index": 13,
+    "id": "chapelle",
+    "name": "La Chapelle des verres",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.204,
+    "frame_ms_p99": 21.905,
+    "gpu_ms_median": 2.992,
+    "cpu_ms_median": 7.433,
+    "draw_calls": 1367.0,
+    "primitives": 13394837.0
+   },
+   {
+    "index": 14,
+    "id": "fraude",
+    "name": "Vers la ville basse",
+    "verdict": "between",
+    "frame_ms_median": 5.565,
+    "frame_ms_p99": 11.591,
+    "gpu_ms_median": 1.189,
+    "cpu_ms_median": 2.108,
+    "draw_calls": 34.0,
+    "primitives": 185383.0
+   },
+   {
+    "index": 15,
+    "id": "porche",
+    "name": "Le Porche",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.656,
+    "frame_ms_p99": 36.773,
+    "gpu_ms_median": 4.145,
+    "cpu_ms_median": 8.439,
+    "draw_calls": 2622.0,
+    "primitives": 21687933.0
+   },
+   {
+    "index": 16,
+    "id": "doline-verte",
+    "name": "La Doline verte",
+    "verdict": "under_floor",
+    "frame_ms_median": 4.889,
+    "frame_ms_p99": 35.372,
+    "gpu_ms_median": 1.8,
+    "cpu_ms_median": 1.869,
+    "draw_calls": 175.0,
+    "primitives": 1991155.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T06:59:04",
+  "actor": "fil-scenes-rendu",
+  "place": "g-creux-des-verriers",
+  "scene": "res://ateliers/dedale/g-creux-des-verriers/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 34.862,
+  "median_of_medians_ms": 8.719,
+  "worst": {
+   "frame_ms_p99": 34.862,
+   "id": "fond-du-puits",
+   "index": 5,
+   "name": "Fond du puits des sabliers"
+  },
+  "stations": 17,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 38.6,
+  "rows": [
+   {
+    "index": 0,
+    "id": "sables",
+    "name": "Doline des sables (départ)",
+    "verdict": "between",
+    "frame_ms_median": 4.721,
+    "frame_ms_p99": 7.209,
+    "gpu_ms_median": 1.957,
+    "cpu_ms_median": 2.098,
+    "draw_calls": 762.0,
+    "primitives": 6451339.0
+   },
+   {
+    "index": 1,
+    "id": "carrefour",
+    "name": "Le Carrefour des sabliers",
+    "verdict": "between",
+    "frame_ms_median": 3.716,
+    "frame_ms_p99": 7.595,
+    "gpu_ms_median": 1.414,
+    "cpu_ms_median": 1.757,
+    "draw_calls": 626.0,
+    "primitives": 4249019.0
+   },
+   {
+    "index": 2,
+    "id": "tete-du-puits",
+    "name": "Tête du puits des sabliers",
+    "verdict": "between",
+    "frame_ms_median": 2.997,
+    "frame_ms_p99": 11.285,
+    "gpu_ms_median": 1.359,
+    "cpu_ms_median": 1.378,
+    "draw_calls": 393.0,
+    "primitives": 3817639.0
+   },
+   {
+    "index": 3,
+    "id": "balcon",
+    "name": "Le Balcon",
+    "verdict": "under_floor",
+    "frame_ms_median": 8.719,
+    "frame_ms_p99": 20.884,
+    "gpu_ms_median": 3.893,
+    "cpu_ms_median": 4.879,
+    "draw_calls": 2769.0,
+    "primitives": 19316073.0
+   },
+   {
+    "index": 4,
+    "id": "pied",
+    "name": "Pied de l'escalier",
+    "verdict": "under_floor",
+    "frame_ms_median": 18.756,
+    "frame_ms_p99": 28.483,
+    "gpu_ms_median": 4.5,
+    "cpu_ms_median": 10.271,
+    "draw_calls": 2978.0,
+    "primitives": 23324012.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits des sabliers",
+    "verdict": "under_floor",
+    "frame_ms_median": 21.903,
+    "frame_ms_p99": 34.862,
+    "gpu_ms_median": 5.073,
+    "cpu_ms_median": 11.878,
+    "draw_calls": 3772.0,
+    "primitives": 26784637.0
+   },
+   {
+    "index": 6,
+    "id": "grande-salle",
+    "name": "La Grande Salle",
+    "verdict": "between",
+    "frame_ms_median": 8.067,
+    "frame_ms_p99": 15.169,
+    "gpu_ms_median": 2.763,
+    "cpu_ms_median": 4.019,
+    "draw_calls": 1288.0,
+    "primitives": 7746484.0
+   },
+   {
+    "index": 7,
+    "id": "corniche",
+    "name": "La Corniche sud",
+    "verdict": "under_floor",
+    "frame_ms_median": 14.957,
+    "frame_ms_p99": 23.641,
+    "gpu_ms_median": 4.231,
+    "cpu_ms_median": 7.993,
+    "draw_calls": 2727.0,
+    "primitives": 19537077.0
+   },
+   {
+    "index": 8,
+    "id": "fours",
+    "name": "Les Fours",
+    "verdict": "under_floor",
+    "frame_ms_median": 19.95,
+    "frame_ms_p99": 31.146,
+    "gpu_ms_median": 4.784,
+    "cpu_ms_median": 10.872,
+    "draw_calls": 3090.0,
+    "primitives": 23632348.0
+   },
+   {
+    "index": 9,
+    "id": "halte",
+    "name": "La Halte des fraudeurs",
+    "verdict": "between",
+    "frame_ms_median": 7.64,
+    "frame_ms_p99": 16.628,
+    "gpu_ms_median": 2.974,
+    "cpu_ms_median": 3.901,
+    "draw_calls": 795.0,
+    "primitives": 7698223.0
+   },
+   {
+    "index": 10,
+    "id": "reserve",
+    "name": "La Réserve",
+    "verdict": "between",
+    "frame_ms_median": 4.679,
+    "frame_ms_p99": 13.685,
+    "gpu_ms_median": 1.97,
+    "cpu_ms_median": 2.237,
+    "draw_calls": 535.0,
+    "primitives": 3915104.0
+   },
+   {
+    "index": 11,
+    "id": "perte",
+    "name": "La Perte",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.757,
+    "frame_ms_p99": 19.901,
+    "gpu_ms_median": 3.196,
+    "cpu_ms_median": 5.468,
+    "draw_calls": 1173.0,
+    "primitives": 11392941.0
+   },
+   {
+    "index": 12,
+    "id": "lac",
+    "name": "Le Lac noir",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.545,
+    "frame_ms_p99": 20.991,
+    "gpu_ms_median": 3.643,
+    "cpu_ms_median": 6.174,
+    "draw_calls": 1117.0,
+    "primitives": 12687720.0
+   },
+   {
+    "index": 13,
+    "id": "chapelle",
+    "name": "La Chapelle des verres",
+    "verdict": "under_floor",
+    "frame_ms_median": 8.194,
+    "frame_ms_p99": 17.403,
+    "gpu_ms_median": 2.358,
+    "cpu_ms_median": 4.061,
+    "draw_calls": 701.0,
+    "primitives": 4134261.0
+   },
+   {
+    "index": 14,
+    "id": "fraude",
+    "name": "Vers la ville basse",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.654,
+    "frame_ms_p99": 28.659,
+    "gpu_ms_median": 4.689,
+    "cpu_ms_median": 8.012,
+    "draw_calls": 3836.0,
+    "primitives": 27332305.0
+   },
+   {
+    "index": 15,
+    "id": "porche",
+    "name": "Le Porche",
+    "verdict": "between",
+    "frame_ms_median": 6.299,
+    "frame_ms_p99": 8.982,
+    "gpu_ms_median": 1.921,
+    "cpu_ms_median": 2.332,
+    "draw_calls": 349.0,
+    "primitives": 2994473.0
+   },
+   {
+    "index": 16,
+    "id": "doline-verte",
+    "name": "La Doline verte",
+    "verdict": "under_floor",
+    "frame_ms_median": 14.414,
+    "frame_ms_p99": 25.752,
+    "gpu_ms_median": 4.852,
+    "cpu_ms_median": 7.969,
+    "draw_calls": 3152.0,
+    "primitives": 24345615.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T07:17:23",
+  "actor": "Main",
+  "place": "f-pas-de-l-arche",
+  "scene": "res://ateliers/dedale/f-pas-de-l-arche/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 72.856,
+  "median_of_medians_ms": 7.634,
+  "worst": {
+   "frame_ms_p99": 72.856,
+   "id": "arrivee",
+   "index": 0,
+   "name": "Bout de la vire du jas (arrivée)"
+  },
+  "stations": 26,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 75.6,
+  "rows": [
+   {
+    "index": 0,
+    "id": "arrivee",
+    "name": "Bout de la vire du jas (arrivée)",
+    "verdict": "under_floor",
+    "frame_ms_median": 52.4,
+    "frame_ms_p99": 72.856,
+    "gpu_ms_median": 15.42,
+    "cpu_ms_median": 28.39,
+    "draw_calls": 1630.0,
+    "primitives": 107621911.0
+   },
+   {
+    "index": 1,
+    "id": "seuil-baume",
+    "name": "Seuil de la baume",
+    "verdict": "between",
+    "frame_ms_median": 5.819,
+    "frame_ms_p99": 10.279,
+    "gpu_ms_median": 3.034,
+    "cpu_ms_median": 2.948,
+    "draw_calls": 370.0,
+    "primitives": 25212797.0
+   },
+   {
+    "index": 2,
+    "id": "fagots",
+    "name": "Baume des Fagots (le bûcher des veilleurs)",
+    "verdict": "between",
+    "frame_ms_median": 8.918,
+    "frame_ms_p99": 15.737,
+    "gpu_ms_median": 2.49,
+    "cpu_ms_median": 4.13,
+    "draw_calls": 290.0,
+    "primitives": 17627418.0
+   },
+   {
+    "index": 3,
+    "id": "mare",
+    "name": "La Gouille (mare sous la vire)",
+    "verdict": "between",
+    "frame_ms_median": 6.51,
+    "frame_ms_p99": 8.846,
+    "gpu_ms_median": 5.702,
+    "cpu_ms_median": 3.522,
+    "draw_calls": 794.0,
+    "primitives": 58875257.0
+   },
+   {
+    "index": 4,
+    "id": "pied-couloir",
+    "name": "Pied du couloir",
+    "verdict": "between",
+    "frame_ms_median": 6.89,
+    "frame_ms_p99": 7.658,
+    "gpu_ms_median": 6.088,
+    "cpu_ms_median": 2.736,
+    "draw_calls": 726.0,
+    "primitives": 40429542.0
+   },
+   {
+    "index": 5,
+    "id": "tete-couloir",
+    "name": "Tête du couloir, sous le pont",
+    "verdict": "goal",
+    "frame_ms_median": 4.936,
+    "frame_ms_p99": 5.715,
+    "gpu_ms_median": 4.195,
+    "cpu_ms_median": 2.056,
+    "draw_calls": 451.0,
+    "primitives": 29851403.0
+   },
+   {
+    "index": 6,
+    "id": "v2-est",
+    "name": "Sortie du Trou du Vent",
+    "verdict": "between",
+    "frame_ms_median": 8.641,
+    "frame_ms_p99": 9.503,
+    "gpu_ms_median": 7.906,
+    "cpu_ms_median": 5.085,
+    "draw_calls": 1443.0,
+    "primitives": 93152050.0
+   },
+   {
+    "index": 7,
+    "id": "seuil-goutte",
+    "name": "Vire de la Goutte",
+    "verdict": "between",
+    "frame_ms_median": 7.063,
+    "frame_ms_p99": 7.601,
+    "gpu_ms_median": 6.271,
+    "cpu_ms_median": 3.286,
+    "draw_calls": 1023.0,
+    "primitives": 57877149.0
+   },
+   {
+    "index": 8,
+    "id": "goutte",
+    "name": "La Goutte (source)",
+    "verdict": "between",
+    "frame_ms_median": 6.593,
+    "frame_ms_p99": 10.091,
+    "gpu_ms_median": 4.206,
+    "cpu_ms_median": 3.432,
+    "draw_calls": 577.0,
+    "primitives": 36579415.0
+   },
+   {
+    "index": 9,
+    "id": "v2-ouest",
+    "name": "Bout de la vire de la Goutte",
+    "verdict": "under_floor",
+    "frame_ms_median": 12.108,
+    "frame_ms_p99": 19.154,
+    "gpu_ms_median": 10.856,
+    "cpu_ms_median": 5.745,
+    "draw_calls": 1302.0,
+    "primitives": 87304990.0
+   },
+   {
+    "index": 10,
+    "id": "v3-ouest",
+    "name": "Haut de l'escalier des veilleurs",
+    "verdict": "between",
+    "frame_ms_median": 7.554,
+    "frame_ms_p99": 13.547,
+    "gpu_ms_median": 5.91,
+    "cpu_ms_median": 3.715,
+    "draw_calls": 794.0,
+    "primitives": 58044325.0
+   },
+   {
+    "index": 11,
+    "id": "tete-pont",
+    "name": "Tête du pont des Fagots",
+    "verdict": "between",
+    "frame_ms_median": 7.375,
+    "frame_ms_p99": 15.568,
+    "gpu_ms_median": 6.162,
+    "cpu_ms_median": 2.222,
+    "draw_calls": 693.0,
+    "primitives": 30135592.0
+   },
+   {
+    "index": 12,
+    "id": "arche-ouest",
+    "name": "Bouche ouest de l'Arche",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.901,
+    "frame_ms_p99": 19.208,
+    "gpu_ms_median": 9.015,
+    "cpu_ms_median": 6.317,
+    "draw_calls": 1582.0,
+    "primitives": 102331508.0
+   },
+   {
+    "index": 13,
+    "id": "arche-est",
+    "name": "Bouche est de l'Arche",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.437,
+    "frame_ms_p99": 25.16,
+    "gpu_ms_median": 14.509,
+    "cpu_ms_median": 6.091,
+    "draw_calls": 1694.0,
+    "primitives": 107930013.0
+   },
+   {
+    "index": 14,
+    "id": "v3-est",
+    "name": "Pied de la cheminée",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.299,
+    "frame_ms_p99": 23.458,
+    "gpu_ms_median": 15.493,
+    "cpu_ms_median": 5.423,
+    "draw_calls": 1717.0,
+    "primitives": 108499586.0
+   },
+   {
+    "index": 15,
+    "id": "chamois",
+    "name": "Nid du Chamois",
+    "verdict": "between",
+    "frame_ms_median": 4.133,
+    "frame_ms_p99": 8.629,
+    "gpu_ms_median": 3.221,
+    "cpu_ms_median": 1.048,
+    "draw_calls": 272.0,
+    "primitives": 11058759.0
+   },
+   {
+    "index": 16,
+    "id": "v4-est",
+    "name": "Haut de la cheminée",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.857,
+    "frame_ms_p99": 21.594,
+    "gpu_ms_median": 14.949,
+    "cpu_ms_median": 4.894,
+    "draw_calls": 1557.0,
+    "primitives": 103434526.0
+   },
+   {
+    "index": 17,
+    "id": "dos-arche",
+    "name": "Dos de l'Arche",
+    "verdict": "between",
+    "frame_ms_median": 5.264,
+    "frame_ms_p99": 10.356,
+    "gpu_ms_median": 4.336,
+    "cpu_ms_median": 1.182,
+    "draw_calls": 347.0,
+    "primitives": 12767108.0
+   },
+   {
+    "index": 18,
+    "id": "loge",
+    "name": "Loge des veilleurs",
+    "verdict": "between",
+    "frame_ms_median": 7.634,
+    "frame_ms_p99": 13.57,
+    "gpu_ms_median": 6.83,
+    "cpu_ms_median": 1.675,
+    "draw_calls": 571.0,
+    "primitives": 28940413.0
+   },
+   {
+    "index": 19,
+    "id": "balcon",
+    "name": "Balcon de l'Aube (sortie)",
+    "verdict": "between",
+    "frame_ms_median": 3.177,
+    "frame_ms_p99": 7.504,
+    "gpu_ms_median": 2.417,
+    "cpu_ms_median": 0.944,
+    "draw_calls": 165.0,
+    "primitives": 6888914.0
+   },
+   {
+    "index": 20,
+    "id": "pre",
+    "name": "Pré des veilleurs",
+    "verdict": "between",
+    "frame_ms_median": 8.796,
+    "frame_ms_p99": 13.781,
+    "gpu_ms_median": 7.841,
+    "cpu_ms_median": 1.997,
+    "draw_calls": 699.0,
+    "primitives": 36399453.0
+   },
+   {
+    "index": 21,
+    "id": "seuil-cheminee",
+    "name": "Seuil de la cheminée du sommet",
+    "verdict": "between",
+    "frame_ms_median": 9.848,
+    "frame_ms_p99": 14.816,
+    "gpu_ms_median": 8.858,
+    "cpu_ms_median": 2.137,
+    "draw_calls": 625.0,
+    "primitives": 40563028.0
+   },
+   {
+    "index": 22,
+    "id": "sous-le-pre",
+    "name": "Sous le pré, la vire du pont",
+    "verdict": "between",
+    "frame_ms_median": 12.259,
+    "frame_ms_p99": 16.306,
+    "gpu_ms_median": 11.351,
+    "cpu_ms_median": 3.362,
+    "draw_calls": 1143.0,
+    "primitives": 72512505.0
+   },
+   {
+    "index": 23,
+    "id": "cheminee-sommet",
+    "name": "Cheminée du sommet (plus tard)",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.469,
+    "frame_ms_p99": 19.163,
+    "gpu_ms_median": 12.237,
+    "cpu_ms_median": 4.408,
+    "draw_calls": 1122.0,
+    "primitives": 84238874.0
+   },
+   {
+    "index": 24,
+    "id": "cache",
+    "name": "Cache du veilleur",
+    "verdict": "between",
+    "frame_ms_median": 8.72,
+    "frame_ms_p99": 13.926,
+    "gpu_ms_median": 7.669,
+    "cpu_ms_median": 3.157,
+    "draw_calls": 691.0,
+    "primitives": 42628147.0
+   },
+   {
+    "index": 25,
+    "id": "v4-ouest",
+    "name": "Treuil des fagots",
+    "verdict": "between",
+    "frame_ms_median": 5.871,
+    "frame_ms_p99": 10.097,
+    "gpu_ms_median": 4.563,
+    "cpu_ms_median": 2.397,
+    "draw_calls": 442.0,
+    "primitives": 23651436.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T07:19:50",
+  "actor": "Main",
+  "place": "f-pas-de-l-arche",
+  "scene": "res://ateliers/dedale/f-pas-de-l-arche/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 28.368,
+  "median_of_medians_ms": 9.941,
+  "worst": {
+   "frame_ms_p99": 28.368,
+   "id": "v2-est",
+   "index": 6,
+   "name": "Sortie du Trou du Vent"
+  },
+  "stations": 26,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 68.1,
+  "rows": [
+   {
+    "index": 0,
+    "id": "arrivee",
+    "name": "Bout de la vire du jas (arrivée)",
+    "verdict": "under_floor",
+    "frame_ms_median": 17.676,
+    "frame_ms_p99": 22.048,
+    "gpu_ms_median": 16.621,
+    "cpu_ms_median": 3.995,
+    "draw_calls": 1630.0,
+    "primitives": 107621911.0
+   },
+   {
+    "index": 1,
+    "id": "seuil-baume",
+    "name": "Seuil de la baume",
+    "verdict": "between",
+    "frame_ms_median": 6.037,
+    "frame_ms_p99": 10.507,
+    "gpu_ms_median": 5.013,
+    "cpu_ms_median": 1.667,
+    "draw_calls": 370.0,
+    "primitives": 25212797.0
+   },
+   {
+    "index": 2,
+    "id": "fagots",
+    "name": "Baume des Fagots (le bûcher des veilleurs)",
+    "verdict": "between",
+    "frame_ms_median": 5.073,
+    "frame_ms_p99": 11.521,
+    "gpu_ms_median": 3.933,
+    "cpu_ms_median": 1.448,
+    "draw_calls": 290.0,
+    "primitives": 17627418.0
+   },
+   {
+    "index": 3,
+    "id": "mare",
+    "name": "La Gouille (mare sous la vire)",
+    "verdict": "under_floor",
+    "frame_ms_median": 10.189,
+    "frame_ms_p99": 18.99,
+    "gpu_ms_median": 9.228,
+    "cpu_ms_median": 2.352,
+    "draw_calls": 743.0,
+    "primitives": 51570484.0
+   },
+   {
+    "index": 4,
+    "id": "pied-couloir",
+    "name": "Pied du couloir",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.034,
+    "frame_ms_p99": 21.889,
+    "gpu_ms_median": 9.918,
+    "cpu_ms_median": 1.946,
+    "draw_calls": 726.0,
+    "primitives": 40429542.0
+   },
+   {
+    "index": 5,
+    "id": "tete-couloir",
+    "name": "Tête du couloir, sous le pont",
+    "verdict": "between",
+    "frame_ms_median": 7.886,
+    "frame_ms_p99": 13.61,
+    "gpu_ms_median": 6.739,
+    "cpu_ms_median": 1.561,
+    "draw_calls": 451.0,
+    "primitives": 29851403.0
+   },
+   {
+    "index": 6,
+    "id": "v2-est",
+    "name": "Sortie du Trou du Vent",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.971,
+    "frame_ms_p99": 28.368,
+    "gpu_ms_median": 14.716,
+    "cpu_ms_median": 4.264,
+    "draw_calls": 1443.0,
+    "primitives": 93152050.0
+   },
+   {
+    "index": 7,
+    "id": "seuil-goutte",
+    "name": "Vire de la Goutte",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.804,
+    "frame_ms_p99": 17.991,
+    "gpu_ms_median": 10.641,
+    "cpu_ms_median": 2.776,
+    "draw_calls": 1003.0,
+    "primitives": 56752264.0
+   },
+   {
+    "index": 8,
+    "id": "goutte",
+    "name": "La Goutte (source)",
+    "verdict": "between",
+    "frame_ms_median": 8.894,
+    "frame_ms_p99": 15.954,
+    "gpu_ms_median": 7.656,
+    "cpu_ms_median": 2.193,
+    "draw_calls": 577.0,
+    "primitives": 36579415.0
+   },
+   {
+    "index": 9,
+    "id": "v2-ouest",
+    "name": "Bout de la vire de la Goutte",
+    "verdict": "under_floor",
+    "frame_ms_median": 14.856,
+    "frame_ms_p99": 23.939,
+    "gpu_ms_median": 13.745,
+    "cpu_ms_median": 3.621,
+    "draw_calls": 1302.0,
+    "primitives": 87304990.0
+   },
+   {
+    "index": 10,
+    "id": "v3-ouest",
+    "name": "Haut de l'escalier des veilleurs",
+    "verdict": "under_floor",
+    "frame_ms_median": 10.084,
+    "frame_ms_p99": 18.539,
+    "gpu_ms_median": 9.004,
+    "cpu_ms_median": 2.317,
+    "draw_calls": 749.0,
+    "primitives": 51078857.0
+   },
+   {
+    "index": 11,
+    "id": "tete-pont",
+    "name": "Tête du pont des Fagots",
+    "verdict": "between",
+    "frame_ms_median": 7.554,
+    "frame_ms_p99": 13.025,
+    "gpu_ms_median": 6.477,
+    "cpu_ms_median": 1.544,
+    "draw_calls": 693.0,
+    "primitives": 30135592.0
+   },
+   {
+    "index": 12,
+    "id": "arche-ouest",
+    "name": "Bouche ouest de l'Arche",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.58,
+    "frame_ms_p99": 27.07,
+    "gpu_ms_median": 15.396,
+    "cpu_ms_median": 4.348,
+    "draw_calls": 1582.0,
+    "primitives": 102331508.0
+   },
+   {
+    "index": 13,
+    "id": "arche-est",
+    "name": "Bouche est de l'Arche",
+    "verdict": "under_floor",
+    "frame_ms_median": 17.675,
+    "frame_ms_p99": 22.531,
+    "gpu_ms_median": 16.641,
+    "cpu_ms_median": 4.638,
+    "draw_calls": 1694.0,
+    "primitives": 107930013.0
+   },
+   {
+    "index": 14,
+    "id": "v3-est",
+    "name": "Pied de la cheminée",
+    "verdict": "under_floor",
+    "frame_ms_median": 17.844,
+    "frame_ms_p99": 25.213,
+    "gpu_ms_median": 16.846,
+    "cpu_ms_median": 4.678,
+    "draw_calls": 1717.0,
+    "primitives": 108499586.0
+   },
+   {
+    "index": 15,
+    "id": "chamois",
+    "name": "Nid du Chamois",
+    "verdict": "between",
+    "frame_ms_median": 4.376,
+    "frame_ms_p99": 10.558,
+    "gpu_ms_median": 3.35,
+    "cpu_ms_median": 1.097,
+    "draw_calls": 272.0,
+    "primitives": 11058759.0
+   },
+   {
+    "index": 16,
+    "id": "v4-est",
+    "name": "Haut de la cheminée",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.663,
+    "frame_ms_p99": 24.039,
+    "gpu_ms_median": 15.629,
+    "cpu_ms_median": 4.721,
+    "draw_calls": 1557.0,
+    "primitives": 103434526.0
+   },
+   {
+    "index": 17,
+    "id": "dos-arche",
+    "name": "Dos de l'Arche",
+    "verdict": "between",
+    "frame_ms_median": 5.511,
+    "frame_ms_p99": 10.292,
+    "gpu_ms_median": 4.44,
+    "cpu_ms_median": 1.134,
+    "draw_calls": 347.0,
+    "primitives": 12767108.0
+   },
+   {
+    "index": 18,
+    "id": "loge",
+    "name": "Loge des veilleurs",
+    "verdict": "between",
+    "frame_ms_median": 8.181,
+    "frame_ms_p99": 15.218,
+    "gpu_ms_median": 7.085,
+    "cpu_ms_median": 1.686,
+    "draw_calls": 571.0,
+    "primitives": 28940413.0
+   },
+   {
+    "index": 19,
+    "id": "balcon",
+    "name": "Balcon de l'Aube (sortie)",
+    "verdict": "between",
+    "frame_ms_median": 3.582,
+    "frame_ms_p99": 9.251,
+    "gpu_ms_median": 2.58,
+    "cpu_ms_median": 0.96,
+    "draw_calls": 165.0,
+    "primitives": 6888914.0
+   },
+   {
+    "index": 20,
+    "id": "pre",
+    "name": "Pré des veilleurs",
+    "verdict": "between",
+    "frame_ms_median": 9.46,
+    "frame_ms_p99": 14.03,
+    "gpu_ms_median": 8.105,
+    "cpu_ms_median": 1.894,
+    "draw_calls": 699.0,
+    "primitives": 36399453.0
+   },
+   {
+    "index": 21,
+    "id": "seuil-cheminee",
+    "name": "Seuil de la cheminée du sommet",
+    "verdict": "between",
+    "frame_ms_median": 9.941,
+    "frame_ms_p99": 15.197,
+    "gpu_ms_median": 9.052,
+    "cpu_ms_median": 2.181,
+    "draw_calls": 625.0,
+    "primitives": 40563028.0
+   },
+   {
+    "index": 22,
+    "id": "sous-le-pre",
+    "name": "Sous le pré, la vire du pont",
+    "verdict": "under_floor",
+    "frame_ms_median": 12.477,
+    "frame_ms_p99": 16.755,
+    "gpu_ms_median": 11.491,
+    "cpu_ms_median": 3.219,
+    "draw_calls": 1143.0,
+    "primitives": 72512505.0
+   },
+   {
+    "index": 23,
+    "id": "cheminee-sommet",
+    "name": "Cheminée du sommet (plus tard)",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.897,
+    "frame_ms_p99": 19.105,
+    "gpu_ms_median": 12.564,
+    "cpu_ms_median": 3.503,
+    "draw_calls": 1122.0,
+    "primitives": 84238874.0
+   },
+   {
+    "index": 24,
+    "id": "cache",
+    "name": "Cache du veilleur",
+    "verdict": "between",
+    "frame_ms_median": 7.584,
+    "frame_ms_p99": 12.587,
+    "gpu_ms_median": 6.64,
+    "cpu_ms_median": 2.235,
+    "draw_calls": 691.0,
+    "primitives": 42628147.0
+   },
+   {
+    "index": 25,
+    "id": "v4-ouest",
+    "name": "Treuil des fagots",
+    "verdict": "between",
+    "frame_ms_median": 5.533,
+    "frame_ms_p99": 10.054,
+    "gpu_ms_median": 4.577,
+    "cpu_ms_median": 1.497,
+    "draw_calls": 442.0,
+    "primitives": 23651436.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T07:20:51",
+  "actor": "Main",
+  "place": "f-pas-de-l-arche",
+  "scene": "res://ateliers/dedale/f-pas-de-l-arche/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 21.773,
+  "median_of_medians_ms": 9.016,
+  "worst": {
+   "frame_ms_p99": 21.773,
+   "id": "arche-est",
+   "index": 13,
+   "name": "Bouche est de l'Arche"
+  },
+  "stations": 26,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 60.7,
+  "rows": [
+   {
+    "index": 0,
+    "id": "arrivee",
+    "name": "Bout de la vire du jas (arrivée)",
+    "verdict": "under_floor",
+    "frame_ms_median": 16.947,
+    "frame_ms_p99": 21.372,
+    "gpu_ms_median": 16.024,
+    "cpu_ms_median": 4.233,
+    "draw_calls": 1628.0,
+    "primitives": 107626071.0
+   },
+   {
+    "index": 1,
+    "id": "seuil-baume",
+    "name": "Seuil de la baume",
+    "verdict": "between",
+    "frame_ms_median": 5.629,
+    "frame_ms_p99": 10.464,
+    "gpu_ms_median": 4.718,
+    "cpu_ms_median": 1.579,
+    "draw_calls": 370.0,
+    "primitives": 25212797.0
+   },
+   {
+    "index": 2,
+    "id": "fagots",
+    "name": "Baume des Fagots (le bûcher des veilleurs)",
+    "verdict": "between",
+    "frame_ms_median": 4.832,
+    "frame_ms_p99": 9.871,
+    "gpu_ms_median": 3.941,
+    "cpu_ms_median": 1.272,
+    "draw_calls": 290.0,
+    "primitives": 17627418.0
+   },
+   {
+    "index": 3,
+    "id": "mare",
+    "name": "La Gouille (mare sous la vire)",
+    "verdict": "between",
+    "frame_ms_median": 10.854,
+    "frame_ms_p99": 15.146,
+    "gpu_ms_median": 9.802,
+    "cpu_ms_median": 2.699,
+    "draw_calls": 792.0,
+    "primitives": 58875257.0
+   },
+   {
+    "index": 4,
+    "id": "pied-couloir",
+    "name": "Pied du couloir",
+    "verdict": "between",
+    "frame_ms_median": 9.9,
+    "frame_ms_p99": 14.788,
+    "gpu_ms_median": 9.063,
+    "cpu_ms_median": 2.773,
+    "draw_calls": 726.0,
+    "primitives": 40429542.0
+   },
+   {
+    "index": 5,
+    "id": "tete-couloir",
+    "name": "Tête du couloir, sous le pont",
+    "verdict": "between",
+    "frame_ms_median": 5.901,
+    "frame_ms_p99": 10.867,
+    "gpu_ms_median": 5.026,
+    "cpu_ms_median": 2.194,
+    "draw_calls": 451.0,
+    "primitives": 29851403.0
+   },
+   {
+    "index": 6,
+    "id": "v2-est",
+    "name": "Sortie du Trou du Vent",
+    "verdict": "under_floor",
+    "frame_ms_median": 12.402,
+    "frame_ms_p99": 18.579,
+    "gpu_ms_median": 11.208,
+    "cpu_ms_median": 6.542,
+    "draw_calls": 1441.0,
+    "primitives": 93152050.0
+   },
+   {
+    "index": 7,
+    "id": "seuil-goutte",
+    "name": "Vire de la Goutte",
+    "verdict": "between",
+    "frame_ms_median": 9.536,
+    "frame_ms_p99": 13.563,
+    "gpu_ms_median": 7.837,
+    "cpu_ms_median": 4.462,
+    "draw_calls": 1023.0,
+    "primitives": 57877149.0
+   },
+   {
+    "index": 8,
+    "id": "goutte",
+    "name": "La Goutte (source)",
+    "verdict": "between",
+    "frame_ms_median": 7.424,
+    "frame_ms_p99": 11.5,
+    "gpu_ms_median": 5.655,
+    "cpu_ms_median": 3.796,
+    "draw_calls": 575.0,
+    "primitives": 36579415.0
+   },
+   {
+    "index": 9,
+    "id": "v2-ouest",
+    "name": "Bout de la vire de la Goutte",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.428,
+    "frame_ms_p99": 18.645,
+    "gpu_ms_median": 12.547,
+    "cpu_ms_median": 5.431,
+    "draw_calls": 1300.0,
+    "primitives": 87304990.0
+   },
+   {
+    "index": 10,
+    "id": "v3-ouest",
+    "name": "Haut de l'escalier des veilleurs",
+    "verdict": "between",
+    "frame_ms_median": 7.509,
+    "frame_ms_p99": 13.135,
+    "gpu_ms_median": 6.368,
+    "cpu_ms_median": 3.132,
+    "draw_calls": 794.0,
+    "primitives": 58044325.0
+   },
+   {
+    "index": 11,
+    "id": "tete-pont",
+    "name": "Tête du pont des Fagots",
+    "verdict": "between",
+    "frame_ms_median": 7.517,
+    "frame_ms_p99": 15.873,
+    "gpu_ms_median": 6.329,
+    "cpu_ms_median": 2.096,
+    "draw_calls": 693.0,
+    "primitives": 30135592.0
+   },
+   {
+    "index": 12,
+    "id": "arche-ouest",
+    "name": "Bouche ouest de l'Arche",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.443,
+    "frame_ms_p99": 21.465,
+    "gpu_ms_median": 14.382,
+    "cpu_ms_median": 6.09,
+    "draw_calls": 1582.0,
+    "primitives": 102331508.0
+   },
+   {
+    "index": 13,
+    "id": "arche-est",
+    "name": "Bouche est de l'Arche",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.453,
+    "frame_ms_p99": 21.773,
+    "gpu_ms_median": 14.761,
+    "cpu_ms_median": 6.298,
+    "draw_calls": 1694.0,
+    "primitives": 107930013.0
+   },
+   {
+    "index": 14,
+    "id": "v3-est",
+    "name": "Pied de la cheminée",
+    "verdict": "under_floor",
+    "frame_ms_median": 15.326,
+    "frame_ms_p99": 19.69,
+    "gpu_ms_median": 14.422,
+    "cpu_ms_median": 5.786,
+    "draw_calls": 1717.0,
+    "primitives": 108499586.0
+   },
+   {
+    "index": 15,
+    "id": "chamois",
+    "name": "Nid du Chamois",
+    "verdict": "between",
+    "frame_ms_median": 3.34,
+    "frame_ms_p99": 7.964,
+    "gpu_ms_median": 2.315,
+    "cpu_ms_median": 1.226,
+    "draw_calls": 272.0,
+    "primitives": 11058759.0
+   },
+   {
+    "index": 16,
+    "id": "v4-est",
+    "name": "Haut de la cheminée",
+    "verdict": "under_floor",
+    "frame_ms_median": 14.454,
+    "frame_ms_p99": 19.826,
+    "gpu_ms_median": 13.528,
+    "cpu_ms_median": 5.09,
+    "draw_calls": 1557.0,
+    "primitives": 103434526.0
+   },
+   {
+    "index": 17,
+    "id": "dos-arche",
+    "name": "Dos de l'Arche",
+    "verdict": "between",
+    "frame_ms_median": 4.865,
+    "frame_ms_p99": 8.328,
+    "gpu_ms_median": 4.111,
+    "cpu_ms_median": 1.058,
+    "draw_calls": 347.0,
+    "primitives": 12767108.0
+   },
+   {
+    "index": 18,
+    "id": "loge",
+    "name": "Loge des veilleurs",
+    "verdict": "between",
+    "frame_ms_median": 8.032,
+    "frame_ms_p99": 12.518,
+    "gpu_ms_median": 7.014,
+    "cpu_ms_median": 1.594,
+    "draw_calls": 571.0,
+    "primitives": 28940413.0
+   },
+   {
+    "index": 19,
+    "id": "balcon",
+    "name": "Balcon de l'Aube (sortie)",
+    "verdict": "between",
+    "frame_ms_median": 3.162,
+    "frame_ms_p99": 7.172,
+    "gpu_ms_median": 2.246,
+    "cpu_ms_median": 0.88,
+    "draw_calls": 165.0,
+    "primitives": 6888914.0
+   },
+   {
+    "index": 20,
+    "id": "pre",
+    "name": "Pré des veilleurs",
+    "verdict": "between",
+    "frame_ms_median": 9.036,
+    "frame_ms_p99": 14.203,
+    "gpu_ms_median": 8.033,
+    "cpu_ms_median": 1.878,
+    "draw_calls": 699.0,
+    "primitives": 36399453.0
+   },
+   {
+    "index": 21,
+    "id": "seuil-cheminee",
+    "name": "Seuil de la cheminée du sommet",
+    "verdict": "between",
+    "frame_ms_median": 8.756,
+    "frame_ms_p99": 13.667,
+    "gpu_ms_median": 7.994,
+    "cpu_ms_median": 1.843,
+    "draw_calls": 625.0,
+    "primitives": 40563028.0
+   },
+   {
+    "index": 22,
+    "id": "sous-le-pre",
+    "name": "Sous le pré, la vire du pont",
+    "verdict": "under_floor",
+    "frame_ms_median": 12.297,
+    "frame_ms_p99": 17.59,
+    "gpu_ms_median": 11.406,
+    "cpu_ms_median": 3.343,
+    "draw_calls": 1143.0,
+    "primitives": 72512505.0
+   },
+   {
+    "index": 23,
+    "id": "cheminee-sommet",
+    "name": "Cheminée du sommet (plus tard)",
+    "verdict": "under_floor",
+    "frame_ms_median": 13.397,
+    "frame_ms_p99": 18.985,
+    "gpu_ms_median": 12.296,
+    "cpu_ms_median": 3.281,
+    "draw_calls": 1122.0,
+    "primitives": 84238874.0
+   },
+   {
+    "index": 24,
+    "id": "cache",
+    "name": "Cache du veilleur",
+    "verdict": "between",
+    "frame_ms_median": 9.016,
+    "frame_ms_p99": 13.479,
+    "gpu_ms_median": 7.983,
+    "cpu_ms_median": 2.039,
+    "draw_calls": 691.0,
+    "primitives": 42628147.0
+   },
+   {
+    "index": 25,
+    "id": "v4-ouest",
+    "name": "Treuil des fagots",
+    "verdict": "between",
+    "frame_ms_median": 5.014,
+    "frame_ms_p99": 8.356,
+    "gpu_ms_median": 4.28,
+    "cpu_ms_median": 1.487,
+    "draw_calls": 442.0,
+    "primitives": 23651436.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T08:00:28",
+  "actor": "Fil de l'outil",
+  "place": "c-mine",
+  "scene": "res://ateliers/dedale/c-mine/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 14.346,
+  "median_of_medians_ms": 7.659,
+  "worst": {
+   "frame_ms_p99": 14.346,
+   "id": "fosse-commune",
+   "index": 1,
+   "name": "Fosse commune"
+  },
+  "stations": 13,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 22.7,
+  "settle_ms": 600,
+  "rows": [
+   {
+    "index": 0,
+    "id": "camp",
+    "name": "Camp de la bande (départ)",
+    "verdict": "between",
+    "frame_ms_median": 8.291,
+    "frame_ms_p99": 13.707,
+    "gpu_ms_median": 7.387,
+    "cpu_ms_median": 1.077,
+    "draw_calls": 944.0,
+    "primitives": 21783751.0,
+    "shadow_draw_calls": 507.0,
+    "shadow_primitives": 8691738.0
+   },
+   {
+    "index": 1,
+    "id": "fosse-commune",
+    "name": "Fosse commune",
+    "verdict": "between",
+    "frame_ms_median": 9.01,
+    "frame_ms_p99": 14.346,
+    "gpu_ms_median": 8.05,
+    "cpu_ms_median": 1.219,
+    "draw_calls": 1225.0,
+    "primitives": 28524972.0,
+    "shadow_draw_calls": 712.0,
+    "shadow_primitives": 16406210.0
+   },
+   {
+    "index": 2,
+    "id": "recette",
+    "name": "Recette",
+    "verdict": "between",
+    "frame_ms_median": 7.452,
+    "frame_ms_p99": 12.195,
+    "gpu_ms_median": 6.532,
+    "cpu_ms_median": 1.066,
+    "draw_calls": 739.0,
+    "primitives": 17850761.0,
+    "shadow_draw_calls": 355.0,
+    "shadow_primitives": 6380412.0
+   },
+   {
+    "index": 3,
+    "id": "chantier-haut",
+    "name": "Chantier haut",
+    "verdict": "between",
+    "frame_ms_median": 7.41,
+    "frame_ms_p99": 11.802,
+    "gpu_ms_median": 6.508,
+    "cpu_ms_median": 1.003,
+    "draw_calls": 757.0,
+    "primitives": 18874192.0,
+    "shadow_draw_calls": 388.0,
+    "shadow_primitives": 7560001.0
+   },
+   {
+    "index": 4,
+    "id": "carrefour-bas",
+    "name": "Carrefour du bas",
+    "verdict": "between",
+    "frame_ms_median": 9.016,
+    "frame_ms_p99": 14.171,
+    "gpu_ms_median": 7.973,
+    "cpu_ms_median": 1.113,
+    "draw_calls": 1003.0,
+    "primitives": 25606664.0,
+    "shadow_draw_calls": 598.0,
+    "shadow_primitives": 12866206.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits",
+    "verdict": "between",
+    "frame_ms_median": 6.494,
+    "frame_ms_p99": 11.051,
+    "gpu_ms_median": 5.563,
+    "cpu_ms_median": 0.884,
+    "draw_calls": 916.0,
+    "primitives": 20357382.0,
+    "shadow_draw_calls": 752.0,
+    "shadow_primitives": 14325090.0
+   },
+   {
+    "index": 6,
+    "id": "chevalement",
+    "name": "Chevalement",
+    "verdict": "between",
+    "frame_ms_median": 8.906,
+    "frame_ms_p99": 13.02,
+    "gpu_ms_median": 7.984,
+    "cpu_ms_median": 1.024,
+    "draw_calls": 770.0,
+    "primitives": 22074064.0,
+    "shadow_draw_calls": 364.0,
+    "shadow_primitives": 7830169.0
+   },
+   {
+    "index": 7,
+    "id": "breche",
+    "name": "La brèche",
+    "verdict": "between",
+    "frame_ms_median": 4.787,
+    "frame_ms_p99": 10.277,
+    "gpu_ms_median": 3.802,
+    "cpu_ms_median": 0.592,
+    "draw_calls": 384.0,
+    "primitives": 10604500.0,
+    "shadow_draw_calls": 285.0,
+    "shadow_primitives": 7302219.0
+   },
+   {
+    "index": 8,
+    "id": "caverne",
+    "name": "Caverne",
+    "verdict": "between",
+    "frame_ms_median": 5.656,
+    "frame_ms_p99": 11.131,
+    "gpu_ms_median": 4.783,
+    "cpu_ms_median": 0.79,
+    "draw_calls": 467.0,
+    "primitives": 11554688.0,
+    "shadow_draw_calls": 250.0,
+    "shadow_primitives": 6022050.0
+   },
+   {
+    "index": 9,
+    "id": "nid",
+    "name": "Nid",
+    "verdict": "between",
+    "frame_ms_median": 7.659,
+    "frame_ms_p99": 12.916,
+    "gpu_ms_median": 6.668,
+    "cpu_ms_median": 1.112,
+    "draw_calls": 878.0,
+    "primitives": 21364717.0,
+    "shadow_draw_calls": 523.0,
+    "shadow_primitives": 12867186.0
+   },
+   {
+    "index": 10,
+    "id": "doline",
+    "name": "Doline",
+    "verdict": "between",
+    "frame_ms_median": 7.849,
+    "frame_ms_p99": 12.525,
+    "gpu_ms_median": 6.84,
+    "cpu_ms_median": 1.204,
+    "draw_calls": 1089.0,
+    "primitives": 25550987.0,
+    "shadow_draw_calls": 720.0,
+    "shadow_primitives": 15212600.0
+   },
+   {
+    "index": 11,
+    "id": "haut-des-racines",
+    "name": "Haut de l'escalier des racines",
+    "verdict": "between",
+    "frame_ms_median": 7.557,
+    "frame_ms_p99": 10.631,
+    "gpu_ms_median": 6.521,
+    "cpu_ms_median": 1.087,
+    "draw_calls": 860.0,
+    "primitives": 20498782.0,
+    "shadow_draw_calls": 513.0,
+    "shadow_primitives": 11775403.0
+   },
+   {
+    "index": 12,
+    "id": "dalle",
+    "name": "Vers Hautecombe",
+    "verdict": "between",
+    "frame_ms_median": 8.037,
+    "frame_ms_p99": 13.342,
+    "gpu_ms_median": 7.035,
+    "cpu_ms_median": 1.062,
+    "draw_calls": 993.0,
+    "primitives": 23866485.0,
+    "shadow_draw_calls": 583.0,
+    "shadow_primitives": 13619064.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T08:25:58",
+  "actor": "Fil de l'outil",
+  "place": "c-mine",
+  "scene": "res://ateliers/dedale/c-mine/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "under_floor",
+  "worst_p99_ms": 21.134,
+  "median_of_medians_ms": 9.329,
+  "worst": {
+   "frame_ms_p99": 21.134,
+   "id": "doline",
+   "index": 10,
+   "name": "Doline"
+  },
+  "stations": 13,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1920,
+   1080
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 26.3,
+  "settle_ms": 600,
+  "rows": [
+   {
+    "index": 0,
+    "id": "camp",
+    "name": "Camp de la bande (départ)",
+    "verdict": "under_floor",
+    "frame_ms_median": 10.125,
+    "frame_ms_p99": 17.763,
+    "gpu_ms_median": 8.854,
+    "cpu_ms_median": 1.388,
+    "draw_calls": 944.0,
+    "primitives": 21783751.0,
+    "shadow_draw_calls": 507.0,
+    "shadow_primitives": 8691738.0
+   },
+   {
+    "index": 1,
+    "id": "fosse-commune",
+    "name": "Fosse commune",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.253,
+    "frame_ms_p99": 20.697,
+    "gpu_ms_median": 9.45,
+    "cpu_ms_median": 1.916,
+    "draw_calls": 1225.0,
+    "primitives": 28524972.0,
+    "shadow_draw_calls": 712.0,
+    "shadow_primitives": 16406210.0
+   },
+   {
+    "index": 2,
+    "id": "recette",
+    "name": "Recette",
+    "verdict": "between",
+    "frame_ms_median": 9.058,
+    "frame_ms_p99": 15.486,
+    "gpu_ms_median": 7.921,
+    "cpu_ms_median": 1.04,
+    "draw_calls": 739.0,
+    "primitives": 17850761.0,
+    "shadow_draw_calls": 355.0,
+    "shadow_primitives": 6380412.0
+   },
+   {
+    "index": 3,
+    "id": "chantier-haut",
+    "name": "Chantier haut",
+    "verdict": "between",
+    "frame_ms_median": 8.883,
+    "frame_ms_p99": 14.451,
+    "gpu_ms_median": 7.859,
+    "cpu_ms_median": 0.991,
+    "draw_calls": 757.0,
+    "primitives": 18874192.0,
+    "shadow_draw_calls": 388.0,
+    "shadow_primitives": 7560001.0
+   },
+   {
+    "index": 4,
+    "id": "carrefour-bas",
+    "name": "Carrefour du bas",
+    "verdict": "under_floor",
+    "frame_ms_median": 11.488,
+    "frame_ms_p99": 16.827,
+    "gpu_ms_median": 10.108,
+    "cpu_ms_median": 1.122,
+    "draw_calls": 1003.0,
+    "primitives": 25606664.0,
+    "shadow_draw_calls": 598.0,
+    "shadow_primitives": 12866206.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits",
+    "verdict": "between",
+    "frame_ms_median": 8.335,
+    "frame_ms_p99": 13.787,
+    "gpu_ms_median": 7.077,
+    "cpu_ms_median": 0.934,
+    "draw_calls": 916.0,
+    "primitives": 20357382.0,
+    "shadow_draw_calls": 752.0,
+    "shadow_primitives": 14325090.0
+   },
+   {
+    "index": 6,
+    "id": "chevalement",
+    "name": "Chevalement",
+    "verdict": "under_floor",
+    "frame_ms_median": 10.279,
+    "frame_ms_p99": 17.158,
+    "gpu_ms_median": 9.147,
+    "cpu_ms_median": 1.04,
+    "draw_calls": 770.0,
+    "primitives": 22074064.0,
+    "shadow_draw_calls": 364.0,
+    "shadow_primitives": 7830169.0
+   },
+   {
+    "index": 7,
+    "id": "breche",
+    "name": "La brèche",
+    "verdict": "between",
+    "frame_ms_median": 6.431,
+    "frame_ms_p99": 11.465,
+    "gpu_ms_median": 5.261,
+    "cpu_ms_median": 0.665,
+    "draw_calls": 385.0,
+    "primitives": 10604512.0,
+    "shadow_draw_calls": 285.0,
+    "shadow_primitives": 7302219.0
+   },
+   {
+    "index": 8,
+    "id": "caverne",
+    "name": "Caverne",
+    "verdict": "between",
+    "frame_ms_median": 7.783,
+    "frame_ms_p99": 15.9,
+    "gpu_ms_median": 6.556,
+    "cpu_ms_median": 0.8,
+    "draw_calls": 467.0,
+    "primitives": 11554688.0,
+    "shadow_draw_calls": 250.0,
+    "shadow_primitives": 6022050.0
+   },
+   {
+    "index": 9,
+    "id": "nid",
+    "name": "Nid",
+    "verdict": "between",
+    "frame_ms_median": 9.197,
+    "frame_ms_p99": 15.175,
+    "gpu_ms_median": 8.042,
+    "cpu_ms_median": 1.067,
+    "draw_calls": 878.0,
+    "primitives": 21364717.0,
+    "shadow_draw_calls": 523.0,
+    "shadow_primitives": 12867186.0
+   },
+   {
+    "index": 10,
+    "id": "doline",
+    "name": "Doline",
+    "verdict": "under_floor",
+    "frame_ms_median": 9.693,
+    "frame_ms_p99": 21.134,
+    "gpu_ms_median": 8.418,
+    "cpu_ms_median": 1.17,
+    "draw_calls": 1089.0,
+    "primitives": 25550987.0,
+    "shadow_draw_calls": 720.0,
+    "shadow_primitives": 15212600.0
+   },
+   {
+    "index": 11,
+    "id": "haut-des-racines",
+    "name": "Haut de l'escalier des racines",
+    "verdict": "between",
+    "frame_ms_median": 9.329,
+    "frame_ms_p99": 15.651,
+    "gpu_ms_median": 8.067,
+    "cpu_ms_median": 1.101,
+    "draw_calls": 860.0,
+    "primitives": 20498782.0,
+    "shadow_draw_calls": 513.0,
+    "shadow_primitives": 11775403.0
+   },
+   {
+    "index": 12,
+    "id": "dalle",
+    "name": "Vers Hautecombe",
+    "verdict": "under_floor",
+    "frame_ms_median": 9.69,
+    "frame_ms_p99": 18.103,
+    "gpu_ms_median": 8.574,
+    "cpu_ms_median": 1.129,
+    "draw_calls": 993.0,
+    "primitives": 23866485.0,
+    "shadow_draw_calls": 583.0,
+    "shadow_primitives": 13619064.0
+   }
+  ],
+  "target_pc": {
+   "estimated": true,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "verdict": "under_floor",
+   "passes_floor": false,
+   "worst": {
+    "index": 10,
+    "id": "doline",
+    "bound": "gpu",
+    "frame_ms_p99_low": 54.9,
+    "frame_ms_p99_high": 74.0
+   },
+   "median_of_medians_ms_high": 32.7,
+   "stations_under_floor": 13,
+   "rows": [
+    {
+     "index": 0,
+     "id": "camp",
+     "low": {
+      "frame_ms_median": 26.3,
+      "frame_ms_p99": 46.2
+     },
+     "high": {
+      "frame_ms_median": 35.4,
+      "frame_ms_p99": 62.2
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 1,
+     "id": "fosse-commune",
+     "low": {
+      "frame_ms_median": 29.3,
+      "frame_ms_p99": 53.8
+     },
+     "high": {
+      "frame_ms_median": 39.4,
+      "frame_ms_p99": 72.4
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 2,
+     "id": "recette",
+     "low": {
+      "frame_ms_median": 23.6,
+      "frame_ms_p99": 40.3
+     },
+     "high": {
+      "frame_ms_median": 31.7,
+      "frame_ms_p99": 54.2
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 3,
+     "id": "chantier-haut",
+     "low": {
+      "frame_ms_median": 23.1,
+      "frame_ms_p99": 37.6
+     },
+     "high": {
+      "frame_ms_median": 31.1,
+      "frame_ms_p99": 50.6
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 4,
+     "id": "carrefour-bas",
+     "low": {
+      "frame_ms_median": 29.9,
+      "frame_ms_p99": 43.8
+     },
+     "high": {
+      "frame_ms_median": 40.2,
+      "frame_ms_p99": 58.9
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 5,
+     "id": "fond-du-puits",
+     "low": {
+      "frame_ms_median": 21.7,
+      "frame_ms_p99": 35.8
+     },
+     "high": {
+      "frame_ms_median": 29.2,
+      "frame_ms_p99": 48.3
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 6,
+     "id": "chevalement",
+     "low": {
+      "frame_ms_median": 26.7,
+      "frame_ms_p99": 44.6
+     },
+     "high": {
+      "frame_ms_median": 36.0,
+      "frame_ms_p99": 60.1
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 7,
+     "id": "breche",
+     "low": {
+      "frame_ms_median": 16.7,
+      "frame_ms_p99": 29.8
+     },
+     "high": {
+      "frame_ms_median": 22.5,
+      "frame_ms_p99": 40.1
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 8,
+     "id": "caverne",
+     "low": {
+      "frame_ms_median": 20.2,
+      "frame_ms_p99": 41.3
+     },
+     "high": {
+      "frame_ms_median": 27.2,
+      "frame_ms_p99": 55.6
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 9,
+     "id": "nid",
+     "low": {
+      "frame_ms_median": 23.9,
+      "frame_ms_p99": 39.5
+     },
+     "high": {
+      "frame_ms_median": 32.2,
+      "frame_ms_p99": 53.1
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 10,
+     "id": "doline",
+     "low": {
+      "frame_ms_median": 25.2,
+      "frame_ms_p99": 54.9
+     },
+     "high": {
+      "frame_ms_median": 33.9,
+      "frame_ms_p99": 74.0
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 11,
+     "id": "haut-des-racines",
+     "low": {
+      "frame_ms_median": 24.3,
+      "frame_ms_p99": 40.7
+     },
+     "high": {
+      "frame_ms_median": 32.7,
+      "frame_ms_p99": 54.8
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 12,
+     "id": "dalle",
+     "low": {
+      "frame_ms_median": 25.2,
+      "frame_ms_p99": 47.1
+     },
+     "high": {
+      "frame_ms_median": 33.9,
+      "frame_ms_p99": 63.4
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    }
+   ],
+   "note": "estimated from Kevin's machine with the factors of target_pc.json, not measured on the reference"
+  }
+ },
+ {
+  "t": "2026-12-18T08:26:29",
+  "actor": "Fil de l'outil",
+  "place": "c-mine",
+  "scene": "res://ateliers/dedale/c-mine/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 13.284,
+  "median_of_medians_ms": 7.191,
+  "worst": {
+   "frame_ms_p99": 13.284,
+   "id": "carrefour-bas",
+   "index": 4,
+   "name": "Carrefour du bas"
+  },
+  "stations": 13,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   640,
+   360
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 21.8,
+  "settle_ms": 600,
+  "rows": [
+   {
+    "index": 0,
+    "id": "camp",
+    "name": "Camp de la bande (départ)",
+    "verdict": "between",
+    "frame_ms_median": 7.722,
+    "frame_ms_p99": 12.819,
+    "gpu_ms_median": 6.737,
+    "cpu_ms_median": 1.067,
+    "draw_calls": 944.0,
+    "primitives": 21783751.0,
+    "shadow_draw_calls": 507.0,
+    "shadow_primitives": 8691738.0
+   },
+   {
+    "index": 1,
+    "id": "fosse-commune",
+    "name": "Fosse commune",
+    "verdict": "between",
+    "frame_ms_median": 8.394,
+    "frame_ms_p99": 9.048,
+    "gpu_ms_median": 7.39,
+    "cpu_ms_median": 1.199,
+    "draw_calls": 1225.0,
+    "primitives": 28524972.0,
+    "shadow_draw_calls": 712.0,
+    "shadow_primitives": 16406210.0
+   },
+   {
+    "index": 2,
+    "id": "recette",
+    "name": "Recette",
+    "verdict": "between",
+    "frame_ms_median": 6.859,
+    "frame_ms_p99": 11.869,
+    "gpu_ms_median": 5.895,
+    "cpu_ms_median": 0.909,
+    "draw_calls": 739.0,
+    "primitives": 17850761.0,
+    "shadow_draw_calls": 355.0,
+    "shadow_primitives": 6380412.0
+   },
+   {
+    "index": 3,
+    "id": "chantier-haut",
+    "name": "Chantier haut",
+    "verdict": "between",
+    "frame_ms_median": 6.924,
+    "frame_ms_p99": 11.537,
+    "gpu_ms_median": 5.973,
+    "cpu_ms_median": 0.913,
+    "draw_calls": 757.0,
+    "primitives": 18874192.0,
+    "shadow_draw_calls": 388.0,
+    "shadow_primitives": 7560001.0
+   },
+   {
+    "index": 4,
+    "id": "carrefour-bas",
+    "name": "Carrefour du bas",
+    "verdict": "between",
+    "frame_ms_median": 8.333,
+    "frame_ms_p99": 13.284,
+    "gpu_ms_median": 7.279,
+    "cpu_ms_median": 1.081,
+    "draw_calls": 1003.0,
+    "primitives": 25606664.0,
+    "shadow_draw_calls": 598.0,
+    "shadow_primitives": 12866206.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits",
+    "verdict": "between",
+    "frame_ms_median": 6.132,
+    "frame_ms_p99": 10.065,
+    "gpu_ms_median": 5.194,
+    "cpu_ms_median": 0.832,
+    "draw_calls": 916.0,
+    "primitives": 20357382.0,
+    "shadow_draw_calls": 752.0,
+    "shadow_primitives": 14325090.0
+   },
+   {
+    "index": 6,
+    "id": "chevalement",
+    "name": "Chevalement",
+    "verdict": "between",
+    "frame_ms_median": 8.089,
+    "frame_ms_p99": 13.204,
+    "gpu_ms_median": 7.104,
+    "cpu_ms_median": 1.003,
+    "draw_calls": 770.0,
+    "primitives": 22074064.0,
+    "shadow_draw_calls": 364.0,
+    "shadow_primitives": 7830169.0
+   },
+   {
+    "index": 7,
+    "id": "breche",
+    "name": "La brèche",
+    "verdict": "goal",
+    "frame_ms_median": 4.162,
+    "frame_ms_p99": 4.667,
+    "gpu_ms_median": 3.209,
+    "cpu_ms_median": 0.563,
+    "draw_calls": 384.0,
+    "primitives": 10604500.0,
+    "shadow_draw_calls": 285.0,
+    "shadow_primitives": 7302219.0
+   },
+   {
+    "index": 8,
+    "id": "caverne",
+    "name": "Caverne",
+    "verdict": "between",
+    "frame_ms_median": 5.208,
+    "frame_ms_p99": 10.189,
+    "gpu_ms_median": 4.237,
+    "cpu_ms_median": 0.764,
+    "draw_calls": 467.0,
+    "primitives": 11554688.0,
+    "shadow_draw_calls": 250.0,
+    "shadow_primitives": 6022050.0
+   },
+   {
+    "index": 9,
+    "id": "nid",
+    "name": "Nid",
+    "verdict": "between",
+    "frame_ms_median": 7.191,
+    "frame_ms_p99": 11.876,
+    "gpu_ms_median": 6.207,
+    "cpu_ms_median": 1.01,
+    "draw_calls": 878.0,
+    "primitives": 21364717.0,
+    "shadow_draw_calls": 523.0,
+    "shadow_primitives": 12867186.0
+   },
+   {
+    "index": 10,
+    "id": "doline",
+    "name": "Doline",
+    "verdict": "between",
+    "frame_ms_median": 7.333,
+    "frame_ms_p99": 8.08,
+    "gpu_ms_median": 6.349,
+    "cpu_ms_median": 1.083,
+    "draw_calls": 1089.0,
+    "primitives": 25550987.0,
+    "shadow_draw_calls": 720.0,
+    "shadow_primitives": 15212600.0
+   },
+   {
+    "index": 11,
+    "id": "haut-des-racines",
+    "name": "Haut de l'escalier des racines",
+    "verdict": "between",
+    "frame_ms_median": 7.057,
+    "frame_ms_p99": 12.215,
+    "gpu_ms_median": 6.081,
+    "cpu_ms_median": 0.951,
+    "draw_calls": 860.0,
+    "primitives": 20498782.0,
+    "shadow_draw_calls": 513.0,
+    "shadow_primitives": 11775403.0
+   },
+   {
+    "index": 12,
+    "id": "dalle",
+    "name": "Vers Hautecombe",
+    "verdict": "between",
+    "frame_ms_median": 7.591,
+    "frame_ms_p99": 13.113,
+    "gpu_ms_median": 6.57,
+    "cpu_ms_median": 1.044,
+    "draw_calls": 993.0,
+    "primitives": 23866485.0,
+    "shadow_draw_calls": 583.0,
+    "shadow_primitives": 13619064.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 640x360, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T08:28:03",
+  "actor": "Fil de l'outil",
+  "place": "c-mine",
+  "scene": "res://ateliers/dedale/c-mine/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 14.329,
+  "median_of_medians_ms": 7.036,
+  "worst": {
+   "frame_ms_p99": 14.329,
+   "id": "haut-des-racines",
+   "index": 11,
+   "name": "Haut de l'escalier des racines"
+  },
+  "stations": 13,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   640,
+   360
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 21.7,
+  "settle_ms": 600,
+  "rows": [
+   {
+    "index": 0,
+    "id": "camp",
+    "name": "Camp de la bande (départ)",
+    "verdict": "between",
+    "frame_ms_median": 7.617,
+    "frame_ms_p99": 8.545,
+    "gpu_ms_median": 6.681,
+    "cpu_ms_median": 1.104,
+    "draw_calls": 944.0,
+    "primitives": 21783751.0,
+    "shadow_draw_calls": 507.0,
+    "shadow_primitives": 8691738.0
+   },
+   {
+    "index": 1,
+    "id": "fosse-commune",
+    "name": "Fosse commune",
+    "verdict": "between",
+    "frame_ms_median": 8.223,
+    "frame_ms_p99": 12.343,
+    "gpu_ms_median": 7.287,
+    "cpu_ms_median": 1.254,
+    "draw_calls": 1225.0,
+    "primitives": 28524972.0,
+    "shadow_draw_calls": 712.0,
+    "shadow_primitives": 16406210.0
+   },
+   {
+    "index": 2,
+    "id": "recette",
+    "name": "Recette",
+    "verdict": "between",
+    "frame_ms_median": 6.784,
+    "frame_ms_p99": 11.896,
+    "gpu_ms_median": 5.853,
+    "cpu_ms_median": 0.904,
+    "draw_calls": 739.0,
+    "primitives": 17850761.0,
+    "shadow_draw_calls": 355.0,
+    "shadow_primitives": 6380412.0
+   },
+   {
+    "index": 3,
+    "id": "chantier-haut",
+    "name": "Chantier haut",
+    "verdict": "between",
+    "frame_ms_median": 6.851,
+    "frame_ms_p99": 11.911,
+    "gpu_ms_median": 5.921,
+    "cpu_ms_median": 1.009,
+    "draw_calls": 757.0,
+    "primitives": 18874192.0,
+    "shadow_draw_calls": 388.0,
+    "shadow_primitives": 7560001.0
+   },
+   {
+    "index": 4,
+    "id": "carrefour-bas",
+    "name": "Carrefour du bas",
+    "verdict": "between",
+    "frame_ms_median": 8.059,
+    "frame_ms_p99": 12.689,
+    "gpu_ms_median": 7.05,
+    "cpu_ms_median": 0.983,
+    "draw_calls": 1003.0,
+    "primitives": 25606664.0,
+    "shadow_draw_calls": 598.0,
+    "shadow_primitives": 12866206.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits",
+    "verdict": "between",
+    "frame_ms_median": 6.006,
+    "frame_ms_p99": 10.74,
+    "gpu_ms_median": 5.062,
+    "cpu_ms_median": 0.849,
+    "draw_calls": 916.0,
+    "primitives": 20357382.0,
+    "shadow_draw_calls": 752.0,
+    "shadow_primitives": 14325090.0
+   },
+   {
+    "index": 6,
+    "id": "chevalement",
+    "name": "Chevalement",
+    "verdict": "between",
+    "frame_ms_median": 7.928,
+    "frame_ms_p99": 12.74,
+    "gpu_ms_median": 6.941,
+    "cpu_ms_median": 0.892,
+    "draw_calls": 770.0,
+    "primitives": 22074064.0,
+    "shadow_draw_calls": 364.0,
+    "shadow_primitives": 7830169.0
+   },
+   {
+    "index": 7,
+    "id": "breche",
+    "name": "La brèche",
+    "verdict": "between",
+    "frame_ms_median": 4.088,
+    "frame_ms_p99": 9.283,
+    "gpu_ms_median": 3.194,
+    "cpu_ms_median": 0.559,
+    "draw_calls": 385.0,
+    "primitives": 10604512.0,
+    "shadow_draw_calls": 285.0,
+    "shadow_primitives": 7302219.0
+   },
+   {
+    "index": 8,
+    "id": "caverne",
+    "name": "Caverne",
+    "verdict": "goal",
+    "frame_ms_median": 5.1,
+    "frame_ms_p99": 5.818,
+    "gpu_ms_median": 4.123,
+    "cpu_ms_median": 0.671,
+    "draw_calls": 467.0,
+    "primitives": 11554688.0,
+    "shadow_draw_calls": 250.0,
+    "shadow_primitives": 6022050.0
+   },
+   {
+    "index": 9,
+    "id": "nid",
+    "name": "Nid",
+    "verdict": "between",
+    "frame_ms_median": 6.933,
+    "frame_ms_p99": 11.557,
+    "gpu_ms_median": 6.022,
+    "cpu_ms_median": 0.969,
+    "draw_calls": 878.0,
+    "primitives": 21364717.0,
+    "shadow_draw_calls": 523.0,
+    "shadow_primitives": 12867186.0
+   },
+   {
+    "index": 10,
+    "id": "doline",
+    "name": "Doline",
+    "verdict": "between",
+    "frame_ms_median": 7.278,
+    "frame_ms_p99": 12.299,
+    "gpu_ms_median": 6.31,
+    "cpu_ms_median": 1.197,
+    "draw_calls": 1089.0,
+    "primitives": 25550987.0,
+    "shadow_draw_calls": 720.0,
+    "shadow_primitives": 15212600.0
+   },
+   {
+    "index": 11,
+    "id": "haut-des-racines",
+    "name": "Haut de l'escalier des racines",
+    "verdict": "between",
+    "frame_ms_median": 7.036,
+    "frame_ms_p99": 14.329,
+    "gpu_ms_median": 5.88,
+    "cpu_ms_median": 1.126,
+    "draw_calls": 860.0,
+    "primitives": 20498782.0,
+    "shadow_draw_calls": 513.0,
+    "shadow_primitives": 11775403.0
+   },
+   {
+    "index": 12,
+    "id": "dalle",
+    "name": "Vers Hautecombe",
+    "verdict": "between",
+    "frame_ms_median": 7.406,
+    "frame_ms_p99": 12.712,
+    "gpu_ms_median": 6.347,
+    "cpu_ms_median": 1.237,
+    "draw_calls": 993.0,
+    "primitives": 23866485.0,
+    "shadow_draw_calls": 583.0,
+    "shadow_primitives": 13619064.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 640x360, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T08:28:36",
+  "actor": "Fil de l'outil",
+  "place": "c-mine",
+  "scene": "res://ateliers/dedale/c-mine/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 15.72,
+  "median_of_medians_ms": 9.053,
+  "worst": {
+   "frame_ms_p99": 15.72,
+   "id": "carrefour-bas",
+   "index": 4,
+   "name": "Carrefour du bas"
+  },
+  "stations": 13,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1920,
+   1080
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 25.2,
+  "settle_ms": 600,
+  "rows": [
+   {
+    "index": 0,
+    "id": "camp",
+    "name": "Camp de la bande (départ)",
+    "verdict": "between",
+    "frame_ms_median": 9.539,
+    "frame_ms_p99": 14.939,
+    "gpu_ms_median": 8.605,
+    "cpu_ms_median": 1.105,
+    "draw_calls": 944.0,
+    "primitives": 21783751.0,
+    "shadow_draw_calls": 507.0,
+    "shadow_primitives": 8691738.0
+   },
+   {
+    "index": 1,
+    "id": "fosse-commune",
+    "name": "Fosse commune",
+    "verdict": "between",
+    "frame_ms_median": 10.582,
+    "frame_ms_p99": 12.645,
+    "gpu_ms_median": 9.581,
+    "cpu_ms_median": 1.319,
+    "draw_calls": 1225.0,
+    "primitives": 28524972.0,
+    "shadow_draw_calls": 712.0,
+    "shadow_primitives": 16406210.0
+   },
+   {
+    "index": 2,
+    "id": "recette",
+    "name": "Recette",
+    "verdict": "between",
+    "frame_ms_median": 8.851,
+    "frame_ms_p99": 9.574,
+    "gpu_ms_median": 7.878,
+    "cpu_ms_median": 1.039,
+    "draw_calls": 739.0,
+    "primitives": 17850761.0,
+    "shadow_draw_calls": 355.0,
+    "shadow_primitives": 6380412.0
+   },
+   {
+    "index": 3,
+    "id": "chantier-haut",
+    "name": "Chantier haut",
+    "verdict": "between",
+    "frame_ms_median": 8.89,
+    "frame_ms_p99": 9.604,
+    "gpu_ms_median": 7.802,
+    "cpu_ms_median": 0.986,
+    "draw_calls": 757.0,
+    "primitives": 18874192.0,
+    "shadow_draw_calls": 388.0,
+    "shadow_primitives": 7560001.0
+   },
+   {
+    "index": 4,
+    "id": "carrefour-bas",
+    "name": "Carrefour du bas",
+    "verdict": "between",
+    "frame_ms_median": 10.913,
+    "frame_ms_p99": 15.72,
+    "gpu_ms_median": 9.912,
+    "cpu_ms_median": 1.112,
+    "draw_calls": 1003.0,
+    "primitives": 25606664.0,
+    "shadow_draw_calls": 598.0,
+    "shadow_primitives": 12866206.0
+   },
+   {
+    "index": 5,
+    "id": "fond-du-puits",
+    "name": "Fond du puits",
+    "verdict": "between",
+    "frame_ms_median": 7.797,
+    "frame_ms_p99": 12.955,
+    "gpu_ms_median": 6.752,
+    "cpu_ms_median": 0.902,
+    "draw_calls": 916.0,
+    "primitives": 20357382.0,
+    "shadow_draw_calls": 752.0,
+    "shadow_primitives": 14325090.0
+   },
+   {
+    "index": 6,
+    "id": "chevalement",
+    "name": "Chevalement",
+    "verdict": "between",
+    "frame_ms_median": 10.263,
+    "frame_ms_p99": 14.91,
+    "gpu_ms_median": 9.195,
+    "cpu_ms_median": 1.021,
+    "draw_calls": 770.0,
+    "primitives": 22074064.0,
+    "shadow_draw_calls": 364.0,
+    "shadow_primitives": 7830169.0
+   },
+   {
+    "index": 7,
+    "id": "breche",
+    "name": "La brèche",
+    "verdict": "between",
+    "frame_ms_median": 5.944,
+    "frame_ms_p99": 10.278,
+    "gpu_ms_median": 4.979,
+    "cpu_ms_median": 0.651,
+    "draw_calls": 385.0,
+    "primitives": 10604512.0,
+    "shadow_draw_calls": 285.0,
+    "shadow_primitives": 7302219.0
+   },
+   {
+    "index": 8,
+    "id": "caverne",
+    "name": "Caverne",
+    "verdict": "between",
+    "frame_ms_median": 7.053,
+    "frame_ms_p99": 11.991,
+    "gpu_ms_median": 6.059,
+    "cpu_ms_median": 0.823,
+    "draw_calls": 467.0,
+    "primitives": 11554688.0,
+    "shadow_draw_calls": 250.0,
+    "shadow_primitives": 6022050.0
+   },
+   {
+    "index": 9,
+    "id": "nid",
+    "name": "Nid",
+    "verdict": "between",
+    "frame_ms_median": 9.053,
+    "frame_ms_p99": 13.859,
+    "gpu_ms_median": 8.015,
+    "cpu_ms_median": 0.954,
+    "draw_calls": 878.0,
+    "primitives": 21364717.0,
+    "shadow_draw_calls": 523.0,
+    "shadow_primitives": 12867186.0
+   },
+   {
+    "index": 10,
+    "id": "doline",
+    "name": "Doline",
+    "verdict": "between",
+    "frame_ms_median": 9.091,
+    "frame_ms_p99": 14.467,
+    "gpu_ms_median": 8.079,
+    "cpu_ms_median": 1.144,
+    "draw_calls": 1089.0,
+    "primitives": 25550987.0,
+    "shadow_draw_calls": 720.0,
+    "shadow_primitives": 15212600.0
+   },
+   {
+    "index": 11,
+    "id": "haut-des-racines",
+    "name": "Haut de l'escalier des racines",
+    "verdict": "between",
+    "frame_ms_median": 8.926,
+    "frame_ms_p99": 11.168,
+    "gpu_ms_median": 7.869,
+    "cpu_ms_median": 1.051,
+    "draw_calls": 860.0,
+    "primitives": 20498782.0,
+    "shadow_draw_calls": 513.0,
+    "shadow_primitives": 11775403.0
+   },
+   {
+    "index": 12,
+    "id": "dalle",
+    "name": "Vers Hautecombe",
+    "verdict": "between",
+    "frame_ms_median": 9.408,
+    "frame_ms_p99": 15.21,
+    "gpu_ms_median": 8.382,
+    "cpu_ms_median": 1.079,
+    "draw_calls": 993.0,
+    "primitives": 23866485.0,
+    "shadow_draw_calls": 583.0,
+    "shadow_primitives": 13619064.0
+   }
+  ],
+  "target_pc": {
+   "estimated": true,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "verdict": "under_floor",
+   "passes_floor": false,
+   "worst": {
+    "index": 4,
+    "id": "carrefour-bas",
+    "bound": "gpu",
+    "frame_ms_p99_low": 40.9,
+    "frame_ms_p99_high": 55.0
+   },
+   "median_of_medians_ms_high": 31.7,
+   "stations_under_floor": 13,
+   "rows": [
+    {
+     "index": 0,
+     "id": "camp",
+     "low": {
+      "frame_ms_median": 24.8,
+      "frame_ms_p99": 38.8
+     },
+     "high": {
+      "frame_ms_median": 33.4,
+      "frame_ms_p99": 52.3
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 1,
+     "id": "fosse-commune",
+     "low": {
+      "frame_ms_median": 27.5,
+      "frame_ms_p99": 32.9
+     },
+     "high": {
+      "frame_ms_median": 37.0,
+      "frame_ms_p99": 44.3
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 2,
+     "id": "recette",
+     "low": {
+      "frame_ms_median": 23.0,
+      "frame_ms_p99": 24.9
+     },
+     "high": {
+      "frame_ms_median": 31.0,
+      "frame_ms_p99": 33.5
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 3,
+     "id": "chantier-haut",
+     "low": {
+      "frame_ms_median": 23.1,
+      "frame_ms_p99": 25.0
+     },
+     "high": {
+      "frame_ms_median": 31.1,
+      "frame_ms_p99": 33.6
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 4,
+     "id": "carrefour-bas",
+     "low": {
+      "frame_ms_median": 28.4,
+      "frame_ms_p99": 40.9
+     },
+     "high": {
+      "frame_ms_median": 38.2,
+      "frame_ms_p99": 55.0
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 5,
+     "id": "fond-du-puits",
+     "low": {
+      "frame_ms_median": 20.3,
+      "frame_ms_p99": 33.7
+     },
+     "high": {
+      "frame_ms_median": 27.3,
+      "frame_ms_p99": 45.3
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 6,
+     "id": "chevalement",
+     "low": {
+      "frame_ms_median": 26.7,
+      "frame_ms_p99": 38.8
+     },
+     "high": {
+      "frame_ms_median": 35.9,
+      "frame_ms_p99": 52.2
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 7,
+     "id": "breche",
+     "low": {
+      "frame_ms_median": 15.5,
+      "frame_ms_p99": 26.7
+     },
+     "high": {
+      "frame_ms_median": 20.8,
+      "frame_ms_p99": 36.0
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 8,
+     "id": "caverne",
+     "low": {
+      "frame_ms_median": 18.3,
+      "frame_ms_p99": 31.2
+     },
+     "high": {
+      "frame_ms_median": 24.7,
+      "frame_ms_p99": 42.0
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 9,
+     "id": "nid",
+     "low": {
+      "frame_ms_median": 23.5,
+      "frame_ms_p99": 36.0
+     },
+     "high": {
+      "frame_ms_median": 31.7,
+      "frame_ms_p99": 48.5
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 10,
+     "id": "doline",
+     "low": {
+      "frame_ms_median": 23.6,
+      "frame_ms_p99": 37.6
+     },
+     "high": {
+      "frame_ms_median": 31.8,
+      "frame_ms_p99": 50.6
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 11,
+     "id": "haut-des-racines",
+     "low": {
+      "frame_ms_median": 23.2,
+      "frame_ms_p99": 29.0
+     },
+     "high": {
+      "frame_ms_median": 31.2,
+      "frame_ms_p99": 39.1
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 12,
+     "id": "dalle",
+     "low": {
+      "frame_ms_median": 24.5,
+      "frame_ms_p99": 39.5
+     },
+     "high": {
+      "frame_ms_median": 32.9,
+      "frame_ms_p99": 53.2
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    }
+   ],
+   "note": "estimated from Kevin's machine with the factors of target_pc.json, not measured on the reference"
+  }
+ },
+ {
+  "t": "2026-12-18T11:14:07",
+  "actor": "Main",
+  "place": "h-cluse-du-riau",
+  "scene": "res://ateliers/dedale/h-cluse-du-riau/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 7.358,
+  "median_of_medians_ms": 4.333,
+  "worst": {
+   "frame_ms_p99": 7.358,
+   "id": "balcon",
+   "index": 11,
+   "name": "Balcon des bergers"
+  },
+  "stations": 12,
+  "frames": 120,
+  "back": true,
+  "resolution": [
+   1600,
+   900
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 14.6,
+  "settle_ms": 600,
+  "rows": [
+   {
+    "index": 0,
+    "id": "entree",
+    "name": "Bouche de la cluse (arrivée)",
+    "verdict": "goal",
+    "frame_ms_median": 4.182,
+    "frame_ms_p99": 4.831,
+    "gpu_ms_median": 3.818,
+    "cpu_ms_median": 0.566,
+    "draw_calls": 213.0,
+    "primitives": 11882549.0,
+    "shadow_draw_calls": 22.0,
+    "shadow_primitives": 1862111.0
+   },
+   {
+    "index": 1,
+    "id": "cluse-basse",
+    "name": "Gué de la cluse basse",
+    "verdict": "goal",
+    "frame_ms_median": 5.154,
+    "frame_ms_p99": 5.866,
+    "gpu_ms_median": 4.829,
+    "cpu_ms_median": 0.764,
+    "draw_calls": 395.0,
+    "primitives": 16187121.0,
+    "shadow_draw_calls": 85.0,
+    "shadow_primitives": 3425137.0
+   },
+   {
+    "index": 2,
+    "id": "pied-du-saut",
+    "name": "Vasque du Saut",
+    "verdict": "goal",
+    "frame_ms_median": 5.168,
+    "frame_ms_p99": 5.742,
+    "gpu_ms_median": 4.88,
+    "cpu_ms_median": 0.839,
+    "draw_calls": 540.0,
+    "primitives": 16120932.0,
+    "shadow_draw_calls": 165.0,
+    "shadow_primitives": 5098877.0
+   },
+   {
+    "index": 3,
+    "id": "bas-de-l-echelle",
+    "name": "Pied de l'échelle des bergers",
+    "verdict": "goal",
+    "frame_ms_median": 4.998,
+    "frame_ms_p99": 5.567,
+    "gpu_ms_median": 4.717,
+    "cpu_ms_median": 0.695,
+    "draw_calls": 509.0,
+    "primitives": 15431482.0,
+    "shadow_draw_calls": 159.0,
+    "shadow_primitives": 4676395.0
+   },
+   {
+    "index": 4,
+    "id": "dessus-du-saut",
+    "name": "Dessus du Saut (la perte)",
+    "verdict": "goal",
+    "frame_ms_median": 4.579,
+    "frame_ms_p99": 5.084,
+    "gpu_ms_median": 4.29,
+    "cpu_ms_median": 0.807,
+    "draw_calls": 671.0,
+    "primitives": 15284056.0,
+    "shadow_draw_calls": 238.0,
+    "shadow_primitives": 6435532.0
+   },
+   {
+    "index": 5,
+    "id": "etroit-ouest",
+    "name": "Vire de l'Étroit",
+    "verdict": "goal",
+    "frame_ms_median": 2.957,
+    "frame_ms_p99": 3.465,
+    "gpu_ms_median": 2.708,
+    "cpu_ms_median": 0.652,
+    "draw_calls": 443.0,
+    "primitives": 10041875.0,
+    "shadow_draw_calls": 127.0,
+    "shadow_primitives": 4482218.0
+   },
+   {
+    "index": 6,
+    "id": "etroit-est",
+    "name": "Bout de la passerelle",
+    "verdict": "goal",
+    "frame_ms_median": 4.333,
+    "frame_ms_p99": 4.835,
+    "gpu_ms_median": 4.027,
+    "cpu_ms_median": 0.981,
+    "draw_calls": 1089.0,
+    "primitives": 20970324.0,
+    "shadow_draw_calls": 722.0,
+    "shadow_primitives": 14826560.0
+   },
+   {
+    "index": 7,
+    "id": "tete-de-la-cluse",
+    "name": "Tête de la cluse, sur la Goule",
+    "verdict": "goal",
+    "frame_ms_median": 4.957,
+    "frame_ms_p99": 5.481,
+    "gpu_ms_median": 4.626,
+    "cpu_ms_median": 1.024,
+    "draw_calls": 840.0,
+    "primitives": 17596456.0,
+    "shadow_draw_calls": 403.0,
+    "shadow_primitives": 9790045.0
+   },
+   {
+    "index": 8,
+    "id": "jas-d-amont",
+    "name": "Jas d'amont (sortie)",
+    "verdict": "goal",
+    "frame_ms_median": 3.401,
+    "frame_ms_p99": 4.133,
+    "gpu_ms_median": 3.126,
+    "cpu_ms_median": 0.68,
+    "draw_calls": 505.0,
+    "primitives": 11299585.0,
+    "shadow_draw_calls": 298.0,
+    "shadow_primitives": 7374467.0
+   },
+   {
+    "index": 9,
+    "id": "seuil-du-pertuis",
+    "name": "Seuil de la fromagère",
+    "verdict": "goal",
+    "frame_ms_median": 2.125,
+    "frame_ms_p99": 2.727,
+    "gpu_ms_median": 1.868,
+    "cpu_ms_median": 0.443,
+    "draw_calls": 211.0,
+    "primitives": 6227970.0,
+    "shadow_draw_calls": 95.0,
+    "shadow_primitives": 3791227.0
+   },
+   {
+    "index": 10,
+    "id": "fromagere",
+    "name": "Fromagère des bergers (plus tard)",
+    "verdict": "goal",
+    "frame_ms_median": 1.575,
+    "frame_ms_p99": 1.995,
+    "gpu_ms_median": 1.32,
+    "cpu_ms_median": 0.338,
+    "draw_calls": 114.0,
+    "primitives": 4286390.0,
+    "shadow_draw_calls": 24.0,
+    "shadow_primitives": 2046568.0
+   },
+   {
+    "index": 11,
+    "id": "balcon",
+    "name": "Balcon des bergers",
+    "verdict": "between",
+    "frame_ms_median": 5.397,
+    "frame_ms_p99": 7.358,
+    "gpu_ms_median": 4.679,
+    "cpu_ms_median": 1.951,
+    "draw_calls": 855.0,
+    "primitives": 19479920.0,
+    "shadow_draw_calls": 455.0,
+    "shadow_primitives": 11687845.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1600x900, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T11:14:22",
+  "actor": "Main",
+  "place": "h-cluse-du-riau",
+  "scene": "res://ateliers/dedale/h-cluse-du-riau/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "goal",
+  "worst_p99_ms": 5.86,
+  "median_of_medians_ms": 4.336,
+  "worst": {
+   "frame_ms_p99": 5.86,
+   "id": "cluse-basse",
+   "index": 1,
+   "name": "Gué de la cluse basse"
+  },
+  "stations": 12,
+  "frames": 120,
+  "back": true,
+  "resolution": [
+   1600,
+   900
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 14.0,
+  "settle_ms": 600,
+  "rows": [
+   {
+    "index": 0,
+    "id": "entree",
+    "name": "Bouche de la cluse (arrivée)",
+    "verdict": "goal",
+    "frame_ms_median": 4.125,
+    "frame_ms_p99": 4.798,
+    "gpu_ms_median": 3.858,
+    "cpu_ms_median": 0.584,
+    "draw_calls": 213.0,
+    "primitives": 11882549.0,
+    "shadow_draw_calls": 22.0,
+    "shadow_primitives": 1862111.0
+   },
+   {
+    "index": 1,
+    "id": "cluse-basse",
+    "name": "Gué de la cluse basse",
+    "verdict": "goal",
+    "frame_ms_median": 5.166,
+    "frame_ms_p99": 5.86,
+    "gpu_ms_median": 4.851,
+    "cpu_ms_median": 0.724,
+    "draw_calls": 395.0,
+    "primitives": 16187121.0,
+    "shadow_draw_calls": 85.0,
+    "shadow_primitives": 3425137.0
+   },
+   {
+    "index": 2,
+    "id": "pied-du-saut",
+    "name": "Vasque du Saut",
+    "verdict": "goal",
+    "frame_ms_median": 5.197,
+    "frame_ms_p99": 5.829,
+    "gpu_ms_median": 4.894,
+    "cpu_ms_median": 0.777,
+    "draw_calls": 540.0,
+    "primitives": 16120932.0,
+    "shadow_draw_calls": 165.0,
+    "shadow_primitives": 5098877.0
+   },
+   {
+    "index": 3,
+    "id": "bas-de-l-echelle",
+    "name": "Pied de l'échelle des bergers",
+    "verdict": "goal",
+    "frame_ms_median": 5.016,
+    "frame_ms_p99": 5.628,
+    "gpu_ms_median": 4.733,
+    "cpu_ms_median": 0.71,
+    "draw_calls": 509.0,
+    "primitives": 15431482.0,
+    "shadow_draw_calls": 159.0,
+    "shadow_primitives": 4676395.0
+   },
+   {
+    "index": 4,
+    "id": "dessus-du-saut",
+    "name": "Dessus du Saut (la perte)",
+    "verdict": "goal",
+    "frame_ms_median": 4.594,
+    "frame_ms_p99": 5.246,
+    "gpu_ms_median": 4.292,
+    "cpu_ms_median": 0.82,
+    "draw_calls": 671.0,
+    "primitives": 15284056.0,
+    "shadow_draw_calls": 238.0,
+    "shadow_primitives": 6435532.0
+   },
+   {
+    "index": 5,
+    "id": "etroit-ouest",
+    "name": "Vire de l'Étroit",
+    "verdict": "goal",
+    "frame_ms_median": 2.986,
+    "frame_ms_p99": 3.646,
+    "gpu_ms_median": 2.732,
+    "cpu_ms_median": 0.618,
+    "draw_calls": 443.0,
+    "primitives": 10041875.0,
+    "shadow_draw_calls": 127.0,
+    "shadow_primitives": 4482218.0
+   },
+   {
+    "index": 6,
+    "id": "etroit-est",
+    "name": "Bout de la passerelle",
+    "verdict": "goal",
+    "frame_ms_median": 4.336,
+    "frame_ms_p99": 4.904,
+    "gpu_ms_median": 4.044,
+    "cpu_ms_median": 0.903,
+    "draw_calls": 1089.0,
+    "primitives": 20970324.0,
+    "shadow_draw_calls": 722.0,
+    "shadow_primitives": 14826560.0
+   },
+   {
+    "index": 7,
+    "id": "tete-de-la-cluse",
+    "name": "Tête de la cluse, sur la Goule",
+    "verdict": "goal",
+    "frame_ms_median": 4.921,
+    "frame_ms_p99": 5.609,
+    "gpu_ms_median": 4.652,
+    "cpu_ms_median": 0.872,
+    "draw_calls": 840.0,
+    "primitives": 17596456.0,
+    "shadow_draw_calls": 403.0,
+    "shadow_primitives": 9790045.0
+   },
+   {
+    "index": 8,
+    "id": "jas-d-amont",
+    "name": "Jas d'amont (sortie)",
+    "verdict": "goal",
+    "frame_ms_median": 3.401,
+    "frame_ms_p99": 4.054,
+    "gpu_ms_median": 3.133,
+    "cpu_ms_median": 0.619,
+    "draw_calls": 505.0,
+    "primitives": 11299585.0,
+    "shadow_draw_calls": 298.0,
+    "shadow_primitives": 7374467.0
+   },
+   {
+    "index": 9,
+    "id": "seuil-du-pertuis",
+    "name": "Seuil de la fromagère",
+    "verdict": "goal",
+    "frame_ms_median": 2.163,
+    "frame_ms_p99": 2.616,
+    "gpu_ms_median": 1.904,
+    "cpu_ms_median": 0.444,
+    "draw_calls": 211.0,
+    "primitives": 6227970.0,
+    "shadow_draw_calls": 95.0,
+    "shadow_primitives": 3791227.0
+   },
+   {
+    "index": 10,
+    "id": "fromagere",
+    "name": "Fromagère des bergers (plus tard)",
+    "verdict": "goal",
+    "frame_ms_median": 1.566,
+    "frame_ms_p99": 2.336,
+    "gpu_ms_median": 1.323,
+    "cpu_ms_median": 0.347,
+    "draw_calls": 114.0,
+    "primitives": 4286390.0,
+    "shadow_draw_calls": 24.0,
+    "shadow_primitives": 2046568.0
+   },
+   {
+    "index": 11,
+    "id": "balcon",
+    "name": "Balcon des bergers",
+    "verdict": "goal",
+    "frame_ms_median": 5.125,
+    "frame_ms_p99": 5.771,
+    "gpu_ms_median": 4.802,
+    "cpu_ms_median": 0.866,
+    "draw_calls": 855.0,
+    "primitives": 19479920.0,
+    "shadow_draw_calls": 455.0,
+    "shadow_primitives": 11687845.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 1600x900, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T11:17:42",
+  "actor": "Main",
+  "place": "h-cluse-du-riau",
+  "scene": "res://ateliers/dedale/h-cluse-du-riau/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 8.665,
+  "median_of_medians_ms": 4.31,
+  "worst": {
+   "frame_ms_p99": 8.665,
+   "id": "entree",
+   "index": 0,
+   "name": "Bouche de la cluse (arrivée)"
+  },
+  "stations": 12,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   640,
+   360
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 15.4,
+  "settle_ms": 600,
+  "cadence": "2026-12-18T11:17:13",
+  "confirmed": {
+   "index": 0,
+   "frames": 600,
+   "frame_ms": {
+    "max": 8.868,
+    "median": 8.263,
+    "p95": 8.594,
+    "p99": 8.759
+   },
+   "verdict": "between"
+  },
+  "rows": [
+   {
+    "index": 0,
+    "id": "entree",
+    "name": "Bouche de la cluse (arrivée)",
+    "verdict": "between",
+    "frame_ms_median": 8.178,
+    "frame_ms_p99": 8.665,
+    "gpu_ms_median": 7.819,
+    "cpu_ms_median": 1.275,
+    "draw_calls": 1003.0,
+    "primitives": 32553393.0,
+    "shadow_draw_calls": 390.0,
+    "shadow_primitives": 12135256.0
+   },
+   {
+    "index": 1,
+    "id": "cluse-basse",
+    "name": "Gué de la cluse basse",
+    "verdict": "goal",
+    "frame_ms_median": 5.783,
+    "frame_ms_p99": 6.246,
+    "gpu_ms_median": 5.512,
+    "cpu_ms_median": 1.005,
+    "draw_calls": 878.0,
+    "primitives": 23955663.0,
+    "shadow_draw_calls": 369.0,
+    "shadow_primitives": 11279759.0
+   },
+   {
+    "index": 2,
+    "id": "pied-du-saut",
+    "name": "Vasque du Saut",
+    "verdict": "goal",
+    "frame_ms_median": 4.677,
+    "frame_ms_p99": 5.295,
+    "gpu_ms_median": 4.4,
+    "cpu_ms_median": 0.973,
+    "draw_calls": 878.0,
+    "primitives": 20362584.0,
+    "shadow_draw_calls": 389.0,
+    "shadow_primitives": 10959286.0
+   },
+   {
+    "index": 3,
+    "id": "bas-de-l-echelle",
+    "name": "Pied de l'échelle des bergers",
+    "verdict": "goal",
+    "frame_ms_median": 4.959,
+    "frame_ms_p99": 5.513,
+    "gpu_ms_median": 4.686,
+    "cpu_ms_median": 0.949,
+    "draw_calls": 978.0,
+    "primitives": 22914821.0,
+    "shadow_draw_calls": 474.0,
+    "shadow_primitives": 12666714.0
+   },
+   {
+    "index": 4,
+    "id": "dessus-du-saut",
+    "name": "Dessus du Saut (la perte)",
+    "verdict": "goal",
+    "frame_ms_median": 4.31,
+    "frame_ms_p99": 4.731,
+    "gpu_ms_median": 4.04,
+    "cpu_ms_median": 0.9,
+    "draw_calls": 883.0,
+    "primitives": 18758567.0,
+    "shadow_draw_calls": 414.0,
+    "shadow_primitives": 10457238.0
+   },
+   {
+    "index": 5,
+    "id": "etroit-ouest",
+    "name": "Vire de l'Étroit",
+    "verdict": "goal",
+    "frame_ms_median": 4.125,
+    "frame_ms_p99": 4.519,
+    "gpu_ms_median": 3.851,
+    "cpu_ms_median": 0.889,
+    "draw_calls": 1194.0,
+    "primitives": 22472486.0,
+    "shadow_draw_calls": 733.0,
+    "shadow_primitives": 15588177.0
+   },
+   {
+    "index": 6,
+    "id": "etroit-est",
+    "name": "Bout de la passerelle",
+    "verdict": "goal",
+    "frame_ms_median": 3.161,
+    "frame_ms_p99": 3.535,
+    "gpu_ms_median": 2.903,
+    "cpu_ms_median": 0.717,
+    "draw_calls": 597.0,
+    "primitives": 13191105.0,
+    "shadow_draw_calls": 216.0,
+    "shadow_primitives": 6630322.0
+   },
+   {
+    "index": 7,
+    "id": "tete-de-la-cluse",
+    "name": "Tête de la cluse, sur la Goule",
+    "verdict": "goal",
+    "frame_ms_median": 3.315,
+    "frame_ms_p99": 3.764,
+    "gpu_ms_median": 3.07,
+    "cpu_ms_median": 0.807,
+    "draw_calls": 797.0,
+    "primitives": 15120121.0,
+    "shadow_draw_calls": 412.0,
+    "shadow_primitives": 8798744.0
+   },
+   {
+    "index": 8,
+    "id": "jas-d-amont",
+    "name": "Jas d'amont (sortie)",
+    "verdict": "goal",
+    "frame_ms_median": 4.547,
+    "frame_ms_p99": 5.075,
+    "gpu_ms_median": 4.287,
+    "cpu_ms_median": 1.001,
+    "draw_calls": 1087.0,
+    "primitives": 20479288.0,
+    "shadow_draw_calls": 533.0,
+    "shadow_primitives": 11408712.0
+   },
+   {
+    "index": 9,
+    "id": "seuil-du-pertuis",
+    "name": "Seuil de la fromagère",
+    "verdict": "goal",
+    "frame_ms_median": 4.358,
+    "frame_ms_p99": 4.846,
+    "gpu_ms_median": 4.106,
+    "cpu_ms_median": 0.96,
+    "draw_calls": 1265.0,
+    "primitives": 22939116.0,
+    "shadow_draw_calls": 715.0,
+    "shadow_primitives": 14936424.0
+   },
+   {
+    "index": 10,
+    "id": "fromagere",
+    "name": "Fromagère des bergers (plus tard)",
+    "verdict": "goal",
+    "frame_ms_median": 3.773,
+    "frame_ms_p99": 4.311,
+    "gpu_ms_median": 3.494,
+    "cpu_ms_median": 0.959,
+    "draw_calls": 1095.0,
+    "primitives": 23672592.0,
+    "shadow_draw_calls": 685.0,
+    "shadow_primitives": 17011957.0
+   },
+   {
+    "index": 11,
+    "id": "balcon",
+    "name": "Balcon des bergers",
+    "verdict": "goal",
+    "frame_ms_median": 4.277,
+    "frame_ms_p99": 4.806,
+    "gpu_ms_median": 4.021,
+    "cpu_ms_median": 0.745,
+    "draw_calls": 620.0,
+    "primitives": 15777360.0,
+    "shadow_draw_calls": 201.0,
+    "shadow_primitives": 5525195.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "measured at 640x360, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+  }
+ },
+ {
+  "t": "2026-12-18T11:18:14",
+  "actor": "Main",
+  "place": "h-cluse-du-riau",
+  "scene": "res://ateliers/dedale/h-cluse-du-riau/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 10.617,
+  "median_of_medians_ms": 5.895,
+  "worst": {
+   "frame_ms_p99": 10.617,
+   "id": "entree",
+   "index": 0,
+   "name": "Bouche de la cluse (arrivée)"
+  },
+  "stations": 12,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1920,
+   1080
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 18.2,
+  "settle_ms": 600,
+  "cadence": "2026-12-18T11:17:13",
+  "confirmed": {
+   "index": 0,
+   "frames": 600,
+   "frame_ms": {
+    "max": 10.861,
+    "median": 10.113,
+    "p95": 10.479,
+    "p99": 10.633
+   },
+   "verdict": "between"
+  },
+  "rows": [
+   {
+    "index": 0,
+    "id": "entree",
+    "name": "Bouche de la cluse (arrivée)",
+    "verdict": "between",
+    "frame_ms_median": 10.123,
+    "frame_ms_p99": 10.617,
+    "gpu_ms_median": 9.732,
+    "cpu_ms_median": 1.224,
+    "draw_calls": 1003.0,
+    "primitives": 32553393.0,
+    "shadow_draw_calls": 390.0,
+    "shadow_primitives": 12135256.0
+   },
+   {
+    "index": 1,
+    "id": "cluse-basse",
+    "name": "Gué de la cluse basse",
+    "verdict": "between",
+    "frame_ms_median": 7.742,
+    "frame_ms_p99": 8.276,
+    "gpu_ms_median": 7.402,
+    "cpu_ms_median": 0.97,
+    "draw_calls": 878.0,
+    "primitives": 23955663.0,
+    "shadow_draw_calls": 369.0,
+    "shadow_primitives": 11279759.0
+   },
+   {
+    "index": 2,
+    "id": "pied-du-saut",
+    "name": "Vasque du Saut",
+    "verdict": "goal",
+    "frame_ms_median": 6.288,
+    "frame_ms_p99": 6.786,
+    "gpu_ms_median": 5.999,
+    "cpu_ms_median": 0.929,
+    "draw_calls": 878.0,
+    "primitives": 20362584.0,
+    "shadow_draw_calls": 389.0,
+    "shadow_primitives": 10959286.0
+   },
+   {
+    "index": 3,
+    "id": "bas-de-l-echelle",
+    "name": "Pied de l'échelle des bergers",
+    "verdict": "between",
+    "frame_ms_median": 6.515,
+    "frame_ms_p99": 6.945,
+    "gpu_ms_median": 6.229,
+    "cpu_ms_median": 0.905,
+    "draw_calls": 978.0,
+    "primitives": 22914821.0,
+    "shadow_draw_calls": 474.0,
+    "shadow_primitives": 12666714.0
+   },
+   {
+    "index": 4,
+    "id": "dessus-du-saut",
+    "name": "Dessus du Saut (la perte)",
+    "verdict": "goal",
+    "frame_ms_median": 5.967,
+    "frame_ms_p99": 6.411,
+    "gpu_ms_median": 5.685,
+    "cpu_ms_median": 0.865,
+    "draw_calls": 883.0,
+    "primitives": 18758567.0,
+    "shadow_draw_calls": 414.0,
+    "shadow_primitives": 10457238.0
+   },
+   {
+    "index": 5,
+    "id": "etroit-ouest",
+    "name": "Vire de l'Étroit",
+    "verdict": "goal",
+    "frame_ms_median": 5.662,
+    "frame_ms_p99": 6.106,
+    "gpu_ms_median": 5.376,
+    "cpu_ms_median": 0.917,
+    "draw_calls": 1194.0,
+    "primitives": 22472486.0,
+    "shadow_draw_calls": 733.0,
+    "shadow_primitives": 15588177.0
+   },
+   {
+    "index": 6,
+    "id": "etroit-est",
+    "name": "Bout de la passerelle",
+    "verdict": "goal",
+    "frame_ms_median": 4.667,
+    "frame_ms_p99": 5.236,
+    "gpu_ms_median": 4.383,
+    "cpu_ms_median": 0.744,
+    "draw_calls": 597.0,
+    "primitives": 13191105.0,
+    "shadow_draw_calls": 216.0,
+    "shadow_primitives": 6630322.0
+   },
+   {
+    "index": 7,
+    "id": "tete-de-la-cluse",
+    "name": "Tête de la cluse, sur la Goule",
+    "verdict": "goal",
+    "frame_ms_median": 4.866,
+    "frame_ms_p99": 5.683,
+    "gpu_ms_median": 4.374,
+    "cpu_ms_median": 1.904,
+    "draw_calls": 797.0,
+    "primitives": 15120121.0,
+    "shadow_draw_calls": 412.0,
+    "shadow_primitives": 8798744.0
+   },
+   {
+    "index": 8,
+    "id": "jas-d-amont",
+    "name": "Jas d'amont (sortie)",
+    "verdict": "between",
+    "frame_ms_median": 6.198,
+    "frame_ms_p99": 7.324,
+    "gpu_ms_median": 5.672,
+    "cpu_ms_median": 2.54,
+    "draw_calls": 1087.0,
+    "primitives": 20479288.0,
+    "shadow_draw_calls": 533.0,
+    "shadow_primitives": 11408712.0
+   },
+   {
+    "index": 9,
+    "id": "seuil-du-pertuis",
+    "name": "Seuil de la fromagère",
+    "verdict": "goal",
+    "frame_ms_median": 5.895,
+    "frame_ms_p99": 6.418,
+    "gpu_ms_median": 5.532,
+    "cpu_ms_median": 1.397,
+    "draw_calls": 1265.0,
+    "primitives": 22939116.0,
+    "shadow_draw_calls": 715.0,
+    "shadow_primitives": 14936424.0
+   },
+   {
+    "index": 10,
+    "id": "fromagere",
+    "name": "Fromagère des bergers (plus tard)",
+    "verdict": "goal",
+    "frame_ms_median": 4.919,
+    "frame_ms_p99": 5.473,
+    "gpu_ms_median": 4.59,
+    "cpu_ms_median": 1.083,
+    "draw_calls": 1095.0,
+    "primitives": 23672592.0,
+    "shadow_draw_calls": 685.0,
+    "shadow_primitives": 17011957.0
+   },
+   {
+    "index": 11,
+    "id": "balcon",
+    "name": "Balcon des bergers",
+    "verdict": "goal",
+    "frame_ms_median": 5.763,
+    "frame_ms_p99": 6.357,
+    "gpu_ms_median": 5.458,
+    "cpu_ms_median": 0.882,
+    "draw_calls": 620.0,
+    "primitives": 15777360.0,
+    "shadow_draw_calls": 201.0,
+    "shadow_primitives": 5525195.0
+   }
+  ],
+  "target_pc": {
+   "estimated": true,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "verdict": "under_floor",
+   "passes_floor": false,
+   "worst": {
+    "index": 0,
+    "id": "entree",
+    "bound": "gpu",
+    "frame_ms_p99_low": 27.6,
+    "frame_ms_p99_high": 37.2
+   },
+   "median_of_medians_ms_high": 20.9,
+   "stations_under_floor": 12,
+   "rows": [
+    {
+     "index": 0,
+     "id": "entree",
+     "low": {
+      "frame_ms_median": 26.3,
+      "frame_ms_p99": 27.6
+     },
+     "high": {
+      "frame_ms_median": 35.4,
+      "frame_ms_p99": 37.2
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 1,
+     "id": "cluse-basse",
+     "low": {
+      "frame_ms_median": 20.1,
+      "frame_ms_p99": 21.5
+     },
+     "high": {
+      "frame_ms_median": 27.1,
+      "frame_ms_p99": 29.0
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 2,
+     "id": "pied-du-saut",
+     "low": {
+      "frame_ms_median": 16.3,
+      "frame_ms_p99": 17.6
+     },
+     "high": {
+      "frame_ms_median": 22.0,
+      "frame_ms_p99": 23.8
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 3,
+     "id": "bas-de-l-echelle",
+     "low": {
+      "frame_ms_median": 16.9,
+      "frame_ms_p99": 18.1
+     },
+     "high": {
+      "frame_ms_median": 22.8,
+      "frame_ms_p99": 24.3
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 4,
+     "id": "dessus-du-saut",
+     "low": {
+      "frame_ms_median": 15.5,
+      "frame_ms_p99": 16.7
+     },
+     "high": {
+      "frame_ms_median": 20.9,
+      "frame_ms_p99": 22.4
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 5,
+     "id": "etroit-ouest",
+     "low": {
+      "frame_ms_median": 14.7,
+      "frame_ms_p99": 15.9
+     },
+     "high": {
+      "frame_ms_median": 19.8,
+      "frame_ms_p99": 21.4
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 6,
+     "id": "etroit-est",
+     "low": {
+      "frame_ms_median": 12.1,
+      "frame_ms_p99": 13.6
+     },
+     "high": {
+      "frame_ms_median": 16.3,
+      "frame_ms_p99": 18.3
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 7,
+     "id": "tete-de-la-cluse",
+     "low": {
+      "frame_ms_median": 12.7,
+      "frame_ms_p99": 14.8
+     },
+     "high": {
+      "frame_ms_median": 17.0,
+      "frame_ms_p99": 19.9
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 8,
+     "id": "jas-d-amont",
+     "low": {
+      "frame_ms_median": 16.1,
+      "frame_ms_p99": 19.0
+     },
+     "high": {
+      "frame_ms_median": 21.7,
+      "frame_ms_p99": 25.6
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 9,
+     "id": "seuil-du-pertuis",
+     "low": {
+      "frame_ms_median": 15.3,
+      "frame_ms_p99": 16.7
+     },
+     "high": {
+      "frame_ms_median": 20.6,
+      "frame_ms_p99": 22.5
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 10,
+     "id": "fromagere",
+     "low": {
+      "frame_ms_median": 12.8,
+      "frame_ms_p99": 14.2
+     },
+     "high": {
+      "frame_ms_median": 17.2,
+      "frame_ms_p99": 19.2
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    },
+    {
+     "index": 11,
+     "id": "balcon",
+     "low": {
+      "frame_ms_median": 15.0,
+      "frame_ms_p99": 16.5
+     },
+     "high": {
+      "frame_ms_median": 20.2,
+      "frame_ms_p99": 22.2
+     },
+     "bound": "gpu",
+     "verdict": "under_floor"
+    }
+   ],
+   "note": "estimated from Kevin's machine with the factors of target_pc.json, not measured on the reference"
+  }
+ },
+ {
+  "t": "2026-12-18T12:22:07",
+  "actor": "fil-scenes",
+  "place": "h-cluse-du-riau",
+  "scene": "res://ateliers/dedale/h-cluse-du-riau/Visiter.tscn",
+  "commit": "8a1a2d7",
+  "modified": true,
+  "verdict": "between",
+  "worst_p99_ms": 16.225,
+  "median_of_medians_ms": 8.352,
+  "worst": {
+   "frame_ms_p99": 16.225,
+   "id": "entree",
+   "index": 0,
+   "name": "Bouche de la cluse (arrivée)"
+  },
+  "stations": 12,
+  "frames": 120,
+  "back": false,
+  "resolution": [
+   1280,
+   720
+  ],
+  "vsync": false,
+  "adapter": "1.4.359 | AMD | AMD Radeon RX 7900 XTX",
+  "engine": "4.8-stable (official)",
+  "seconds": 22.0,
+  "settle_ms": 600,
+  "rows": [
+   {
+    "index": 0,
+    "id": "entree",
+    "name": "Bouche de la cluse (arrivée)",
+    "verdict": "between",
+    "frame_ms_median": 13.531,
+    "frame_ms_p99": 16.225,
+    "gpu_ms_median": 12.336,
+    "cpu_ms_median": 1.17,
+    "draw_calls": 1007.0,
+    "primitives": 32558929.0,
+    "shadow_draw_calls": 393.0,
+    "shadow_primitives": 12139408.0
+   },
+   {
+    "index": 1,
+    "id": "cluse-basse",
+    "name": "Gué de la cluse basse",
+    "verdict": "between",
+    "frame_ms_median": 9.926,
+    "frame_ms_p99": 11.61,
+    "gpu_ms_median": 8.845,
+    "cpu_ms_median": 1.038,
+    "draw_calls": 878.0,
+    "primitives": 23955663.0,
+    "shadow_draw_calls": 369.0,
+    "shadow_primitives": 11279759.0
+   },
+   {
+    "index": 2,
+    "id": "pied-du-saut",
+    "name": "Vasque du Saut",
+    "verdict": "between",
+    "frame_ms_median": 8.35,
+    "frame_ms_p99": 8.443,
+    "gpu_ms_median": 5.536,
+    "cpu_ms_median": 0.963,
+    "draw_calls": 878.0,
+    "primitives": 20362584.0,
+    "shadow_draw_calls": 389.0,
+    "shadow_primitives": 10959286.0
+   },
+   {
+    "index": 3,
+    "id": "bas-de-l-echelle",
+    "name": "Pied de l'échelle des bergers",
+    "verdict": "between",
+    "frame_ms_median": 8.351,
+    "frame_ms_p99": 10.607,
+    "gpu_ms_median": 6.933,
+    "cpu_ms_median": 0.964,
+    "draw_calls": 978.0,
+    "primitives": 22914821.0,
+    "shadow_draw_calls": 474.0,
+    "shadow_primitives": 12666714.0
+   },
+   {
+    "index": 4,
+    "id": "dessus-du-saut",
+    "name": "Dessus du Saut (la perte)",
+    "verdict": "between",
+    "frame_ms_median": 8.352,
+    "frame_ms_p99": 8.556,
+    "gpu_ms_median": 7.034,
+    "cpu_ms_median": 0.914,
+    "draw_calls": 883.0,
+    "primitives": 18758567.0,
+    "shadow_draw_calls": 414.0,
+    "shadow_primitives": 10457238.0
+   },
+   {
+    "index": 5,
+    "id": "etroit-ouest",
+    "name": "Vire de l'Étroit",
+    "verdict": "between",
+    "frame_ms_median": 8.354,
+    "frame_ms_p99": 8.637,
+    "gpu_ms_median": 5.703,
+    "cpu_ms_median": 1.056,
+    "draw_calls": 1194.0,
+    "primitives": 22472486.0,
+    "shadow_draw_calls": 733.0,
+    "shadow_primitives": 15588177.0
+   },
+   {
+    "index": 6,
+    "id": "etroit-est",
+    "name": "Bout de la passerelle",
+    "verdict": "between",
+    "frame_ms_median": 8.35,
+    "frame_ms_p99": 8.395,
+    "gpu_ms_median": 5.046,
+    "cpu_ms_median": 0.795,
+    "draw_calls": 597.0,
+    "primitives": 13191105.0,
+    "shadow_draw_calls": 216.0,
+    "shadow_primitives": 6630322.0
+   },
+   {
+    "index": 7,
+    "id": "tete-de-la-cluse",
+    "name": "Tête de la cluse, sur la Goule",
+    "verdict": "between",
+    "frame_ms_median": 8.358,
+    "frame_ms_p99": 8.419,
+    "gpu_ms_median": 5.687,
+    "cpu_ms_median": 0.926,
+    "draw_calls": 797.0,
+    "primitives": 15120121.0,
+    "shadow_draw_calls": 412.0,
+    "shadow_primitives": 8798744.0
+   },
+   {
+    "index": 8,
+    "id": "jas-d-amont",
+    "name": "Jas d'amont (sortie)",
+    "verdict": "between",
+    "frame_ms_median": 8.354,
+    "frame_ms_p99": 8.428,
+    "gpu_ms_median": 5.358,
+    "cpu_ms_median": 1.32,
+    "draw_calls": 1087.0,
+    "primitives": 20479288.0,
+    "shadow_draw_calls": 533.0,
+    "shadow_primitives": 11408712.0
+   },
+   {
+    "index": 9,
+    "id": "seuil-du-pertuis",
+    "name": "Seuil de la fromagère",
+    "verdict": "between",
+    "frame_ms_median": 8.35,
+    "frame_ms_p99": 8.494,
+    "gpu_ms_median": 4.811,
+    "cpu_ms_median": 1.247,
+    "draw_calls": 1265.0,
+    "primitives": 22939116.0,
+    "shadow_draw_calls": 715.0,
+    "shadow_primitives": 14936424.0
+   },
+   {
+    "index": 10,
+    "id": "fromagere",
+    "name": "Fromagère des bergers (plus tard)",
+    "verdict": "between",
+    "frame_ms_median": 8.352,
+    "frame_ms_p99": 8.442,
+    "gpu_ms_median": 4.323,
+    "cpu_ms_median": 0.958,
+    "draw_calls": 1095.0,
+    "primitives": 23672592.0,
+    "shadow_draw_calls": 685.0,
+    "shadow_primitives": 17011957.0
+   },
+   {
+    "index": 11,
+    "id": "balcon",
+    "name": "Balcon des bergers",
+    "verdict": "between",
+    "frame_ms_median": 8.351,
+    "frame_ms_p99": 8.633,
+    "gpu_ms_median": 5.805,
+    "cpu_ms_median": 0.878,
+    "draw_calls": 620.0,
+    "primitives": 15777360.0,
+    "shadow_draw_calls": 201.0,
+    "shadow_primitives": 5525195.0
+   }
+  ],
+  "target_pc": {
+   "estimated": false,
+   "pc": "RTX 3060 class at 1920 x 1080",
+   "why": "the display held its frames at most stations: not a measure of the place"
+  },
+  "paced": {
+   "stations": [
+    "pied-du-saut",
+    "etroit-ouest",
+    "etroit-est",
+    "tete-de-la-cluse",
+    "jas-d-amont",
+    "seuil-du-pertuis",
+    "fromagere",
+    "balcon"
+   ],
+   "of": 12
+  }
+ }
+]

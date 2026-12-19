@@ -1,0 +1,7 @@
+{
+  "displayName": "Levelsmith",
+  "bundleIdentifier": "dev.local.levelsmith",
+  "storageDirectory": "levelsmith",
+  "protocol": "levelsmith",
+  "commandName": "levelsmith"
+}

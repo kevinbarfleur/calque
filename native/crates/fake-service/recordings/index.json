@@ -1,0 +1,192 @@
+[
+  {
+    "path": "/api/vignettes",
+    "status": 200,
+    "file": "vignettes.json"
+  },
+  {
+    "path": "/api/vignettes/v01_tour_de_guet/runs",
+    "status": 200,
+    "file": "runs-v01_tour_de_guet.json"
+  },
+  {
+    "path": "/api/vignettes/v01_tour_de_guet/runs/20261216-202134",
+    "status": 200,
+    "file": "run-v01_tour_de_guet-20261216-202134.json"
+  },
+  {
+    "path": "/api/scenes/v01_tour_de_guet",
+    "status": 404,
+    "file": "scene-v01_tour_de_guet.json"
+  },
+  {
+    "path": "/api/vignettes/v02_moutier_lumiere/runs",
+    "status": 200,
+    "file": "runs-v02_moutier_lumiere.json"
+  },
+  {
+    "path": "/api/vignettes/v02_moutier_lumiere/runs/20261216-205218",
+    "status": 200,
+    "file": "run-v02_moutier_lumiere-20261216-205218.json"
+  },
+  {
+    "path": "/api/scenes/v02_moutier_lumiere",
+    "status": 404,
+    "file": "scene-v02_moutier_lumiere.json"
+  },
+  {
+    "path": "/api/vignettes/v03_verreries_braises/runs",
+    "status": 200,
+    "file": "runs-v03_verreries_braises.json"
+  },
+  {
+    "path": "/api/vignettes/v03_verreries_braises/runs/20261216-205128",
+    "status": 200,
+    "file": "run-v03_verreries_braises-20261216-205128.json"
+  },
+  {
+    "path": "/api/scenes/v03_verreries_braises",
+    "status": 404,
+    "file": "scene-v03_verreries_braises.json"
+  },
+  {
+    "path": "/api/vignettes/v04_vires_vertige/runs",
+    "status": 200,
+    "file": "runs-v04_vires_vertige.json"
+  },
+  {
+    "path": "/api/vignettes/v04_vires_vertige/runs/20261216-213116",
+    "status": 200,
+    "file": "run-v04_vires_vertige-20261216-213116.json"
+  },
+  {
+    "path": "/api/scenes/v04_vires_vertige",
+    "status": 404,
+    "file": "scene-v04_vires_vertige.json"
+  },
+  {
+    "path": "/api/vignettes/v05_hautecombe_heroique/runs",
+    "status": 200,
+    "file": "runs-v05_hautecombe_heroique.json"
+  },
+  {
+    "path": "/api/vignettes/v05_hautecombe_heroique/runs/20261216-205222",
+    "status": 200,
+    "file": "run-v05_hautecombe_heroique-20261216-205222.json"
+  },
+  {
+    "path": "/api/scenes/v05_hautecombe_heroique",
+    "status": 404,
+    "file": "scene-v05_hautecombe_heroique.json"
+  },
+  {
+    "path": "/api/vignettes/v06_moulin_pastorale/runs",
+    "status": 200,
+    "file": "runs-v06_moulin_pastorale.json"
+  },
+  {
+    "path": "/api/vignettes/v06_moulin_pastorale/runs/20261217-031606-946",
+    "status": 200,
+    "file": "run-v06_moulin_pastorale-20261217-031606-946.json"
+  },
+  {
+    "path": "/api/scenes/v06_moulin_pastorale",
+    "status": 200,
+    "file": "scene-v06_moulin_pastorale.json"
+  },
+  {
+    "path": "/api/vignettes/v06_moulin_pastorale/runs/20261217-023423-422",
+    "status": 200,
+    "file": "run-v06_moulin_pastorale-20261217-023423-422.json"
+  },
+  {
+    "path": "/api/vignettes/v06_moulin_pastorale/runs/20261216-205140",
+    "status": 200,
+    "file": "run-v06_moulin_pastorale-20261216-205140.json"
+  },
+  {
+    "path": "/api/scenes/v06_moulin_pastorale/history",
+    "status": 200,
+    "file": "history-v06_moulin_pastorale.json"
+  },
+  {
+    "path": "/api/activity?after=0",
+    "status": 200,
+    "file": "activity.json"
+  },
+  {
+    "path": "/api/jobs",
+    "status": 200,
+    "file": "jobs.json"
+  },
+  {
+    "path": "/api/verdicts",
+    "status": 200,
+    "file": "verdicts.json"
+  },
+  {
+    "path": "/api/nothing",
+    "status": 404,
+    "file": "unknown.json"
+  },
+  {
+    "path": "/api/places",
+    "status": 200,
+    "file": "places.json"
+  },
+  {
+    "path": "/api/engine",
+    "status": 200,
+    "file": "engine.json"
+  },
+  {
+    "path": "/api/styles",
+    "status": 200,
+    "file": "styles.json"
+  },
+  {
+    "path": "/api/project",
+    "status": 200,
+    "file": "project.json"
+  },
+  {
+    "path": "/api/scenes/v06_moulin_pastorale/entity/noyer",
+    "status": 200,
+    "file": "scenes-v06_moulin_pastorale-entity-noyer.json"
+  },
+  {
+    "path": "/api/scenes/v06_moulin_pastorale/entity/chemin-de-la-butte",
+    "status": 200,
+    "file": "scenes-v06_moulin_pastorale-entity-chemin-de-la-butte.json"
+  },
+  {
+    "path": "/api/scenes/v06_moulin_pastorale/entity/grange",
+    "status": 200,
+    "file": "scenes-v06_moulin_pastorale-entity-grange.json"
+  },
+  {
+    "path": "/api/deliverables",
+    "status": 200,
+    "file": "deliverables.json"
+  },
+  {
+    "path": "/api/scenes/v06_moulin_pastorale/plan",
+    "status": 200,
+    "file": "scenes-v06_moulin_pastorale-plan.json"
+  },
+  {
+    "path": "/api/places/c-mine/plan",
+    "status": 200,
+    "file": "places-c-mine-plan.json"
+  },
+  {
+    "path": "/api/places/h-cluse-du-riau/plan",
+    "status": 200,
+    "file": "places-h-cluse-du-riau-plan.json"
+  },
+  {
+    "path": "/api/costs",
+    "status": 200,
+    "file": "costs.json"
+  }
+]

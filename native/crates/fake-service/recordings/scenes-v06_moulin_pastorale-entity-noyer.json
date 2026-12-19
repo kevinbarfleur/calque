@@ -1,0 +1,21 @@
+{
+ "id": "noyer",
+ "name": "Le vieux noyer",
+ "kind": "feuillu",
+ "at": [
+  6,
+  36
+ ],
+ "h": 10,
+ "couronne": 5.0,
+ "feuillage": [
+  0.16,
+  0.28,
+  0.12
+ ],
+ "penche": [
+  -1.0,
+  -0.6
+ ],
+ "repoussoir": true
+}

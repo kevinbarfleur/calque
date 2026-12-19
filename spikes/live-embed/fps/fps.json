@@ -1,0 +1,42 @@
+{
+ "size": "1452x869",
+ "seconds": 45,
+ "runs": [
+  {
+   "condition": "alone",
+   "round": 0,
+   "samples": 43,
+   "kept": 28,
+   "median_fps": 25.0,
+   "mean_fps": 24.8,
+   "min_fps": 23
+  },
+  {
+   "condition": "embedded",
+   "round": 0,
+   "samples": 39,
+   "kept": 24,
+   "median_fps": 25.0,
+   "mean_fps": 24.8,
+   "min_fps": 23
+  },
+  {
+   "condition": "alone",
+   "round": 1,
+   "samples": 44,
+   "kept": 29,
+   "median_fps": 25,
+   "mean_fps": 24.7,
+   "min_fps": 23
+  },
+  {
+   "condition": "embedded",
+   "round": 1,
+   "samples": 39,
+   "kept": 24,
+   "median_fps": 25.0,
+   "mean_fps": 25.0,
+   "min_fps": 23
+  }
+ ]
+}

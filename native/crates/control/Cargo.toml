@@ -1,0 +1,43 @@
+[package]
+name = "control"
+description = "The local control surface of the desktop app: protocol, current-user-only transport, token authentication, server, client and the appctl command line."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "control"
+path = "src/lib.rs"
+
+[[bin]]
+name = "appctl"
+path = "src/bin/appctl/main.rs"
+
+[dependencies]
+async-trait = "0.1.92"
+base64 = "0.22.1"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+getrandom = "0.3.4"
+log = "0.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "io-util"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+# The end-to-end tests run appctl as a child process while serving it.
+tokio = { version = "1.54.1", features = ["process"] }
