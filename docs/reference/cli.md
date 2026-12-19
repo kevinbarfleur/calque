@@ -267,7 +267,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `diff` | `socle.py` |
 | `entity` | `socle.py` |
 | `explain` | `socle.py` |
-| `fly` | **none** |
+| `fly` | `fly_proof.py` |
 | `game` | `activity.rs`, `client.rs`, `dock.rs`, `model.rs` and 4 more |
 | `history` | `lib.rs`, `socle.py` |
 | `keep` | `keep_proof.py` |
