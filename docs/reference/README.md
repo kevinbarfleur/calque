@@ -99,7 +99,7 @@ Run them from the game repository with `python -X utf8 -B experiences/levelsmith
 
 ### Check that a change changes nothing it should not
 
-1. Before: `ls game captures dir=C:/.../before` (every station out and back, the living lights held still, a live twin of each to tell what moves by itself).
+1. Before: `ls game captures dir=C:/.../before` (every station out and back, the living lights held still, the weather's clock pinned so that the clouds and the sway are the same in every run, a live twin of each to tell what still moves by itself).
 2. Make the change, start the game again, and `ls game captures dir=C:/.../after`.
 3. `ls compare C:/.../before C:/.../after --out board.png`: which views changed, how much and where, most changed first, and a board for the person.
    To read one spot closely: `ls zoom <capture> --at x,y --with <the other capture>`: the same box of each, enlarged pixel for pixel, so a slit one pixel wide stays sharp.

@@ -231,7 +231,10 @@ Running game (remote.py, godot/levelsmith/remote/remote.gd): ask the game itself
                                   stop): put a library model down, or take a node out
     game nodes [path=/root/Visite | Monde/...] [depth=2] [type=MeshInstance3D]
     game screenshot path=C:/…/shot.png [hud=false]
-    game captures dir=C:/…/before [back=false] [stations=[0,3]] [settle_ms=1500] [hud=true] [freeze=false]
+    game captures dir=C:/…/before [back=false] [stations=[0,3]] [settle_ms=1500] [hud=true] [freeze=false] [pin_clock=false]
+                                  the weather's clock (clouds, wind's sway, water) pinned to one reference
+                                  while capturing, unless pin_clock=false: two runs draw the same sky, and
+                                  compare sees no change and nothing living where nothing changed
                                   a capture at every station, out and back, the living lights held in one same
                                   state, after settle_ms by the clock: two versions give images that compare by name
     game arrive dir=C:/…/arrive stations=[5] from=[0,3,12] [back=true] [settle_ms=1500]
@@ -255,7 +258,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `apercu` | `apercu_proof.py` |
 | `appliquer` | `socle.py` |
 | `change` | `socle.py` |
-| `compare` | `compare_proof.py`, `model.rs` |
+| `compare` | `compare_proof.py`, `model.rs`, `remote_proof.py` |
 | `deliver` | `deliverables.rs`, `livrables_proof.py`, `model.rs` |
 | `deliverable` | `socle.py` |
 | `deliverables` | `lib.rs` |
