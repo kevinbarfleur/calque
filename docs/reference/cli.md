@@ -16,6 +16,10 @@ Levelsmith command line: the agents' tools. Every command prints JSON, so an age
 
     list                          vignettes, their intention and latest run
     render <name>                 render a vignette (Godot hidden, about 5 s) and log it in the activity feed
+    fly <name>                    workshop mode (AGENTS.md, 19 December 2026): free flight through the vignette, no
+                                  walker, no collision. An agent's run is hidden and muted and tests the flight with
+                                  injected keys; the player's launcher "Voler dans une esquisse.cmd" adds --jouer
+                                  (window shown, no name: a numbered list). Views kept with F: <vignette>/vol/vues.json
     runs <name>                   versions of a vignette, newest first
     show <name> [run]             variants, views, images and verdicts of a version (latest by default)
     diff <name> <runA> <runB>     what changed in the recipe between two versions
@@ -47,6 +51,15 @@ Levelsmith application (Keep, Rework, Reject and a note).
                                   its previous deliverable
     deliverables [place]          newest first, with their state: waiting, kept, rework, rejected
     deliverable <id>              one, whole, with its verdict and its folder
+
+Stages of a place (stages.py): what the work on it needs, so that nothing more is computed. plan, volumes, dressing
+(habillage), life (vie): the workshop, no walk surface, no collision, no walk proof, no cadence; play (jeu): the walk;
+delivery (remise): fine rock everywhere, cadence, reception. A game command above the place's stage is refused
+(ABOVE_STAGE) with the way up; a build reads the stage's products. <place> may be family/name or a sketch's name.
+    stage [<place>]               its stage, what it shows and computes (products), the commands it allows and refuses
+    stage <place> <stage> [--because "..."]
+                                  move it; up to play or delivery only with --because, the player's words validating
+                                  the art; down freely when the art is taken up again (its collisions left out of date)
 
 Versions of a place (keep.py): a playable place's folder kept aside, compared and restored byte for byte; files stored
 once by digest, so a version that only changed lieu.scn costs lieu.scn. <place> may be family/name.
@@ -249,7 +262,8 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `diff` | `socle.py` |
 | `entity` | `socle.py` |
 | `explain` | `socle.py` |
-| `game` | `activity.rs`, `client.rs`, `dock.rs`, `model.rs` and 3 more |
+| `fly` | **none** |
+| `game` | `activity.rs`, `client.rs`, `dock.rs`, `model.rs` and 4 more |
 | `history` | `lib.rs`, `socle.py` |
 | `keep` | `keep_proof.py` |
 | `kept` | `keep_proof.py` |
@@ -263,6 +277,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `runs` | `socle.py` |
 | `scene` | `lib.rs` |
 | `show` | `socle.py` |
+| `stage` | `stages_proof.py` |
 | `style` | `socle.py`, `style_proof.py` |
 | `styles` | `lib.rs` |
 | `target` | `socle.py` |
@@ -277,41 +292,41 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | Command | What answers | Proofs |
 | --- | --- | --- |
 | `game arrive` | remote route | `model.rs`, `remote_proof.py` |
-| `game cadence` | the command line's own | `dock.rs`, `livrables_proof.py`, `model.rs`, `tests.rs` |
-| `game captures` | remote route | `compare_proof.py`, `livrables_proof.py`, `model.rs`, `remote_proof.py` |
-| `game census` | remote route | `remote_proof.py` |
+| `game cadence` | the command line's own | `dock.rs`, `livrables_proof.py`, `model.rs`, `stages_proof.py` and 1 more |
+| `game captures` | remote route | `compare_proof.py`, `livrables_proof.py`, `model.rs`, `remote_proof.py` and 1 more |
+| `game census` | remote route | `remote_proof.py`, `stages_proof.py` |
 | `game clearance` | remote route | `remote_proof.py` |
-| `game cost` | the command line's own | `activity.rs`, `client.rs`, `dock.rs`, `model.rs` and 1 more |
+| `game cost` | the command line's own | `activity.rs`, `client.rs`, `dock.rs`, `model.rs` and 2 more |
 | `game costs` | the command line's own | `remote_proof.py` |
 | `game cross` | remote route | `model.rs`, `remote_proof.py` |
-| `game film` | remote route | `film_proof.py`, `remote_proof.py` |
+| `game film` | remote route | `film_proof.py`, `remote_proof.py`, `stages_proof.py` |
 | `game freeze` | remote route | `remote_proof.py` |
 | `game gesture` | remote route | `remote_proof.py` |
 | `game gestures` | remote route | `remote_proof.py` |
 | `game get` | remote route | `remote_proof.py` |
 | `game gpu_steps` | remote route | `remote_proof.py` |
-| `game holes` | remote route | `remote_proof.py` |
+| `game holes` | remote route | `remote_proof.py`, `stages_proof.py` |
 | `game lights` | remote route | `remote_proof.py` |
 | `game list` | the command line's own | `remote_proof.py` |
 | `game look` | remote route | `remote_proof.py` |
 | `game models` | remote route | `remote_proof.py` |
 | `game nodes` | remote route | `remote_proof.py` |
 | `game opening` | remote route | `remote_proof.py` |
-| `game path` | remote route | `remote_proof.py` |
+| `game path` | remote route | `remote_proof.py`, `stages_proof.py` |
 | `game pause` | remote route | `remote_proof.py` |
 | `game perf` | remote route | `remote_proof.py` |
 | `game place` | remote route | `model.rs`, `remote_proof.py` |
 | `game places` | the command line's own | `socle.py` |
 | `game quit` | remote route; call `game stop` instead, which sends it and clears the actor's session | `remote_proof.py` |
-| `game raycast` | remote route | `remote_proof.py` |
-| `game reach` | remote route | `film_proof.py`, `remote_proof.py` |
+| `game raycast` | remote route | `remote_proof.py`, `stages_proof.py` |
+| `game reach` | remote route | `film_proof.py`, `remote_proof.py`, `stages_proof.py` |
 | `game remove` | remote route | `model.rs`, `remote_proof.py` |
 | `game routes` | the command line's own | `remote_proof.py` |
 | `game screenshot` | remote route | `remote_proof.py` |
 | `game set` | remote route | `remote_proof.py` |
 | `game shadow_costs` | remote route | `remote_proof.py` |
 | `game speed` | remote route | `remote_proof.py` |
-| `game start` | the command line's own | `keep_proof.py`, `livrables_proof.py`, `remote_proof.py` |
+| `game start` | the command line's own | `keep_proof.py`, `livrables_proof.py`, `remote_proof.py`, `stages_proof.py` |
 | `game state` | remote route | `remote_proof.py` |
 | `game station` | remote route | `remote_proof.py` |
 | `game stations` | remote route | `remote_proof.py` |

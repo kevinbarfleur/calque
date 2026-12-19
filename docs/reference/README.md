@@ -9,13 +9,13 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
 <!-- reference:pages -->
 | Page | What it lists | Entries |
 | --- | --- | --- |
-| [cli.md](cli.md) | the agents' command line, `levelsmith.py`, with its whole help | 80 commands |
+| [cli.md](cli.md) | the agents' command line, `levelsmith.py`, with its whole help | 82 commands |
 | [remote.md](remote.md) | the game's remote, the HTTP API a running game serves | 39 routes |
 | [http.md](http.md) | the core's HTTP API, which the application reads | 33 routes |
 | [app.md](app.md) | the application's commands, the same for a click, a chord and `appctl` | 74 commands |
 | [appctl.md](appctl.md) | `appctl`, which drives a running application | 35 commands |
-| [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 70 tools |
-| [coverage.md](coverage.md) | the entries no automated proof exercises | 0 today |
+| [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 71 tools |
+| [coverage.md](coverage.md) | the entries no automated proof exercises | 1 today |
 <!-- /reference:pages -->
 
 `native/check.ps1` fails when a page is no longer what the sources give, or when a verb, a route or a command is missing from its page.
@@ -66,6 +66,8 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
   The estimate says it is not a measure.
 
 ## How an agent works with it
+
+Before anything on a place: `ls stage <place>`. Its stage says what the work computes and what it does not: at volumes, dressing or life there is no walk surface, no collision, no walk proof and no cadence; a command above the stage is refused (`ABOVE_STAGE`) with the way up.
 
 Each recipe is a sequence of real calls; the arguments are those of [cli.md](cli.md).
 Run them from the game repository with `python -X utf8 -B experiences/levelsmith/levelsmith.py`, written `ls` below.
@@ -195,6 +197,7 @@ Every other command works the same in a folder with no repository, a local one o
 | `epreuves/livrables_proof.py`, `compare_proof.py`, `style_proof.py`, `paires_proof.py` | deliverables, image comparison, styles, blind pairs | nothing running |
 | `epreuves/target_proof.py` | the reference PC's estimate, the stations a sweep measures again, the watch over a measure | nothing running |
 | `epreuves/film_proof.py` | `game film`'s client (a long walk in legs, its jumps across the joints) and the command line's arguments | nothing running |
+| `epreuves/stages_proof.py` | the stages: a new place at volumes, the walk proofs, a walked film and the measures refused before any call, looking let through, up to play only with the player's words, down freely, a sketch never playable, the feed | nothing running |
 | `epreuves/keep_proof.py` | the versions of a made-up place: keep, keep unchanged, what a second version stores, the list and the differences, a restore byte for byte and its undo, the refusals | nothing running |
 | `epreuves/zoom_proof.py` | `zoom` on made-up captures: the same box in each, a one-pixel slit kept sharp, the box kept inside the image, its refusals | nothing running |
 | `epreuves/version_proof.py` | `version` in throwaway folders: init, saves of some paths, the log, publish as a dry run, sync against a bare repository standing for GitHub (push, pull, diverged), and the same with git off the PATH | git, nothing running |
