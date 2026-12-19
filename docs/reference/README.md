@@ -14,7 +14,7 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
 | [http.md](http.md) | the core's HTTP API, which the application reads | 33 routes |
 | [app.md](app.md) | the application's commands, the same for a click, a chord and `appctl` | 74 commands |
 | [appctl.md](appctl.md) | `appctl`, which drives a running application | 35 commands |
-| [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 67 tools |
+| [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 68 tools |
 | [coverage.md](coverage.md) | the entries no automated proof exercises | 0 today |
 <!-- /reference:pages -->
 

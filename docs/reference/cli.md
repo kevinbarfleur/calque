@@ -38,6 +38,7 @@ Deliverables (livrables.py): what an agent hands over to the player at the end o
 Levelsmith application (Keep, Rework, Reject and a note).
     deliver <place> --title "..." --summary "..." [--after DIR] [--before DIR] [--featured NAME] [--board PNG]
             [--cadence] [--ticket PATH] [--pass "label | detail"] [--fail ...] [--open ...] [--family F]
+                                  (<place> may be family/name, as game start takes it)
                                   copies the captures of every station (game captures), compares before and after,
                                   attaches the place's latest game cadence, the checks and the place's trail since
                                   its previous deliverable
@@ -295,7 +296,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `game set` | remote route | `remote_proof.py` |
 | `game shadow_costs` | remote route | `remote_proof.py` |
 | `game speed` | remote route | `remote_proof.py` |
-| `game start` | the command line's own | `remote_proof.py` |
+| `game start` | the command line's own | `livrables_proof.py`, `remote_proof.py` |
 | `game state` | remote route | `remote_proof.py` |
 | `game station` | remote route | `remote_proof.py` |
 | `game stations` | remote route | `remote_proof.py` |
