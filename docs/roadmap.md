@@ -349,6 +349,7 @@ Stages of a place (`stages.py`, Kevin's decision of 19 December 2026): plan, vol
 `game captures` pins the weather's clock (`temps`, `vent_champ`, `vent_derive`, before each frame is drawn): two runs of a place drew other clouds, and `compare` counted the sky of 27 views of 52 as changed on the Pas de l'Arche. On the willow pond, two runs with nothing changed: 3 views of 7 changed and 50 to 77 % of each image set aside as living with the clock free; 0 and 0 % pinned.
 `game teleport` says on a floor whether the walker can walk on (`can_step`): a step tried in eight headings by the walk's rule, each refused with why; in a trap of the first zone all eight are refused. The scenes thread learnt it only from the next walk.
 `game reach` runs one search a station on every core (WorkerThreadPool), the edges' lengths computed once and the heap written out: the first zone's lengths took 205 s and take 4.2 s, the whole call 265 s and 93 s, the same matrix, paths, stuck places and traps; `ms_by_phase` says where the time goes. The graph's build (68 s there, physics queries cell by cell) is what remains.
+A deliverable records its place's stage, first of its checks: a dressing without walk proofs is whole, a delivery without its cadence leaves the cadence open (`livrables_proof.py`).
 Open: making the rock's levels and occluders part of the mine's build, Kevin's decision (the scenes thread used an opt-in of the assembler and a copy of the place), a census of what is drawn, GPU time per pass.
 
 ## Rules for every slice
