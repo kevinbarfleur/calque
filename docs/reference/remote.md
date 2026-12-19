@@ -17,6 +17,8 @@ A path without a leading `/` starts at the game's 3D view (`Monde/...`).
 | POST | `/pause` | {"paused": true\|false}: pause or resume the scene tree | `coverage.rs`, `live.rs`, `remote.rs`, `remote_proof.py` |
 | POST | `/speed` | {"scale": 0.25}: the game clock's speed (Engine.time_scale), 1 is normal | `coverage.rs`, `live.rs`, `remote_proof.py` |
 | GET | `/stations` | the stations of the current place: index, name, feet, heading | `remote_proof.py` |
+| GET | `/gestures` | the gestures of the place (a dedale's jeu.json: drops, ladders, barriers, doors for later): id, kind, whether open or cleared, done, their points and node | `remote_proof.py` |
+| POST | `/gesture` | {"id": "puits", "end": "bas", "side": "opening"}: play a gesture as the player does with E: the walker stands within its reach (a barrier from the side it opens from, or side=closed from the other), says whether the game aims it from there, then plays it and waits for its motion; the result (chute, ouverte, fermee, montee, descente, degagee, bloquee, plus_tard), the gesture's state after and where the walker stands | `remote_proof.py` |
 | POST | `/station` | {"index": 0, "back": false}: put the walker at a station, facing out or back | `remote_proof.py` |
 | POST | `/teleport` | {"feet": [x, y, z], "heading_deg": 0, "pitch_deg": 0}: put the walker on the floor found from 1 m above to 4 m under y; on_floor tells whether one was found | `coverage.rs`, `live.rs`, `remote_proof.py` |
 | POST | `/walk` | {"heading_deg": 90, "distance": 3} or {"direction": [x, z], ...}: walk with the game's 8 cm steps; returns the feet every 16 cm and the distance gained | `remote_proof.py` |

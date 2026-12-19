@@ -172,6 +172,12 @@ Running game (remote.py, godot/levelsmith/remote/remote.gd): ask the game itself
                                   the geometry (needs no game running for the actor)
     game stations                 the place's stations
     game station index=6 [back=true]
+    game gestures                 the place's gestures (a dedale's drops, ladders, barriers, doors): kind, open or
+                                  cleared, done, points
+    game gesture id=<id> [end=bas|haut] [side=closed]
+                                  play one as the player's E: the walker stands within its reach (a barrier from the
+                                  side it opens from), then the game plays it; result, state after, walker; then
+                                  game reach against=<file> says what the open lock gained
     game teleport feet=[x,y,z] [heading_deg=90] [pitch_deg=0]
                                   on the floor from 1 m above to 4 m under; else on_floor false and floors_in_column
     game walk distance=3 [heading_deg=90 | direction=[x,z]]
@@ -264,6 +270,8 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `game cross` | remote route | `model.rs`, `remote_proof.py` |
 | `game film` | remote route | `film_proof.py`, `remote_proof.py` |
 | `game freeze` | remote route | `remote_proof.py` |
+| `game gesture` | remote route | `remote_proof.py` |
+| `game gestures` | remote route | `remote_proof.py` |
 | `game get` | remote route | `remote_proof.py` |
 | `game gpu_steps` | remote route | `remote_proof.py` |
 | `game holes` | remote route | `remote_proof.py` |

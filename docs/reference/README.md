@@ -9,8 +9,8 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
 <!-- reference:pages -->
 | Page | What it lists | Entries |
 | --- | --- | --- |
-| [cli.md](cli.md) | the agents' command line, `levelsmith.py`, with its whole help | 74 commands |
-| [remote.md](remote.md) | the game's remote, the HTTP API a running game serves | 37 routes |
+| [cli.md](cli.md) | the agents' command line, `levelsmith.py`, with its whole help | 76 commands |
+| [remote.md](remote.md) | the game's remote, the HTTP API a running game serves | 39 routes |
 | [http.md](http.md) | the core's HTTP API, which the application reads | 33 routes |
 | [app.md](app.md) | the application's commands, the same for a click, a chord and `appctl` | 74 commands |
 | [appctl.md](appctl.md) | `appctl`, which drives a running application | 35 commands |
@@ -166,7 +166,8 @@ Never discard the answer of a command that moves the walker (`| Out-Null`): read
    The answer names first the stations no other reaches (`unreachable_from_all`), those that reach none (`reaches_none`), and apart the stations set in the air on purpose, an overview camera (`stations_off_floor`); over 20 stations the matrix is left out of the printed answer and kept whole in `out` (`matrix=true` prints it).
 2. Every stuck place is tried by the game's walker before it is reported: `walked_out` are the grid's mistakes; a `trap` is a place the walker walks into and cannot leave, with no gesture of the place near it (`gestures_near` names a drop, a ladder or a door within 3 m).
 3. On the version after: `ls game reach against=<before.json>`: the links lost, gained and much longer, and for each link lost the first step the walk refuses now along the old path, why (`rise`, `drop`, `no_floor`, `water`, `thick_volume`, `blocked`) and what it belongs to.
-4. `ls game holes`: the holes of the walk's floor inside the floor it reaches, each with `drawn_floor` (ground the eye sees and the foot does not find) and the nearest station; replay one with `ls game teleport` and `ls game walk`, and aim as the foot with `ls game raycast ... mask=walker`.
+4. With a lock open: `ls game gestures` lists the place's drops, ladders, barriers and doors; `ls game gesture id=<id>` plays one as the player's E, from where the player stands to play it (a barrier from the side it opens from; `side=closed` tries the other), and says whether the game aims it from there; then `ls game reach against=<before.json>` gives what the open lock gained (the mine's barrier of the roots' stair: 78 links, then 132).
+5. `ls game holes`: the holes of the walk's floor inside the floor it reaches, each with `drawn_floor` (ground the eye sees and the foot does not find) and the nearest station; replay one with `ls game teleport` and `ls game walk`, and aim as the foot with `ls game raycast ... mask=walker`.
 
 ### Version a project, local first
 
