@@ -130,6 +130,10 @@ New-Item -Path $appPathKey -Force | Out-Null
 Set-ItemProperty -Path $appPathKey -Name '(default)' -Value $exe
 Set-ItemProperty -Path $appPathKey -Name Path -Value $dest
 
+# Explorer keeps icons in a cache: refresh it, so the shortcuts show the new icon at once.
+$refresh = Join-Path $env:SystemRoot 'System32\ie4uinit.exe'
+if (Test-Path $refresh) { Start-Process -FilePath $refresh -ArgumentList '-show' -WindowStyle Hidden -Wait }
+
 Write-Host "Calque $version installed in $dest (commit $($commit.Substring(0, 7))$(if ($modified) { ', with uncommitted changes' }))."
 Write-Host "Start menu: $startMenu"
 if (-not $NoDesktopShortcut) { Write-Host "Desktop: $desktopLink" }
