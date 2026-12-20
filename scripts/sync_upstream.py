@@ -31,6 +31,10 @@ RENAMES = [
     ("native/crates/control", "HIDEOUT_", "CALQUE_"),
     ("native/crates/control", "local-workspace-native", "calque"),
     ("native/crates/control", "local-workspace-control-", "calque-control-"),
+    # the desktop executable is calque.exe (20 December 2026): appctl launch finds it beside itself
+    ("native/crates/control", '"desktop.exe"', '"calque.exe"'),
+    ("native/crates/control", '        "desktop"\n    };', '        "calque"\n    };'),
+    ("native/crates/control", "by default the `desktop` binary beside `appctl`", "by default the `calque` binary beside `appctl`"),
 ]
 TEXT = {".rs", ".toml", ".md", ".json", ".svg", ".txt"}
 

@@ -1,11 +1,12 @@
 @echo off
-rem Opens Calque from the last release build (native\target\release\desktop.exe).
-rem Build it first with: cd native ^&^& pwsh -NoProfile -File build.ps1 build --release -p desktop -p control
+rem Opens Calque: the installed application (scripts\install.ps1), else the last release build.
+rem Install or update it with: pwsh -NoProfile -File scripts\install.ps1
 setlocal
-set "APP=%~dp0native\target\release\desktop.exe"
+set "APP=%LOCALAPPDATA%\Programs\Calque\Calque.exe"
+if not exist "%APP%" set "APP=%~dp0native\target\release\calque.exe"
 if not exist "%APP%" (
-  echo Calque is not built yet: %APP% is missing.
-  echo Build it with: cd native ^&^& pwsh -NoProfile -File build.ps1 build --release -p desktop -p control
+  echo Calque is not installed yet.
+  echo Install it with: pwsh -NoProfile -File "%~dp0scripts\install.ps1"
   pause
   exit /b 1
 )

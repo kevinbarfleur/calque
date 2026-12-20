@@ -18,6 +18,20 @@ Read `docs/brief.md` first: intention, constraints, acceptance gesture and the o
 
 The reference of every surface (the agents' command line, the game's remote, the core's HTTP API, the application's commands, `appctl`, the build tools) is in [`docs/reference/`](docs/reference/README.md), written from the sources by `scripts/reference.py`; start there to use Calque as an agent.
 
+## Install
+
+```powershell
+pwsh -NoProfile -File scripts/install.ps1
+```
+
+Builds the release and installs it for the current user, without administrator rights: `Calque.exe` and its remote `appctl.exe` in `%LOCALAPPDATA%\Programs\Calque`, with `install.json` (version, commit, date, source).
+Calque then opens from the Start menu, the desktop shortcut or Win+R `calque`, and appears in Settings > Apps > Installed apps, which uninstalls it (`uninstall.ps1`).
+Run it again after any change to the application: an open Calque is set aside and the new build starts at its next launch.
+Installing and uninstalling never touch the profile (`%APPDATA%\calque`).
+
+The icon's source is `branding/icon.svg` (temporary: sheets of tracing paper stacked in a fan, in blacks and dark greys); `native/crates/desktop/build.rs` renders it into the executable at every size Windows uses.
+Agents read the installed path from the project's `calque.json` (`calque.py brief` says it) and never open the application themselves: they drive it with `appctl`, in the background, on a scratch profile.
+
 ## Build
 
 Requirements are Hideout's: Rust through rustup (the toolchain is pinned in `native/rust-toolchain.toml`), Visual Studio 2022 with the C++ workload, Git.

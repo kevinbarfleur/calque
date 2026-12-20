@@ -14,9 +14,9 @@ use std::time::{Duration, Instant};
 /// The desktop executable beside this one, as a build or an install lays them out.
 fn default_exe() -> Option<PathBuf> {
     let name = if cfg!(windows) {
-        "desktop.exe"
+        "calque.exe"
     } else {
-        "desktop"
+        "calque"
     };
     Some(std::env::current_exe().ok()?.with_file_name(name))
 }

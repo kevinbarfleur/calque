@@ -116,8 +116,9 @@ def skill_commands_missing(skill, help):
     verbs = set(re.findall(r"`(?:calque )?(game [a-z_]+|[a-z_]+)(?=[ `])", skill))
     known_top = set(re.findall(r"(?m)^    ([a-z_]+)\b", help))
     known_game = set(re.findall(r"(?m)^    game ([a-z_]+)\b", help))
-    # words the skill puts in code that are not commands: the stages, the tool's own name, an answer's keys
-    not_commands = {"calque", "repair", "ok", "plan", "volumes", "dressing", "life", "play", "delivery"}
+    # words the skill puts in code that are not commands: the stages, the tool's own name, an answer's keys, and the
+    # application's own remote (appctl, installed beside Calque.exe)
+    not_commands = {"calque", "repair", "ok", "plan", "volumes", "dressing", "life", "play", "delivery", "appctl"}
     missing = []
     for v in sorted(verbs):
         if v.startswith("game "):
@@ -167,9 +168,9 @@ def main():
         cfg["gaps"] = a.gaps
     if not cfg.get("cli"):
         sys.exit("give --cli <path of calque.py in the project> the first time")
-    # where the person looks at what agents hand over: this repository's application (20 December 2026: an agent
-    # pointed to the older web Atelier instead)
-    cfg["app"] = os.path.relpath((KIT.parent / "Calque.cmd").resolve(), project).replace("\\", "/")
+    # where the person looks at what agents hand over: the installed application (scripts/install.ps1, 20 December
+    # 2026; an agent had pointed to the older web Atelier)
+    cfg["app"] = "%LOCALAPPDATA%/Programs/Calque/Calque.exe"
     if not (project / cfg["cli"]).is_file():
         sys.exit(f"{cfg['cli']} is not a file of {project}")
     files, block = rendered(project, cfg)

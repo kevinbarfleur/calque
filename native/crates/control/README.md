@@ -211,7 +211,7 @@ Results read as text by default and as the app's JSON with `--json`; errors go t
 `type --stdin` drops one trailing line break, as a shell's `$(...)` does, so a piped message does not press Enter.
 
 `launch` needs an explicit profile (`--profile` or `CALQUE_PROFILE_DIR`): it is for isolated instances, never the owner's default profile.
-It starts the desktop executable (`--exe`, by default the `desktop` binary beside `appctl`) with `CALQUE_PROFILE_DIR`, `CALQUE_AGENT_URL`, `CALQUE_AGENT_TOKEN` and, with `--background`, `CALQUE_BACKGROUND=1`, detached from the terminal and without inheriting its handles.
+It starts the desktop executable (`--exe`, by default the `calque` binary beside `appctl`) with `CALQUE_PROFILE_DIR`, `CALQUE_AGENT_URL`, `CALQUE_AGENT_TOKEN` and, with `--background`, `CALQUE_BACKGROUND=1`, detached from the terminal and without inheriting its handles.
 It waits until the instance's `control.json` names the new process and accepts an authenticated connection, then prints the process, the endpoint and the token.
 It refuses a profile whose instance still answers, reports an app that exits early (exit 1), and stops one that does not answer within `--timeout` (exit 4).
 

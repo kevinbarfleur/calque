@@ -18,7 +18,7 @@ A later merge, where Calque becomes a module of Hideout, stays possible; this fi
 | Path here | Path in Hideout | State |
 | --- | --- | --- |
 | `native/crates/ui/` | `native/crates/ui/` | Identical to the commit above. |
-| `native/crates/control/` | `native/crates/control/` | Identical except the renames of `scripts/sync_upstream.py`: `HIDEOUT_*` variables become `CALQUE_*`, the default profile directory is `calque`, the pipe prefix is `calque-control-`. `python -X utf8 -B scripts/sync_upstream.py --check` proves it. |
+| `native/crates/control/` | `native/crates/control/` | Identical except the renames of `scripts/sync_upstream.py`: `HIDEOUT_*` variables become `CALQUE_*`, the default profile directory is `calque`, the pipe prefix is `calque-control-`, and `appctl launch` looks for `calque.exe` beside itself. `python -X utf8 -B scripts/sync_upstream.py --check` proves it. |
 | `native/rust-toolchain.toml` | same | Identical. |
 | `native/Cargo.lock` | same | Starting point, so every dependency resolves to the version Hideout uses. Cargo prunes what Calque does not use. |
 | `native/Cargo.toml` | same | Workspace, toolkit version and build profiles kept; members are Calque's own. Added: `[profile.dev] debug = "line-tables-only"` and no debug information for dependencies, to keep debug builds small on a shared machine. |

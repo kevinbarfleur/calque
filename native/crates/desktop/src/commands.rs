@@ -2430,7 +2430,7 @@ mod tests {
         assert!(
             written == text,
             "docs/reference/data/app-commands.json is not the command table: from native, run \
-             `$env:CALQUE_BLESS=1; .\\build.ps1 test -p desktop --bin desktop the_reference_lists`, \
+             `$env:CALQUE_BLESS=1; .\\build.ps1 test -p desktop --bin calque the_reference_lists`, \
              then `python -X utf8 -B scripts/reference.py` from the repository"
         );
     }

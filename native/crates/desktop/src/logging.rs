@@ -264,9 +264,10 @@ mod tests {
 
     #[test]
     fn the_framework_reports_only_its_warnings() {
-        assert_eq!(threshold("desktop"), Level::Info);
-        assert_eq!(threshold("desktop::runtime"), Level::Info);
-        assert_eq!(threshold("desktop_other"), Level::Warn);
+        // the crate's own name: the binary is `calque` since 20 December 2026
+        assert_eq!(threshold(env!("CARGO_CRATE_NAME")), Level::Info);
+        assert_eq!(threshold(concat!(env!("CARGO_CRATE_NAME"), "::runtime")), Level::Info);
+        assert_eq!(threshold(concat!(env!("CARGO_CRATE_NAME"), "_other")), Level::Warn);
         assert_eq!(threshold("gpui::window"), Level::Warn);
     }
 

@@ -21,7 +21,8 @@ In this project: `calque` below means `python -X utf8 -B {{cli}}`, run from the 
 5. Stop the games you started: `calque game stop`. Set `CALQUE_ACTEUR` to your name so your game and activity are yours.
 6. Frame-time measures (`game cost`, `game cadence`, `game trial`) need a free GPU; Calque refuses them while another program loads it. Everything else works anytime.
 7. Do the step you were asked for, nothing more. Report what you ran, what you saw, and the paths of the captures.
-   The person looks at handed-over work in the Calque application (`brief` names its launcher): hand over with `deliver` and point there.
+   The person looks at handed-over work in the Calque application, installed on this computer (Start menu: Calque; `brief` gives its path): hand over with `deliver` and point there.
+   Never open it yourself; to check what it shows, drive it with its `appctl`, in the background, on a scratch profile.
 8. Commits are local and name their files: `calque version save message="..." paths=[...]`. Never push.
 
 ## The stages
