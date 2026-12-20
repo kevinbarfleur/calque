@@ -351,6 +351,7 @@ Stages of a place (`stages.py`, Kevin's decision of 19 December 2026): plan, vol
 `game reach` runs one search a station on every core (WorkerThreadPool), the edges' lengths computed once and the heap written out: the first zone's lengths took 205 s and take 4.2 s, the whole call 265 s and 93 s, the same matrix, paths, stuck places and traps; `ms_by_phase` says where the time goes. The graph's build (68 s there, physics queries cell by cell) is what remains.
 A deliverable records its place's stage, first of its checks: a dressing without walk proofs is whole, a delivery without its cadence leaves the cadence open (`livrables_proof.py`).
 `game state` also gives the session `game start` recorded (`started`, port, place, the version played): the scenes thread looked there for `started` and found none.
+`game reach profile=true` times each kind of the graph's physics queries (`graph_queries`): the water's limit took 30 s of the first zone's 62; kept by cell while the graph is built, the graph takes 36 s and the whole call 60 s, the same links. `game cost`, `trial`, `reach` and `cadence` refuse a key they do not know (`BAD_ARGUMENT` with the keys they take) instead of dropping it. `remote_proof --shared` also runs while another program loads the GPU, its measures then functional proofs only.
 Open: making the rock's levels and occluders part of the mine's build, Kevin's decision (the scenes thread used an opt-in of the assembler and a copy of the place), a census of what is drawn, GPU time per pass.
 
 ## Rules for every slice
