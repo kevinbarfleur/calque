@@ -78,6 +78,7 @@ Each is listed with the first paragraph it says of itself; a tool that says noth
 | --- | --- |
 | `apercu_proof.py` | Proof of the walkable preview of a zone (apercu.py; `calque.py apercu <zone>`), without Godot. |
 | `atelier.mjs` | Exercise the scene panel of the Atelier (Outliner, critics, changes, Diff, Revert) in headless Edge. Needs a running Atelier and a headless Edge with --remote-debugging-port (see experiences/calque/README.md, "Épreuves"). The page sends the player's token itself, so the run speaks as the player: use a throwaway scene. |
+| `brief_proof.py` | Proof of `calque.py brief`, the command an agent starts with (19 December 2026): it answers where the project stands from what Calque records, starts nothing, and names the next commands. In throwaway data, no Godot. |
 | `compare_proof.py` | Proof of `calque.py compare` (compare.py) on made-up captures, without Godot: run it after any change to it. |
 | `film_proof.py` | Proof of the game commands' client against a made-up game, without Godot: `game film` (remote.film, remote._film_walk), a walk the game refuses as too long filmed leg by leg and joined, jumps still found across the joints; and the command line's arguments (remote.parse_args). Run it after any change to film, _film_walk, film_jumps or parse_args. |
 | `fly_proof.py` | Proof of the workshop mode of a sketch (AGENTS.md, "Deux modes" and "Les six couches", 19 December 2026). |

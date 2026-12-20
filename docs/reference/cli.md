@@ -151,7 +151,7 @@ Running game (remote.py, godot/calque/remote/remote.gd): ask the game itself ins
                                   selector {"under": "@view", "match": "flore_*", "class": "MultiMeshInstance3D",
                                   "property": "multimesh:visible_instance_count", "value": 0}
     game trials <dir>             the trials saved there, one line each: before and after, on the reference PC
-    game path from=<station or [x,y,z]> to=<station or [x,y,z]> [cell=0.5]
+    game path from=<station index or id, or [x,y,z]> to=<the same> [cell=0.5]
                                   the shortest path the walk can take between them, found in the game by the walk's
                                   own step rule; its points, walked length to each (along_m), or NO_PATH and how close it came
     game reach [out=<file.json>] [against=<file.json>] [home=0] [cell=0.5] [matrix=true]
@@ -261,7 +261,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `activity` | `socle.py` |
 | `apercu` | `apercu_proof.py` |
 | `appliquer` | `socle.py` |
-| `brief` | **none** |
+| `brief` | `brief_proof.py` |
 | `change` | `socle.py` |
 | `compare` | `compare_proof.py`, `model.rs`, `remote_proof.py` |
 | `deliver` | `deliverables.rs`, `livrables_proof.py`, `model.rs` |
@@ -285,7 +285,7 @@ Found by searching the proofs for the command; a hit is a pointer to read, not a
 | `runs` | `socle.py` |
 | `scene` | `lib.rs` |
 | `show` | `socle.py` |
-| `stage` | `stages_proof.py` |
+| `stage` | `brief_proof.py`, `stages_proof.py` |
 | `style` | `socle.py`, `style_proof.py` |
 | `styles` | `lib.rs` |
 | `target` | `socle.py` |

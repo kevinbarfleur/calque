@@ -21,7 +21,7 @@ A refusal answers `{"error", "code", "message", "repair"}` with its status (400,
 | GET | `/api/jobs` | render queue | `client.rs`, `contract.rs`, `lib.rs` |
 | GET | `/api/verdicts[?name=]` | the player's verdicts | `client.rs`, `contract.rs`, `lib.rs`, `paires_proof.py` |
 | GET | `/api/costs[?place=]` | the places' measured costs, station by station, oldest first (calque.py game cost, donnees/couts.jsonl) | `contract.rs` |
-| GET | `/api/pair/next[?name=]` | a blind pair to judge (null once no view has two runs or lights) | `client.rs`, `contract.rs`, `image_viewer.rs`, `lib.rs` and 2 more |
+| GET | `/api/pair/next[?name=]` | a blind pair to judge (null once no view has two runs or lights) | `brief_proof.py`, `client.rs`, `contract.rs`, `image_viewer.rs` and 3 more |
 | GET | `/api/pairs[?name=]` | the answers on blind pairs, oldest first (paires.jsonl) | `client.rs`, `contract.rs`, `lib.rs`, `paires_proof.py` |
 | GET | `/api/taste[?name=]` | the player's taste, study by study: verdicts, latest notes, and how often each light and run was preferred in the blind pairs | `paires_proof.py` |
 | GET | `/api/deliverables[?place=]` | what agents handed over, newest first, with their latest verdict and state (waiting, kept, rework, rejected); livrables.py | `client.rs`, `contract.rs`, `deliverables.rs`, `lib.rs` and 1 more |
@@ -32,7 +32,7 @@ A refusal answers `{"error", "code", "message", "repair"}` with its status (400,
 | POST | `/api/verdict` | {"name","run","choice","note","variant","view"} | `client.rs`, `contract.rs`, `deliverables.rs`, `lib.rs` and 2 more |
 | POST | `/api/pair` | {"left","right","winner","note"} | `client.rs`, `contract.rs`, `lib.rs`, `model.rs` and 1 more |
 | GET | `/api/scenes/<name>` | Outliner of a data scene, with "undo" and "redo": the change each would revert ({id, label, actor}) or null (scene.steps) | `client.rs`, `contract.rs`, `details.rs`, `lib.rs` and 5 more |
-| GET | `/api/scenes/<name>/history` | its named changes | `client.rs`, `contract.rs`, `details.rs`, `lib.rs` and 6 more |
+| GET | `/api/scenes/<name>/history` | its named changes | `brief_proof.py`, `client.rs`, `contract.rs`, `details.rs` and 7 more |
 | GET | `/api/scenes/<name>/plan` | its plan seen from above (plan.py): the ground's colour grid shaded by the relief, each entity's footprint by id, the views' cones, the lamps | `client.rs`, `contract.rs`, `coverage.rs`, `details.rs` and 10 more |
 | GET | `/api/scenes/<name>/entity/<id>` | one entity | `client.rs`, `commands.rs`, `contract.rs`, `coverage.rs` and 9 more |
 | GET | `/api/places/<name>/plan` | the plan of a zone of the dédale (plan.place_plan): its ground by the height of its masses, its places and links by id, the main and secondary routes, the game's stations; 404 PAS_DE_PLAN for a place that has no zone.json | `client.rs`, `contract.rs`, `coverage.rs`, `fly_proof.py` and 7 more |

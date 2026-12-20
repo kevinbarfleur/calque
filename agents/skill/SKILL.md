@@ -64,7 +64,7 @@ calque deliver dedale/c-mine --title "..." --summary "..." --before <work>/befor
 | Which places exist, with their stations? | `game places`, then `game stations` |
 | What does the place look like at each station? | `game captures dir=...` |
 | What did my change alter? | `compare <before> <after>`, then `zoom` on a spot |
-| Can the walker go from A to B? | `game path from=<station> to=<station>` |
+| Can the walker go from A to B? | `game path from=<station> to=<station>` (a station's id or index, or `[x,y,z]`) |
 | Which stations link to which, and where are the traps? | `game reach out=<file>`; after a change `game reach against=<file>` |
 | Is this passage open or closed? | `game cross middle=[x,y,z] toward=[dx,dz] width=3` |
 | Can the walker stand and step here? | `game teleport feet=[x,y,z]` |

@@ -4,15 +4,15 @@
 
 Each surface's entries that no proof names (see each page for the proofs that do).
 An entry here may still have been proved by hand once (the roadmap says so with its date); it is not proved again when the code changes.
-1 entries in all.
+0 entries in all.
 
 ## Application commands: 0
 
 None.
 
-## Command line: 1
+## Command line: 0
 
-`brief`
+None.
 
 ## Core HTTP API: 0
 
