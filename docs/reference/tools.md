@@ -2,7 +2,7 @@
 
 # The build tools and proofs
 
-The scripts the command line does not wrap: the dédale's chain that builds a zone from its `zone.json`, Levelsmith's helpers, and the core's proofs.
+The scripts the command line does not wrap: the dédale's chain that builds a zone from its `zone.json`, Calque's helpers, and the core's proofs.
 Each is listed with the first paragraph it says of itself; a tool that says nothing is marked.
 
 ## The dédale's build chain (`experiences/methode-dedale/outils`)
@@ -17,7 +17,7 @@ Each is listed with the first paragraph it says of itself; a tool that says noth
 | `camera_dedale.gd` | The walker's camera at some posts of a graph-first place: a picture, a mask of the pixels where nothing is drawn (the sky), and the camera (transform, field of view, size) in a json, so that a pixel can be cast as a ray on the meshes outside the engine. Posts: name:x,y,z:cap:pitch (Godot frame, feet, degrees), comma-separated list. |
 | `chaine_dedale.ps1` | Full chain of a graph-first zone, from its graph to a checked Godot visit. Blockout and measures (dedale.py), stone (habiller.py), game layer (jeu_dedale.py), Godot place (assembler_dedale.gd), check with the walker of the game (verifier_dedale.gd). -SansHabillage: keep the dressed rock of the last run of this zone. -Habillage <zone id>: take the dressed rock of another zone whose volume is the same (a working... |
 | `ciel_moteur.py` | The rays of controle_ciel.py seen in the engine: is there sky where the check says the eye sees through the ground? |
-| `collision_dedale.gd` | The collision of the dressed rock of a graph-first zone, made from the walking surfaces ("appuis") of roche_volume.bin: the floors that carry the walker and, with the zone key "collision_dessous", the undersides on Marcheur.COUCHE_DESSOUS. Moved out of assembler_dedale.gd on 19 December 2026, unchanged, so that it is a product of its own (Kevin's stages, experiences/levelsmith/stages.py): - made only when the... |
+| `collision_dedale.gd` | The collision of the dressed rock of a graph-first zone, made from the walking surfaces ("appuis") of roche_volume.bin: the floors that carry the walker and, with the zone key "collision_dessous", the undersides on Marcheur.COUCHE_DESSOUS. Moved out of assembler_dedale.gd on 19 December 2026, unchanged, so that it is a product of its own (Kevin's stages, experiences/calque/stages.py): - made only when the place's... |
 | `contournement_gestes.gd` | Can the walker of the game get round a closed gesture? For every barrier and every door for later of jeu.json, while it is closed: straight crossings with the walker's own steps, parallel to the passage, every 0.5 m across the width of the lock and 1 m beyond each side, both ways, then a path found by Collection.chemin, both ways. A crossing that arrives is a bypass. Then a barrier is cleared from its side and... |
 | `contraste_pose.gd` | How well a posed model stands out from what is behind it, from views of the reception (jeu.json "vues"), for several stone sets of the model: each view is taken with the model, then with the model hidden; the pixels that change are the model's own, and the same pixels in the second picture are what it hides (the wall of the cirque behind the bell tower). Measured on the top part of the model (its upper third on... |
 | `controle_ciel.py` | Can the player see the sky through the ground? From the eye (1.6 m above the floor) at every station and every 4 m of the route, a dense fan of rays below the horizon (every 3 degrees of heading at a station, 6 on the route; pitch -8 to -71 degrees every 3) is marched in the dressed field (champ.npy) to where it enters the rock; the drawn rock (surfaces "roche" and "taille" of roche_volume.bin) must show a face... |
@@ -45,7 +45,7 @@ Each is listed with the first paragraph it says of itself; a tool that says noth
 | `verifier_dedale.gd` | Check of the Godot visit of a graph-first zone, with the walker of the game on the collisions of the dressed rock: 1. every station stands on a floor; 2. the route of the first pass (jeu.json, measured on the blockout) is walked leg by leg with the walker's own steps, and the gesture between two legs (a drop) is played as the player would, with E; 3. the gestures: a barrier refuses from its wrong side and opens... |
 | `vues_dedale.gd` | Some views of the reception of a graph-first place (jeu.json "vues"), by name, without the whole check of verifier_dedale.gd: the same placement, the same picture (a before \| after of one spot in one short launch). <view,view> <abs out dir> |
 
-## Levelsmith's helpers (`experiences/levelsmith/outils`)
+## Calque's helpers (`experiences/calque/outils`)
 
 | Tool | What it says it does |
 | --- | --- |
@@ -53,7 +53,7 @@ Each is listed with the first paragraph it says of itself; a tool that says noth
 | `cadence_marche.gd` | Frame time of a dédale place while walking its first pass (jeu.json "route"), as the rule of 17 December 2026 asks (AGENTS.md, "Cadence du jeu"): median and 99th percentile of the frame time, GPU time of the 3D view, draw calls and triangles, against 6.9 ms (144 images/s) and 16.7 ms (60 images/s). Vertical sync off, no frame cap. The walker is carried along the route at walking pace (placer on the ground every... |
 | `cuire_sols.py` | Cook the relief ground of the places: two texture arrays and the material, from the packed scans. |
 | `filmer_marche.py` | Film a walk through an assembled place with the game's walker, and make a clip and a contact sheet of it. |
-| `filmer_zone.py` | Film a walk through a zone of the dédale (experiences/methode-dedale), along its route of the first pass, from one station to another, with the game's walker driven by simulated player input (godot/levelsmith/marche/film_walk.gd), and make a phone-readable clip (H.264, 1280 x 720) and a contact sheet. |
+| `filmer_zone.py` | Film a walk through a zone of the dédale (experiences/methode-dedale), along its route of the first pass, from one station to another, with the game's walker driven by simulated player input (godot/calque/marche/film_walk.gd), and make a phone-readable clip (H.264, 1280 x 720) and a contact sheet. |
 | `lire_session.py` | Read an OpenCode conversation of the project as Markdown, so that another agent can follow it (17 December 2026). |
 | `mesure_grain.py` | Fine noise of an image (paper grain, dithering, specks), compared between two folders of takes of the same views. |
 | `paquets_sols.py` | Pack ground materials into the two images per layer the layered ground shader reads. |
@@ -65,30 +65,30 @@ Each is listed with the first paragraph it says of itself; a tool that says noth
 | `planche_sols.py` | Ground bench, second study: eight compositions in the layered relief ground, three views each, and the ground the assembled places use today, from the walking view. |
 | `planche_style.py` | Style board: the same flora specimens in the game's current style and in a proposed one, side by side. |
 | `profiler_lieu.gd` | Where the frame time of a place goes. At each station given, the walker turns a full circle (60 frames, vertical sync off) once with everything shown, then once with each family of drawn things hidden in turn. A family is the shader that draws it (grass tufts, crops, bark and leaves of trees, ground, far ground...). Prints, per family, the GPU and CPU time it costs (all shown minus hidden), its lots and... |
-| `roche_vignette.py` | Rock in volume for a Levelsmith vignette: the elevation of the recipe, sculpted by the tile assembly's rock sculptor. |
+| `roche_vignette.py` | Rock in volume for a Calque vignette: the elevation of the recipe, sculpted by the tile assembly's rock sculptor. |
 | `roches_polyhaven.py` | Scanned rock from Poly Haven (CC0) packed as the game's rock textures, for a trial against our own stone. |
-| `sol_roche.py` | Ground of the stone zones from the scanned grounds of Levelsmith (17 December 2026). |
-| `style_lieu.py` | Give a playable place a Levelsmith style, whatever its archetype (open place dressed from a scene, graph-first zone of experiences/methode-dedale, Cabinet place). |
+| `sol_roche.py` | Ground of the stone zones from the scanned grounds of Calque (17 December 2026). |
+| `style_lieu.py` | Give a playable place a Calque style, whatever its archetype (open place dressed from a scene, graph-first zone of experiences/methode-dedale, Cabinet place). |
 | `telecharger_sols.py` | Download ground materials from Poly Haven (CC0) for research: colour, height and normal (OpenGL) maps at 1k. |
 | `variantes_rendu.py` | The same place, the same stations, several settings of the end of the image chain (painted pass, paper grain, sharpening, anti-aliasing), side by side: the cheapest lever of a style, tried without touching a single plant. |
 
-## The core's proofs (`experiences/levelsmith/epreuves`)
+## The core's proofs (`experiences/calque/epreuves`)
 
 | Tool | What it says it does |
 | --- | --- |
-| `apercu_proof.py` | Proof of the walkable preview of a zone (apercu.py; `levelsmith.py apercu <zone>`), without Godot. |
-| `atelier.mjs` | Exercise the scene panel of the Atelier (Outliner, critics, changes, Diff, Revert) in headless Edge. Needs a running Atelier and a headless Edge with --remote-debugging-port (see experiences/levelsmith/README.md, "Épreuves"). The page sends the player's token itself, so the run speaks as the player: use a throwaway scene. |
-| `compare_proof.py` | Proof of `levelsmith.py compare` (compare.py) on made-up captures, without Godot: run it after any change to it. |
+| `apercu_proof.py` | Proof of the walkable preview of a zone (apercu.py; `calque.py apercu <zone>`), without Godot. |
+| `atelier.mjs` | Exercise the scene panel of the Atelier (Outliner, critics, changes, Diff, Revert) in headless Edge. Needs a running Atelier and a headless Edge with --remote-debugging-port (see experiences/calque/README.md, "Épreuves"). The page sends the player's token itself, so the run speaks as the player: use a throwaway scene. |
+| `compare_proof.py` | Proof of `calque.py compare` (compare.py) on made-up captures, without Godot: run it after any change to it. |
 | `film_proof.py` | Proof of the game commands' client against a made-up game, without Godot: `game film` (remote.film, remote._film_walk), a walk the game refuses as too long filmed leg by leg and joined, jumps still found across the joints; and the command line's arguments (remote.parse_args). Run it after any change to film, _film_walk, film_jumps or parse_args. |
 | `fly_proof.py` | Proof of the workshop mode of a sketch (AGENTS.md, "Deux modes" and "Les six couches", 19 December 2026). |
 | `keep_proof.py` | Proof of the versions of a place (keep.py) on a made-up place in a temporary folder, without Godot. |
-| `livrables_proof.py` | Proof of the deliverables (livrables.py, `levelsmith.py deliver`, the Atelier's /api/deliverables), without Godot. |
-| `paires_proof.py` | Proof of the verdicts on a run and the blind pairs (noyau.verdict, next_pair, pair, pairs; the Atelier's /api/verdict, /api/pair/next, /api/pair and /api/pairs; `levelsmith.py pairs`), without Godot. |
-| `plan_proof.py` | Proof of a scene's plan seen from above (plan.py; the Atelier's GET /api/scenes/<name>/plan; `levelsmith.py plan`), without Godot. |
-| `remote_proof.py` | Proof of the game's remote (godot/levelsmith/remote/remote.gd) through the agents' command line, on a real game. |
-| `socle.py` | Levelsmith foundation proof: run it after any change to scene.py, levelsmith.py or the Atelier server. |
+| `livrables_proof.py` | Proof of the deliverables (livrables.py, `calque.py deliver`, the Atelier's /api/deliverables), without Godot. |
+| `paires_proof.py` | Proof of the verdicts on a run and the blind pairs (noyau.verdict, next_pair, pair, pairs; the Atelier's /api/verdict, /api/pair/next, /api/pair and /api/pairs; `calque.py pairs`), without Godot. |
+| `plan_proof.py` | Proof of a scene's plan seen from above (plan.py; the Atelier's GET /api/scenes/<name>/plan; `calque.py plan`), without Godot. |
+| `remote_proof.py` | Proof of the game's remote (godot/calque/remote/remote.gd) through the agents' command line, on a real game. |
+| `socle.py` | Calque foundation proof: run it after any change to scene.py, calque.py or the Atelier server. |
 | `stages_proof.py` | Proof of the stages of a place (stages.py) through the command line, without Godot. |
 | `style_proof.py` | Proof of the style switch over HTTP (the Atelier's POST /api/scenes/<name>/style), without Godot. |
 | `target_proof.py` | Proof of the reference PC's estimate (target_pc.py), of the stations a sweep measures again (remote._confirm_worst) and of the watch over a measure (remote._Watch), on made-up sweeps and processes, without Godot: run it after any change to them. |
-| `version_proof.py` | Proof of Levelsmith's versioning (version.py) through the command line, in throwaway folders: local first, a remote only when asked, and the rest of Levelsmith indifferent to whether there is a repository or git at all. |
+| `version_proof.py` | Proof of Calque's versioning (version.py) through the command line, in throwaway folders: local first, a remote only when asked, and the rest of Calque indifferent to whether there is a repository or git at all. |
 | `zoom_proof.py` | Proof of the close look at a spot (zoom.py) through the command line, on made-up captures, without Godot. |

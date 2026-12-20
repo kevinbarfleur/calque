@@ -1,10 +1,10 @@
-"""Build the owner's review document of the Levelsmith editor mockups in Hideout.
+"""Build the owner's review document of the Calque editor mockups in Hideout.
 
     python -X utf8 -B docs/mockups/views.py
     python -X utf8 -B docs/mockups/presentation.py [--force]
 
 The document lives in the game repository, which Hideout knows as a project:
-`advanced-roguelike-prototype/design/levelsmith-editeur.design`, images under `design/levelsmith-editeur/`.
+`advanced-roguelike-prototype/design/calque-editeur.design`, images under `design/calque-editeur/`.
 Its text is French because the owner reads it; the mockups' interface copy stays English.
 
 Once the owner has annotated the document, do not rebuild it: refresh the images in place (same file names) with
@@ -20,8 +20,8 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 GAME = Path.home() / "Documents" / "GitHub" / "advanced-roguelike-prototype"
-DOC = GAME / "design" / "levelsmith-editeur.design"
-ASSETS = "levelsmith-editeur"
+DOC = GAME / "design" / "calque-editeur.design"
+ASSETS = "calque-editeur"
 OUT = GAME / "design" / ASSETS
 
 BG, CARD, INK, SOFT, FAINT, LINE = "#131316", "#1B1B1E", "#EDEDEF", "#A8A8B0", "#8D8D96", "#2A2A2F"
@@ -146,7 +146,7 @@ VIEWS = [
      ["À gauche, les livrables du plus récent au plus ancien ; par défaut ceux qui attendent ton avis.",
       "Le livrable ouvert : ce qui a changé en deux phrases, l'avant et l'après à une station, toutes les stations "
       "en vignettes.",
-      "« Play in Live » lance la scène livrée dans la fenêtre de Levelsmith ; « Open the place » ouvre le lieu, "
+      "« Play in Live » lance la scène livrée dans la fenêtre de Calque ; « Open the place » ouvre le lieu, "
       "« Watch the walk » ses marches filmées.",
       "Ton verdict : Keep, Rework, Reject et une note pour Main. Le tiroir garde la trace de son travail, fichier "
       "par fichier.",
@@ -181,9 +181,9 @@ VIEWS = [
       "La trouée ajoutée par c6 est signalée."],
      "Réelles : positions, haies, trouées et vues de la scène V06.",
      ["Déplacer une vue ou une entité à la souris sur le plan (chaque geste devient un changement nommé) ?"]),
-    ("live", "Live : jouer la scène dans Levelsmith",
+    ("live", "Live : jouer la scène dans Calque",
      "Lancer un lieu du jeu dans l'éditeur et y marcher comme le joueur.",
-     ["Godot tourne dans la fenêtre de Levelsmith, à la taille exacte de la vue ; « Eject » le rend à une fenêtre "
+     ["Godot tourne dans la fenêtre de Calque, à la taille exacte de la vue ; « Eject » le rend à une fenêtre "
       "à part.",
       "Rien n'est dessiné sur le jeu : sa fenêtre passe au-dessus de celle de l'éditeur. Les commandes sont dans "
       "la bande du haut, l'aide dans celle du bas.",
@@ -239,7 +239,7 @@ def main():
     W, Hh = 2040, 1320
     frame("p-schema", "0 · Schéma de l'éditeur", 0, 0, W, Hh)
     p = "p-schema"
-    text(p, 60, 44, 1900, 52, "Levelsmith, un éditeur de lieux", 40, INK, "600", name="Titre")
+    text(p, 60, 44, 1900, 52, "Calque, un éditeur de lieux", 40, INK, "600", name="Titre")
     text(p, 60, 104, 1900, 56,
          "Tour 2, 17 décembre 2026. Le lieu au centre, le projet à gauche, ses entités à droite, le travail des "
          "agents en bas, les faits tout en bas. Chaque zone du schéma mène à sa maquette.", 19, SOFT, name="Résumé")
@@ -340,15 +340,15 @@ def main():
     section(fid, 60, y, 900, "QUESTIONS OUVERTES", [q for v in VIEWS for q in v[5]], 16)
     section(fid, 1060, 120, 900, "JOURNAL", [
         "Tour 1, 17 décembre 2026 : schéma et neuf vues, d'après l'étude de l'éditeur de Talos "
-        "(levelsmith/docs/talos-study.md).",
+        "(calque/docs/talos-study.md).",
         "Tour 2, 17 décembre 2026 : la vue Livrables, et Live refaite après l'essai réel de Godot dans une fenêtre "
-        "hôte (levelsmith/spikes/live-embed). En attente de tes annotations."], 16)
+        "hôte (calque/spikes/live-embed). En attente de tes annotations."], 16)
     link(fid, 1060, 1160, "Retour au schéma", "p-schema", 300)
 
-    doc = {"format": "design-document", "version": 2, "name": "Levelsmith, l'éditeur", "nodes": nodes,
+    doc = {"format": "design-document", "version": 2, "name": "Calque, l'éditeur", "nodes": nodes,
            "system": {"tokens": [], "modeGroups": [], "modes": {}, "families": [], "references": [
-               {"id": "r-levelsmith", "name": "Levelsmith, la méthode et ses outils", "role": "structure",
-                "path": "experiences/levelsmith/README.md", "nodeId": "p-schema"}]}}
+               {"id": "r-calque", "name": "Calque, la méthode et ses outils", "role": "structure",
+                "path": "experiences/calque/README.md", "nodeId": "p-schema"}]}}
     DOC.write_text(json.dumps(doc, ensure_ascii=False, indent=2), "utf8")
     print(len(frames), "pages", len(nodes), "nodes ->", DOC)
 

@@ -22,7 +22,7 @@ mod windows;
 use gpui_kit::*;
 use shell::Shell;
 
-/// `LEVELSMITH_BACKGROUND=1` opens the window without taking the keyboard from
+/// `CALQUE_BACKGROUND=1` opens the window without taking the keyboard from
 /// the application in use, so test instances never interrupt the owner.
 const BACKGROUND_VARIABLE: &str = control::discovery::BACKGROUND_VARIABLE;
 

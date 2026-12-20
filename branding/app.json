@@ -1,7 +1,7 @@
 {
-  "displayName": "Levelsmith",
-  "bundleIdentifier": "dev.local.levelsmith",
-  "storageDirectory": "levelsmith",
-  "protocol": "levelsmith",
-  "commandName": "levelsmith"
+  "displayName": "Calque",
+  "bundleIdentifier": "dev.local.calque",
+  "storageDirectory": "calque",
+  "protocol": "calque",
+  "commandName": "calque"
 }

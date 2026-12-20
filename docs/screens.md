@@ -1,10 +1,10 @@
-# Levelsmith desktop: screens
+# Calque desktop: screens
 
 Proposal of 17 December 2026, second version.
 The first version (four sections, a list beside a detail) gave a gallery; the owner rejected it the same day ("une galerie basique avec les vignettes à gauche", not organised by project).
 This version lays the application out as an engine editor around the place, after the study of Talos's editor in `docs/talos-study.md`.
 Mockups: `docs/mockups/views/`, drawn by `docs/mockups/views.py` (kit in `docs/mockups/kit.py`) with real data of the game project.
-The owner reviews and annotates them in Hideout, in `advanced-roguelike-prototype/design/levelsmith-editeur.design`, built once by `docs/mockups/presentation.py`; later rounds refresh its images with `views.py --publish`.
+The owner reviews and annotates them in Hideout, in `advanced-roguelike-prototype/design/calque-editeur.design`, built once by `docs/mockups/presentation.py`; later rounds refresh its images with `views.py --publish`.
 Nothing is built in the application before the owner validates the design there.
 
 ## Principles
@@ -14,7 +14,7 @@ Nothing is built in the application before the owner validates the design there.
 - **The place is the centre.**
   The viewport takes most of the window; tools dock around it and fold away.
 - **The application shows the data model, it does not hold it.**
-  Every screen reads the Levelsmith core through its local API, and every action is a named change or a job of the core, so the command line, the agents and the application stay at parity.
+  Every screen reads the Calque core through its local API, and every action is a named change or a job of the core, so the command line, the agents and the application stay at parity.
 - **Only facts.**
   "Rendered", "Applied", "Reverted", "render 3 changes behind" appear once the core confirms them.
 - **Hideout's design system, unchanged.**
@@ -55,8 +55,8 @@ Nothing is built in the application before the owner validates the design there.
   - Not built: the tinted Keep, Rework and Reject of the right column beside the pair, and the title bar's "blind pair 1 of 4" (the core draws one pair at a time and does not know how many are left).
 - **Live.**
   The place running in Godot inside the window, to walk it.
-  Levelsmith starts Godot with `--wid <its window>` and keeps Godot's window over the viewport, as the Godot editor does with its running game; the spike of 17 December worked with the game's own scene (`spikes/live-embed/README.md`).
-  Godot's window is an owned popup above Levelsmith's, so nothing is drawn over the game: the controls (Live, the scene, Board / Live / Map, Pause, Restart, speed, Eject) sit in a strip above it, the hint in a strip below it, and the player's position on the plan moves to the Inspector.
+  Calque starts Godot with `--wid <its window>` and keeps Godot's window over the viewport, as the Godot editor does with its running game; the spike of 17 December worked with the game's own scene (`spikes/live-embed/README.md`).
+  Godot's window is an owned popup above Calque's, so nothing is drawn over the game: the controls (Live, the scene, Board / Live / Map, Pause, Restart, speed, Eject) sit in a strip above it, the hint in a strip below it, and the player's position on the plan moves to the Inspector.
   Switching to Board or Map hides the game without stopping it.
   The owner's Play is heard (`-- --jouer`); what an agent launches runs on the private desktop with the Dummy audio driver.
   Still to try by hand: keyboard and mouse handover (click in the game, Shift+Escape back).
@@ -75,13 +75,13 @@ Nothing is built in the application before the owner validates the design there.
 ## Deliverables
 
 What the agents handed over, newest first, filtered by default to those waiting for the owner's verdict.
-A deliverable names its place, says in two sentences what changed, shows a before and after at one station and every station as thumbnails, and offers **Play in Live** (the delivered scene in Levelsmith's Live view), **Open the place** and **Watch the walk**.
+A deliverable names its place, says in two sentences what changed, shows a before and after at one station and every station as thumbnails, and offers **Play in Live** (the delivered scene in Calque's Live view), **Open the place** and **Watch the walk**.
 The owner answers with Keep, Rework or Reject and a note for the agent.
 The right panel lists what the deliverable holds (scene, captures, walks, boards) and the checks the agent ran; the dock keeps the agent's trail, file by file.
 
 As built in slice 8 (18 December 2026, captures in `captures/slice-8/`):
 
-- An agent hands a lot over with `levelsmith.py deliver` in the game repository; the core serves `/api/deliverables`, the images under `/deliverable-img/<id>/<file>`, and takes the verdict on `POST /api/deliverables/<id>/verdict`.
+- An agent hands a lot over with `calque.py deliver` in the game repository; the core serves `/api/deliverables`, the images under `/deliverable-img/<id>/<file>`, and takes the verdict on `POST /api/deliverables/<id>/verdict`.
 - The tree's Deliverables row counts what waits for the owner's verdict, with the attention dot; it opens a page, like the overview (`deliverables.open`, or `tree.open item=deliverables`).
 - The list filters Waiting, Kept and All (`deliverables.filter`); a row shows the featured capture, the place, the title, the state and the agent (`deliverables.select`).
 - The detail shows the title, pills for the place, the agent, the time and the state, **Play in Live** (`deliverable.play`: the place opened and played) and **Open the place** (`tree.open`), the two sentences, one station before and after with the word and the station on a plate over each picture, and the share of the view that changed.

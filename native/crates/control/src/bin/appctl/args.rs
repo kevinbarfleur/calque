@@ -45,7 +45,7 @@ pub struct Global {
     #[arg(
         long,
         global = true,
-        env = "LEVELSMITH_CONTROL_TOKEN",
+        env = "CALQUE_CONTROL_TOKEN",
         hide_env_values = true,
         value_name = "TOKEN"
     )]

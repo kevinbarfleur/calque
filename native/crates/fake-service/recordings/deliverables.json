@@ -247,7 +247,7 @@
   "scene": "res://ateliers/dedale/g-creux-des-verriers/Visiter.tscn",
   "commit": "8a1a2d7",
   "modified": true,
-  "ticket": ".suivre/tasks/task-059-levelsmith-methode-et-outil-de-fabrication-des-lieux.md",
+  "ticket": ".suivre/tasks/task-059-calque-methode-et-outil-de-fabrication-des-lieux.md",
   "stations": [
    {
     "name": "00-sables-retour.png",

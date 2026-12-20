@@ -1,5 +1,5 @@
 //! The Deliverables page (`docs/screens.md`, "Deliverables"): what the
-//! agents handed over at the end of a lot (`levelsmith.py deliver`, served
+//! agents handed over at the end of a lot (`calque.py deliver`, served
 //! by the core's `/api/deliverables`), and the person's verdict on it.
 //!
 //! - The list, newest first, filtered by default to those waiting for the
@@ -445,7 +445,7 @@ impl Shell {
                 .child(EmptyText::new(
                     format!("{DETAIL}.empty"),
                     "No agent has handed anything over yet. An agent hands a lot over with \
-                     `levelsmith.py deliver`.",
+                     `calque.py deliver`.",
                 ))
                 .into_any_element(),
         };

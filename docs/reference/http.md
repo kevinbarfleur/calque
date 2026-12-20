@@ -2,9 +2,9 @@
 
 # The core's HTTP API
 
-The Atelier server, `experiences/levelsmith/atelier/serveur.py`, listens on 127.0.0.1 (47830 by default, the application starts its own on a free port).
+The Atelier server, `experiences/calque/atelier/serveur.py`, listens on 127.0.0.1 (47830 by default, the application starts its own on a free port).
 The application reads it through the `service` crate; an agent may too, though the command line is the agents' way in.
-Every POST names its `actor`; only the Atelier's page, or the application that started the server with `LEVELSMITH_JOUEUR_TOKEN`, may say `joueur`, with the header `X-Levelsmith-Joueur`.
+Every POST names its `actor`; only the Atelier's page, or the application that started the server with `CALQUE_JOUEUR_TOKEN`, may say `joueur`, with the header `X-Calque-Joueur`.
 A refusal answers `{"error", "code", "message", "repair"}` with its status (400, 404, 409).
 
 | Method | Path | What it answers | Proofs |
@@ -20,7 +20,7 @@ A refusal answers `{"error", "code", "message", "repair"}` with its status (400,
 | GET | `/api/activity?after=<n>` | activity feed | `client.rs`, `contract.rs`, `lib.rs`, `rows.rs` and 1 more |
 | GET | `/api/jobs` | render queue | `client.rs`, `contract.rs`, `lib.rs` |
 | GET | `/api/verdicts[?name=]` | the player's verdicts | `client.rs`, `contract.rs`, `lib.rs`, `paires_proof.py` |
-| GET | `/api/costs[?place=]` | the places' measured costs, station by station, oldest first (levelsmith.py game cost, donnees/couts.jsonl) | `contract.rs` |
+| GET | `/api/costs[?place=]` | the places' measured costs, station by station, oldest first (calque.py game cost, donnees/couts.jsonl) | `contract.rs` |
 | GET | `/api/pair/next[?name=]` | a blind pair to judge (null once no view has two runs or lights) | `client.rs`, `contract.rs`, `image_viewer.rs`, `lib.rs` and 2 more |
 | GET | `/api/pairs[?name=]` | the answers on blind pairs, oldest first (paires.jsonl) | `client.rs`, `contract.rs`, `lib.rs`, `paires_proof.py` |
 | GET | `/api/taste[?name=]` | the player's taste, study by study: verdicts, latest notes, and how often each light and run was preferred in the blind pairs | `paires_proof.py` |

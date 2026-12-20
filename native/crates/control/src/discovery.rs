@@ -17,17 +17,17 @@ use std::path::{Path, PathBuf};
 pub const DISCOVERY_FILE: &str = "control.json";
 
 /// Names the profile directory of an instance (`desktop/src/profile.rs`).
-pub const PROFILE_VARIABLE: &str = "LEVELSMITH_PROFILE_DIR";
+pub const PROFILE_VARIABLE: &str = "CALQUE_PROFILE_DIR";
 /// Overrides the agent server the app talks to (`desktop/src/runtime.rs`).
-pub const AGENT_URL_VARIABLE: &str = "LEVELSMITH_AGENT_URL";
-/// Password of the agent server `LEVELSMITH_AGENT_URL` names.
-pub const AGENT_TOKEN_VARIABLE: &str = "LEVELSMITH_AGENT_TOKEN";
+pub const AGENT_URL_VARIABLE: &str = "CALQUE_AGENT_URL";
+/// Password of the agent server `CALQUE_AGENT_URL` names.
+pub const AGENT_TOKEN_VARIABLE: &str = "CALQUE_AGENT_TOKEN";
 /// `1` opens the window without taking the keyboard (`desktop/src/main.rs`).
-pub const BACKGROUND_VARIABLE: &str = "LEVELSMITH_BACKGROUND";
+pub const BACKGROUND_VARIABLE: &str = "CALQUE_BACKGROUND";
 
 /// Directory name of the default profile, kept from the first native builds
 /// so an existing layout still loads.
-pub const DEFAULT_PROFILE_DIRECTORY: &str = "levelsmith";
+pub const DEFAULT_PROFILE_DIRECTORY: &str = "calque";
 
 /// The contents of `control.json`.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,7 +169,7 @@ pub(crate) fn tokens_match(given: &str, expected: &str) -> bool {
 }
 
 /// The profile directory a command addresses: the one given, or the one
-/// `LEVELSMITH_PROFILE_DIR` names, or the app's default location. Made
+/// `CALQUE_PROFILE_DIR` names, or the app's default location. Made
 /// absolute, so it means the same from any directory.
 ///
 /// This is the one place a profile is resolved: the app (`desktop/src/profile.rs`)
@@ -191,7 +191,7 @@ pub fn resolve_profile_with(
     Some(std::path::absolute(&root).unwrap_or(root))
 }
 
-/// The profile `LEVELSMITH_PROFILE_DIR` names, made absolute so a later change
+/// The profile `CALQUE_PROFILE_DIR` names, made absolute so a later change
 /// of working directory cannot move it. An empty variable counts as unset.
 pub fn named_profile_with(variable: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     let root = PathBuf::from(variable(PROFILE_VARIABLE).filter(|value| !value.is_empty())?);

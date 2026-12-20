@@ -1,12 +1,12 @@
 //! Where the service is.
 //!
-//! 1. `LEVELSMITH_SERVICE_URL`, when set: the service there, as given. It is
+//! 1. `CALQUE_SERVICE_URL`, when set: the service there, as given. It is
 //!    not probed here; the application's first reads say whether it answers.
 //!    The application cannot write there as the person: that service does
 //!    not know its token.
 //! 2. Otherwise a service the application starts and owns
 //!    ([`crate::OwnedService`]), on a free local port, from the game
-//!    repository: `LEVELSMITH_PROJECT`, else
+//!    repository: `CALQUE_PROJECT`, else
 //!    `%USERPROFILE%\Documents\GitHub\advanced-roguelike-prototype`. It is
 //!    given a fresh token ([`TOKEN_VARIABLE`]) with which the application
 //!    writes as the person.
@@ -24,11 +24,11 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 /// Names the service to use.
-pub const URL_VARIABLE: &str = "LEVELSMITH_SERVICE_URL";
+pub const URL_VARIABLE: &str = "CALQUE_SERVICE_URL";
 /// Names the game repository the owned service runs from.
-pub const PROJECT_VARIABLE: &str = "LEVELSMITH_PROJECT";
+pub const PROJECT_VARIABLE: &str = "CALQUE_PROJECT";
 /// Gives the owned service the token of the person's writes.
-pub const TOKEN_VARIABLE: &str = "LEVELSMITH_JOUEUR_TOKEN";
+pub const TOKEN_VARIABLE: &str = "CALQUE_JOUEUR_TOKEN";
 /// The game repository's place under the home folder.
 const DEFAULT_PROJECT: [&str; 3] = ["Documents", "GitHub", "advanced-roguelike-prototype"];
 /// How long an owned service may take to answer. Its first answer reads
@@ -129,7 +129,7 @@ pub async fn discover(plan: &Plan, config: &Config) -> Result<Found, ServiceErro
     let script = Launch::script(project);
     if !script.is_file() {
         return Err(ServiceError::Discovery(format!(
-            "the Levelsmith core is not at {}: set {PROJECT_VARIABLE} to the game repository",
+            "the Calque core is not at {}: set {PROJECT_VARIABLE} to the game repository",
             script.display()
         )));
     }
@@ -188,7 +188,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_project_without_the_core_says_where_it_looked() {
-        let project = std::env::temp_dir().join("levelsmith-no-core-here");
+        let project = std::env::temp_dir().join("calque-no-core-here");
         let plan = Plan {
             named: None,
             project: Some(project.clone()),

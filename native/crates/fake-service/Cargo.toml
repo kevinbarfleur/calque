@@ -1,6 +1,6 @@
 [package]
 name = "fake-service"
-description = "Local stand-in for the Levelsmith core's service: replays answers recorded from the real one, for tests."
+description = "Local stand-in for the Calque core's service: replays answers recorded from the real one, for tests."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

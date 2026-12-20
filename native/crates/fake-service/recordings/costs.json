@@ -218,7 +218,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -517,7 +517,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -708,7 +708,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -947,7 +947,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -1186,7 +1186,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -1425,7 +1425,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -1664,7 +1664,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -2011,7 +2011,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -2358,7 +2358,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -2705,7 +2705,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -2923,7 +2923,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1280x720, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1280x720, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -3554,7 +3554,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 640x360, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 640x360, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -3772,7 +3772,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 640x360, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 640x360, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -4389,7 +4389,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1600x900, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1600x900, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -4593,7 +4593,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 1600x900, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 1600x900, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {
@@ -4809,7 +4809,7 @@
   "target_pc": {
    "estimated": false,
    "pc": "RTX 3060 class at 1920 x 1080",
-   "why": "measured at 640x360, not at the reference's 1920x1080: levelsmith.py game cadence <place> sweeps it at that size"
+   "why": "measured at 640x360, not at the reference's 1920x1080: calque.py game cadence <place> sweeps it at that size"
   }
  },
  {

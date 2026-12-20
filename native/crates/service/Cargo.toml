@@ -1,6 +1,6 @@
 [package]
 name = "service"
-description = "Client for the Levelsmith core's local HTTP service: its contract types, an asynchronous client, and discovery of the service, started as an owned child when none answers."
+description = "Client for the Calque core's local HTTP service: its contract types, an asynchronous client, and discovery of the service, started as an owned child when none answers."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

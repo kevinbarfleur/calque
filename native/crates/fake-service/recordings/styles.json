@@ -9,7 +9,7 @@
   "name": "doux_fleurs",
   "title": "Doux, sols en relief, pré organique, fleurs modulaires",
   "base": "doux_pre",
-  "reason": "Le joueur, le 17 décembre 2026 : nos fleurs font objets statiques, pétales grossiers ; il veut une entité modulaire où des variations de taille, d'inclinaison, de courbure, de couleur et d'épaisseur font des fleurs différentes. Les touffes de fleurs du lieu sont redessinées par les fleurs modulaires (godot/levelsmith/flore), mêmes instances, même semis. Comparer par --rendu fleurs=jeu."
+  "reason": "Le joueur, le 17 décembre 2026 : nos fleurs font objets statiques, pétales grossiers ; il veut une entité modulaire où des variations de taille, d'inclinaison, de courbure, de couleur et d'épaisseur font des fleurs différentes. Les touffes de fleurs du lieu sont redessinées par les fleurs modulaires (godot/calque/flore), mêmes instances, même semis. Comparer par --rendu fleurs=jeu."
  },
  {
   "name": "doux_pre",
@@ -21,7 +21,7 @@
   "name": "doux_sols",
   "title": "Doux, sols en relief",
   "base": "doux",
-  "reason": "Le style doux, avec les sols en relief de couches scannées (parallax occlusion mapping de Tatarchuk, mélange par hauteur de Mishkinis, carte de couleur de Terrain3D ; scans CC0 de Poly Haven). Le joueur, le 17 décembre 2026 : « ça m'a l'air un peu photoréaliste, mais essayons quand même de l'intégrer comme ça dans le jeu ». Essai réversible : levelsmith.py revert."
+  "reason": "Le style doux, avec les sols en relief de couches scannées (parallax occlusion mapping de Tatarchuk, mélange par hauteur de Mishkinis, carte de couleur de Terrain3D ; scans CC0 de Poly Haven). Le joueur, le 17 décembre 2026 : « ça m'a l'air un peu photoréaliste, mais essayons quand même de l'intégrer comme ça dans le jeu ». Essai réversible : calque.py revert."
  },
  {
   "name": "jeu",

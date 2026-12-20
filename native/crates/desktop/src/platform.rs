@@ -72,8 +72,8 @@ impl Platform {
 }
 
 /// Whether the process is an isolated instance: started in background mode
-/// (`LEVELSMITH_BACKGROUND=1`, which `appctl launch --background` sets), or
-/// on a profile that `LEVELSMITH_PROFILE_DIR` names inside the system's
+/// (`CALQUE_BACKGROUND=1`, which `appctl launch --background` sets), or
+/// on a profile that `CALQUE_PROFILE_DIR` names inside the system's
 /// temporary folder `temporary`, as the tests' profiles are. `variable`
 /// reads the environment.
 pub(crate) fn is_isolated(variable: impl Fn(&str) -> Option<OsString>, temporary: &Path) -> bool {

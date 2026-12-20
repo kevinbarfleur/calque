@@ -9,7 +9,7 @@ The desktop app implements the [`Handler`](src/handler.rs) trait on its windows 
 ## Security model
 
 - No network listener, ever.
-- Windows: a named pipe `\\.\pipe\levelsmith-control-<pid>-<random>`.
+- Windows: a named pipe `\\.\pipe\calque-control-<pid>-<random>`.
   Its security descriptor is explicit: owned by the current user, with a protected DACL (nothing inherited) that allows the current user's SID alone and denies network logons.
   Remote clients are rejected (`PIPE_REJECT_REMOTE_CLIENTS`).
   The first instance is created with `FILE_FLAG_FIRST_PIPE_INSTANCE` under a random name, so no other process can have created it first.
@@ -30,14 +30,14 @@ The desktop app implements the [`Handler`](src/handler.rs) trait on its windows 
 ```json
 {
   "protocol": 1,
-  "endpoint": "\\\\.\\pipe\\levelsmith-control-4242-8f3c…",
+  "endpoint": "\\\\.\\pipe\\calque-control-4242-8f3c…",
   "token": "64 hexadecimal characters",
   "pid": 4242,
   "app_version": "0.1.0"
 }
 ```
 
-The profile directory is the one `--profile` gives, else `LEVELSMITH_PROFILE_DIR`, else the app's default profile (`%APPDATA%\levelsmith` on Windows).
+The profile directory is the one `--profile` gives, else `CALQUE_PROFILE_DIR`, else the app's default profile (`%APPDATA%\calque` on Windows).
 `discovery::resolve_profile` is the only place that resolves it: the app's `desktop/src/profile.rs` calls it (through `named_profile_with` and `default_profile_with`), so the app and `appctl` cannot disagree.
 A server refuses to start (`StartError::InUse`) when the profile's discovery file names an endpoint that still answers, and replaces a stale file.
 
@@ -210,8 +210,8 @@ Results read as text by default and as the app's JSON with `--json`; errors go t
 `wait` takes an element id with `--exists` (the default), `--absent`, `--state FLAG[=false]`, `--text T` or `--value T`; or `--matches '<query JSON>' [--count N]`; or `--path P --equals V` (JSON, or text taken as a string).
 `type --stdin` drops one trailing line break, as a shell's `$(...)` does, so a piped message does not press Enter.
 
-`launch` needs an explicit profile (`--profile` or `LEVELSMITH_PROFILE_DIR`): it is for isolated instances, never the owner's default profile.
-It starts the desktop executable (`--exe`, by default the `desktop` binary beside `appctl`) with `LEVELSMITH_PROFILE_DIR`, `LEVELSMITH_AGENT_URL`, `LEVELSMITH_AGENT_TOKEN` and, with `--background`, `LEVELSMITH_BACKGROUND=1`, detached from the terminal and without inheriting its handles.
+`launch` needs an explicit profile (`--profile` or `CALQUE_PROFILE_DIR`): it is for isolated instances, never the owner's default profile.
+It starts the desktop executable (`--exe`, by default the `desktop` binary beside `appctl`) with `CALQUE_PROFILE_DIR`, `CALQUE_AGENT_URL`, `CALQUE_AGENT_TOKEN` and, with `--background`, `CALQUE_BACKGROUND=1`, detached from the terminal and without inheriting its handles.
 It waits until the instance's `control.json` names the new process and accepts an authenticated connection, then prints the process, the endpoint and the token.
 It refuses a profile whose instance still answers, reports an app that exits early (exit 1), and stops one that does not answer within `--timeout` (exit 4).
 
@@ -230,7 +230,7 @@ It refuses a profile whose instance still answers, reports an app that exits ear
 ```powershell
 $profile = Join-Path $env:TEMP "hideout-e2e-1"
 appctl launch --profile $profile --agent-url $fakeUrl --agent-token $fakePassword --background
-$env:LEVELSMITH_PROFILE_DIR = $profile
+$env:CALQUE_PROFILE_DIR = $profile
 appctl wait sidebar --timeout 15000
 appctl find --prefix sidebar.row. --limit 3
 appctl click sidebar.row.ses_1

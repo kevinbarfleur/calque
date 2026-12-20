@@ -1,4 +1,4 @@
-//! Live: a scene of the game running in Godot inside Levelsmith's window.
+//! Live: a scene of the game running in Godot inside Calque's window.
 //!
 //! Godot is started with `--wid <host window>`. On Windows, Godot 4.8 then
 //! creates its main window as a borderless popup *owned* by the host, with

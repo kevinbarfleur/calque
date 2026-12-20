@@ -13,7 +13,7 @@ Runs, from this directory and in this order:
   reference  python scripts/reference.py --check: the reference under
            docs/reference is what the sources give, every verb, route and
            command documented (the game repository is read when it is next
-           to this one, or at LEVELSMITH_GAME_REPO)
+           to this one, or at CALQUE_GAME_REPO)
 
 Each command goes through build.ps1, so it runs with the toolchain pinned in
 rust-toolchain.toml, at most 8 jobs and below normal priority, like every
@@ -28,7 +28,7 @@ variables that point an instance at a profile or an agent server are cleared
 for the run, so no test reaches the owner's.
 
 Ported from Hideout's native\check.ps1, which calls cargo directly and
-first checks for the zig toolchain its terminal crate needs; Levelsmith has
+first checks for the zig toolchain its terminal crate needs; Calque has
 no terminal crate.
 
 Exit code: 0 when every step passed, 1 otherwise.

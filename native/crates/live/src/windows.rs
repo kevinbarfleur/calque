@@ -243,7 +243,7 @@ impl Drop for Session {
 /// A job object that ends its process when its last handle closes: when the
 /// session drops, or when the host process ends in any way, crash included.
 /// A session closes Godot gently first ([`Session::close`]); the job is the
-/// net under it, so no game outlives Levelsmith.
+/// net under it, so no game outlives Calque.
 struct Job(HANDLE);
 
 // The handle is only closed, from whichever thread drops the session.

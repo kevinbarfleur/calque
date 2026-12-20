@@ -1,4 +1,4 @@
-//! A local stand-in for the Levelsmith core's service, for tests.
+//! A local stand-in for the Calque core's service, for tests.
 //!
 //! The fake answers the read-only routes the `service` crate's client uses,
 //! from answers recorded on the real service (`recordings/`, listed in
@@ -14,7 +14,7 @@
 //! - `POST /api/scenes/<name>/revert` reverts a recorded change as the core
 //!   would, without changing the recordings ([`FakeService::written`] lists
 //!   what was accepted; [`FakeService::set_joueur_token`] lets a write say
-//!   `joueur`, as the binary does with `LEVELSMITH_JOUEUR_TOKEN`).
+//!   `joueur`, as the binary does with `CALQUE_JOUEUR_TOKEN`).
 //! - `POST /api/scenes/<name>/undo` and `/redo` revert the change [`steps`]
 //!   finds on the recorded history, as the core's `scene.step`; a recorded
 //!   Outliner without `undo` and `redo` (recorded before the core served
@@ -521,7 +521,7 @@ impl Shared {
                 404,
                 "UNKNOWN_DELIVERABLE",
                 &format!("no deliverable is named {id}"),
-                "levelsmith.py deliverables lists them",
+                "calque.py deliverables lists them",
             );
         };
         let choice = body["choice"].as_str().unwrap_or_default();
@@ -910,13 +910,13 @@ impl Shared {
                 (
                     "RIEN_A_REFAIRE",
                     "rétablir",
-                    "lire l'historique : levelsmith.py history <nom>",
+                    "lire l'historique : calque.py history <nom>",
                 )
             } else {
                 (
                     "RIEN_A_ANNULER",
                     "annuler",
-                    "lire l'historique : levelsmith.py history <nom>",
+                    "lire l'historique : calque.py history <nom>",
                 )
             };
             return refusal(400, code, &format!("{scene} n'a rien à {verb}"), repair);
@@ -961,7 +961,7 @@ impl Shared {
                 400,
                 "STYLE_INCONNU",
                 &format!("aucun style {style}"),
-                "levelsmith.py styles",
+                "calque.py styles",
             );
         }
         let Ok(mut written) = self.written.lock() else {
@@ -998,7 +998,7 @@ impl Shared {
                 400,
                 "EXPECT_REQUIS",
                 "un agent doit dire quelle révision il a lue",
-                "Ajouter --expect <révision> (levelsmith.py scene <nom>).",
+                "Ajouter --expect <révision> (calque.py scene <nom>).",
             ));
         }
         let rev = self
@@ -1011,7 +1011,7 @@ impl Shared {
                 409,
                 "REVISION_PERIMEE",
                 &format!("la scène est à {rev}, le changement partait de {expect}"),
-                "relire la scène (levelsmith.py scene <nom>) puis refaire le changement sur la \
+                "relire la scène (calque.py scene <nom>) puis refaire le changement sur la \
                  révision actuelle",
             )
         })
@@ -1071,7 +1071,7 @@ impl Shared {
                             400,
                             "ENTITE_INCONNUE",
                             &format!("aucune entité {id}"),
-                            "lire la scène : levelsmith.py scene <nom>",
+                            "lire la scène : calque.py scene <nom>",
                         );
                     }
                 }
@@ -1155,7 +1155,7 @@ impl Shared {
                 400,
                 "CHANGEMENT_INCONNU",
                 &format!("aucun changement {asked} dans {scene}"),
-                "lire l'historique : levelsmith.py history <nom>",
+                "lire l'historique : calque.py history <nom>",
             );
         };
         let change = &history[index];
@@ -1360,8 +1360,8 @@ impl FakeService {
     }
 
     /// Lets a write say `joueur` with this token, sent as the header
-    /// `X-Levelsmith-Joueur`, as the core started with
-    /// `LEVELSMITH_JOUEUR_TOKEN` does.
+    /// `X-Calque-Joueur`, as the core started with
+    /// `CALQUE_JOUEUR_TOKEN` does.
     pub fn set_joueur_token(&self, token: Option<&str>) {
         if let Ok(mut held) = self.shared.joueur_token.lock() {
             *held = token.map(str::to_string);
@@ -1444,7 +1444,7 @@ async fn respond(
     } else if let (Some(id), &Method::POST) = (&judged, request.method()) {
         let joueur = request
             .headers()
-            .get("x-levelsmith-joueur")
+            .get("x-calque-joueur")
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
         let body = request
@@ -1458,7 +1458,7 @@ async fn respond(
     } else if path == VERDICT && request.method() == Method::POST {
         let joueur = request
             .headers()
-            .get("x-levelsmith-joueur")
+            .get("x-calque-joueur")
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
         let body = request
@@ -1472,7 +1472,7 @@ async fn respond(
     } else if path == RENDER && request.method() == Method::POST {
         let joueur = request
             .headers()
-            .get("x-levelsmith-joueur")
+            .get("x-calque-joueur")
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
         let body = request
@@ -1494,7 +1494,7 @@ async fn respond(
     } else if path == PAIR && request.method() == Method::POST {
         let joueur = request
             .headers()
-            .get("x-levelsmith-joueur")
+            .get("x-calque-joueur")
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
         let body = request
@@ -1510,7 +1510,7 @@ async fn respond(
     } else if let (Some((scene, action)), &Method::POST) = (write, request.method()) {
         let joueur = request
             .headers()
-            .get("x-levelsmith-joueur")
+            .get("x-calque-joueur")
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
         let body = request

@@ -177,7 +177,7 @@ def paint(hwnd):
         user32.DrawTextW(hdc, t, -1, ctypes.byref(wt.RECT(round(x), round(y), round(x + w), round(y + h))), flags)
 
     p = 16 * k
-    text(p, 0, 600 * k, tb, "Levelsmith  ·  Live spike", bold=True)
+    text(p, 0, 600 * k, tb, "Calque  ·  Live spike", bold=True)
     text(rc.right - 700 * k - p, 0, 700 * k, tb, "Plain stand-in for the editor around the game, not the application",
          "soft", 12, flags=DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_END_ELLIPSIS)
     text(p, tb + 10 * k, sb - 2 * p, 24 * k, "PROJECT", "soft", 11, True)
@@ -189,10 +189,10 @@ def paint(hwnd):
     fps = f"   ·   game at {STATE['fps']}" if STATE["fps"] else ""
     text(dx, dy + 26 * k, dw, 22 * k, STATE["scene"] + fps, "soft", 12)
     on_game = STATE["keyboard"] == "game"
-    owner = {"game": "the game", "levelsmith": "Levelsmith"}.get(STATE["keyboard"], STATE["keyboard"])
+    owner = {"game": "the game", "calque": "Calque"}.get(STATE["keyboard"], STATE["keyboard"])
     text(dx, dy + 56 * k, dw, 24 * k, f"Keyboard and mouse: {owner}", "ok" if on_game else "wait", 14, True)
     text(dx, dy + 86 * k, dw, 22 * k, "Click the game to play: it takes the keyboard and the mouse (the cursor hides).")
-    text(dx, dy + 110 * k, dw, 22 * k, "Shift+Escape gives them back to Levelsmith. Escape alone stays the game's pause.")
+    text(dx, dy + 110 * k, dw, 22 * k, "Shift+Escape gives them back to Calque. Escape alone stays the game's pause.")
     text(dx, dy + 134 * k, dw, 22 * k, "Close this window to stop the game.", "soft", 12)
     for f in fonts.values():
         gdi32.DeleteObject(f)
@@ -204,7 +204,7 @@ def wnd_proc(hwnd, msg, wparam, lparam):
         paint(hwnd)
         return 0
     if msg == WM_HOTKEY and wparam == HOTKEY_ID:
-        # Shift+Escape, wherever the keyboard is: Levelsmith takes it back from the game
+        # Shift+Escape, wherever the keyboard is: Calque takes it back from the game
         user32.SetForegroundWindow(hwnd)
         return 0
     if msg == WM_CLOSE:
@@ -225,9 +225,9 @@ _proc = WNDPROC(wnd_proc)
 def create_host(x, y, w, h, activate=False):
     inst = kernel32.GetModuleHandleW(None)
     wc = WNDCLASSEXW(cbSize=ctypes.sizeof(WNDCLASSEXW), lpfnWndProc=_proc, hInstance=inst,
-                     lpszClassName="LevelsmithLiveSpike", hCursor=user32.LoadCursorW(None, 32512))
+                     lpszClassName="CalqueLiveSpike", hCursor=user32.LoadCursorW(None, 32512))
     user32.RegisterClassExW(ctypes.byref(wc))
-    hwnd = user32.CreateWindowExW(0, "LevelsmithLiveSpike", "Levelsmith live spike",
+    hwnd = user32.CreateWindowExW(0, "CalqueLiveSpike", "Calque live spike",
                                   WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, w, h, None, None, inst, None)
     # a tool's run never takes the foreground; the owner's run (--player) opens like any application
     user32.ShowWindow(hwnd, 5 if activate else SW_SHOWNOACTIVATE)  # SW_SHOW
@@ -401,7 +401,7 @@ def main():
             if args.interactive:
                 # who has the keyboard: shown in the dock, and every handover is logged in result.json
                 fg = user32.GetForegroundWindow()
-                kb = "game" if fg == godot else "levelsmith" if fg == host else "another application"
+                kb = "game" if fg == godot else "calque" if fg == host else "another application"
                 if kb != STATE["keyboard"]:
                     STATE["keyboard"] = kb
                     step("keyboard", to=kb)

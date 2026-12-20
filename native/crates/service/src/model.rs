@@ -170,9 +170,9 @@ pub fn short_title(title: &str) -> &str {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
-    /// A data scene under `experiences/levelsmith/scenes/`.
+    /// A data scene under `experiences/calque/scenes/`.
     Scene,
-    /// A code recipe under `experiences/levelsmith/vignettes/`.
+    /// A code recipe under `experiences/calque/vignettes/`.
     Recipe,
     #[serde(other)]
     Other,
@@ -517,7 +517,7 @@ pub enum ActivityKind {
     Pair,
     /// A place's cost measured at every station.
     Cost,
-    /// An agent handed a lot over (`levelsmith.py deliver`).
+    /// An agent handed a lot over (`calque.py deliver`).
     Deliver,
     /// A verdict on a deliverable.
     DeliverableVerdict,
@@ -597,7 +597,7 @@ impl EntityDetail {
 }
 
 /// A place's cost measured at every station by the running game
-/// (`POST /sweep` of the game's remote), as `levelsmith.py game cost`
+/// (`POST /sweep` of the game's remote), as `calque.py game cost`
 /// recorded it: vsync off, against the game's budget of 144 frames per
 /// second as the goal and 60 as the floor.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -629,7 +629,7 @@ pub struct CostSweep {
     #[serde(default)]
     pub seconds: Option<f64>,
     pub rows: Vec<CostRow>,
-    /// The two sweeps of one `levelsmith.py game cadence` (the reception
+    /// The two sweeps of one `calque.py game cadence` (the reception
     /// checklist's 1920×1080 and 640×360) share it; none for a sweep alone.
     #[serde(default)]
     pub cadence: Option<String>,
@@ -915,7 +915,7 @@ pub struct PairAnswer {
     pub note: String,
 }
 
-/// What an agent handed over at the end of a lot (`levelsmith.py
+/// What an agent handed over at the end of a lot (`calque.py
 /// deliver`, the core's `livrables.py`), with the person's latest verdict.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct Deliverable {
@@ -1008,7 +1008,7 @@ pub struct DeliveredStation {
     #[serde(default)]
     pub after: Option<String>,
     /// The share of the view that changed between before and after, the
-    /// living pixels set aside (`levelsmith.py compare`).
+    /// living pixels set aside (`calque.py compare`).
     #[serde(default)]
     pub changed_share: Option<f64>,
 }

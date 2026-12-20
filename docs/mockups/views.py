@@ -1,4 +1,4 @@
-"""Draw every view of the Levelsmith editor mockup, round 1 (17 December 2026).
+"""Draw every view of the Calque editor mockup, round 1 (17 December 2026).
 
     python -X utf8 -B docs/mockups/views.py [view ...]
 
@@ -24,7 +24,7 @@ RUN13, RUN12 = V06 / "20261217-031606-946", V06 / "20261217-023423-422"
 BEFORE_C6, AFTER_C6 = V06 / "20261216-220648", V06 / "20261216-220741"
 STYLE_JEU = V06 / "20261216-233510-215"
 WALKS = OUTPUT / "marches" / "moulin-de-la-basse-vive"
-SCENE = json.loads((GAME / "experiences/levelsmith/scenes/v06_moulin_pastorale.scene.json").read_text("utf8"))
+SCENE = json.loads((GAME / "experiences/calque/scenes/v06_moulin_pastorale.scene.json").read_text("utf8"))
 PROFILE = json.loads((OUTPUT / "diagnostics/profil-actuel.json").read_text("utf8"))
 VIEWS_ORDER = ["arrivee", "champs", "du-moulin", "la-ferme"]
 LIGHTS = ["fin-d-apres-midi", "matin-de-brume"]
@@ -421,7 +421,7 @@ def view_live():
         ("Service 127.0.0.1:47830", SUCCESS), ("Godot 4.8 stable", None), ("Playing, sound on", SUCCESS),
         ("1 agent: Main", PROGRESS)])
     dock = 690
-    # Godot's window sits above Levelsmith's (spike of 17 December): nothing is drawn over the game, the controls
+    # Godot's window sits above Calque's (spike of 17 December): nothing is drawn over the game, the controls
     # live in a strip above it and the hints below it.
     strip = 44
     c.box(VX, VY, VW, strip, (22, 22, 25))
@@ -444,7 +444,7 @@ def view_live():
     c.paste(c.picture(HERE.parents[1] / "spikes/live-embed/run-2/1-godot-alone.png", VW, gh), VX, gy)
     c.box(VX, gy, VW, gh, None, 0, outline=tint(SUCCESS, .55), ow=1.5)
     c.box(VX, dock - 30, VW, 30, (22, 22, 25))
-    c.text(VX + 14, dock - 15, "Click the game to play  ·  Shift+Escape gives the keyboard back to Levelsmith", 12,
+    c.text(VX + 14, dock - 15, "Click the game to play  ·  Shift+Escape gives the keyboard back to Calque", 12,
            TEXT2, "Medium", anchor="lm")
     c.text(VX + VW - 14, dock - 15, "Godot 4.8 in this window, first picture in 5.6 s", 11.5, TEXT3, anchor="rm")
     # dock: the filmed walks
@@ -531,7 +531,7 @@ def view_style():
     c.text(x0, y + 10, "Style chain of V06", 15, TEXT, "SemiBold", anchor="lm")
     y += 30
     chain = ["jeu", "doux", "doux_sols", "doux_pre", "doux_fleurs"]
-    styles = {n: json.loads((GAME / f"experiences/levelsmith/styles/{n}.json").read_text("utf8")) for n in chain}
+    styles = {n: json.loads((GAME / f"experiences/calque/styles/{n}.json").read_text("utf8")) for n in chain}
     for i, n in enumerate(chain):
         st = styles[n]
         cur = n == "doux_fleurs"
@@ -1001,7 +1001,7 @@ def view_deliverables():
     y += 14
     c.text(x0, y + 10, "Earlier deliverables of this place", 13, TEXT, "SemiBold", anchor="lm")
     y += 30
-    c.text(x0, y + 10, "None in Levelsmith yet", 12, TEXT3, anchor="lm")
+    c.text(x0, y + 10, "None in Calque yet", 12, TEXT3, anchor="lm")
     return c
 
 
@@ -1020,7 +1020,7 @@ VIEWS = {
     "review": view_review,
 }
 
-PUBLISHED = GAME / "design" / "levelsmith-editeur"  # the images of the owner's review document in Hideout
+PUBLISHED = GAME / "design" / "calque-editeur"  # the images of the owner's review document in Hideout
 
 if __name__ == "__main__":
     publish = "--publish" in sys.argv

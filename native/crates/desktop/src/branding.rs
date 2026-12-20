@@ -45,7 +45,7 @@ mod tests {
     }
 
     /// Every line of the crate's Rust and TOML files that writes `name`, as
-    /// `path:line: text`. The match is exact, so the `LEVELSMITH_*` variables
+    /// `path:line: text`. The match is exact, so the `CALQUE_*` variables
     /// and lower-case identifiers are not the name.
     fn writings_of(name: &str, root: &Path) -> Vec<String> {
         let mut found = Vec::new();

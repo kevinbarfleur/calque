@@ -21,10 +21,10 @@ fn launch(port: u16) -> Launch {
 #[tokio::test]
 async fn the_owned_service_believes_the_person_with_its_token() {
     use service::{JOUEUR_HEADER, PERSON, ServiceError, Writer};
-    assert_eq!(JOUEUR_HEADER, "X-Levelsmith-Joueur");
+    assert_eq!(JOUEUR_HEADER, "X-Calque-Joueur");
     let port = free_port().unwrap();
     let owned = OwnedService::start(
-        &launch(port).env("LEVELSMITH_JOUEUR_TOKEN", "a-token"),
+        &launch(port).env("CALQUE_JOUEUR_TOKEN", "a-token"),
         Duration::from_secs(20),
     )
     .await

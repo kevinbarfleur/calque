@@ -2399,7 +2399,7 @@ mod tests {
     /// (`docs/reference/data/app-commands.json`, read by
     /// `scripts/reference.py`) is this table: a command added, renamed or
     /// given another argument without its reference fails here.
-    /// `LEVELSMITH_BLESS=1` writes it again.
+    /// `CALQUE_BLESS=1` writes it again.
     #[test]
     fn the_reference_lists_every_command_as_it_is() {
         let table: Vec<serde_json::Value> = Command::ALL
@@ -2420,7 +2420,7 @@ mod tests {
         let text = serde_json::to_string_pretty(&table).expect("the table as JSON") + "\n";
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../docs/reference/data/app-commands.json");
-        if std::env::var_os("LEVELSMITH_BLESS").is_some() {
+        if std::env::var_os("CALQUE_BLESS").is_some() {
             std::fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
             std::fs::write(&path, &text).expect("the reference's table");
         }
@@ -2430,7 +2430,7 @@ mod tests {
         assert!(
             written == text,
             "docs/reference/data/app-commands.json is not the command table: from native, run \
-             `$env:LEVELSMITH_BLESS=1; .\\build.ps1 test -p desktop --bin desktop the_reference_lists`, \
+             `$env:CALQUE_BLESS=1; .\\build.ps1 test -p desktop --bin desktop the_reference_lists`, \
              then `python -X utf8 -B scripts/reference.py` from the repository"
         );
     }

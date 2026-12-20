@@ -1,6 +1,6 @@
-//! The Levelsmith core's local HTTP service, as the application reads it.
+//! The Calque core's local HTTP service, as the application reads it.
 //!
-//! The core lives in the game repository (`experiences/levelsmith/`). Its
+//! The core lives in the game repository (`experiences/calque/`). Its
 //! service, `atelier/serveur.py`, listens on 127.0.0.1 and answers the web
 //! Atelier, the agents and this application with the same operations. This
 //! crate holds:
@@ -10,7 +10,7 @@
 //!   views) is French and is kept as the service sends it.
 //! - [`Client`]: an asynchronous client of the service's routes, with typed
 //!   errors ([`ServiceError`]).
-//! - [`discovery`]: where the service is: `LEVELSMITH_SERVICE_URL`, or a
+//! - [`discovery`]: where the service is: `CALQUE_SERVICE_URL`, or a
 //!   service the application starts itself and owns ([`OwnedService`]).
 //!
 //! # Times

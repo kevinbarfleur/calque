@@ -52,7 +52,7 @@ fn the_report_says_why_the_service_does_not_answer() {
     assert_eq!(state["status"], "unreachable");
     assert_eq!(state["sentence"], "refused");
     assert_eq!(content.sentence().as_deref(), Some("refused"));
-    assert!(content.advice().contains("LEVELSMITH_PROJECT"));
+    assert!(content.advice().contains("CALQUE_PROJECT"));
 }
 
 /// An agent never writes as the person: a name given wins, a background
@@ -70,7 +70,7 @@ fn the_application_writes_as_the_person_only_with_the_token() {
     let person = writer(Some("  ".into()), false, token()).unwrap();
     assert_eq!(person.actor, service::PERSON);
     assert_eq!(person.token, token());
-    // A service named by LEVELSMITH_SERVICE_URL has no token from us.
+    // A service named by CALQUE_SERVICE_URL has no token from us.
     assert_eq!(writer(None, false, None), None);
 }
 

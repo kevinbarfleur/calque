@@ -1,5 +1,5 @@
 //! The smallest app that embeds the control server: it serves its profile
-//! (`LEVELSMITH_PROFILE_DIR`), reports the launch variables it received in
+//! (`CALQUE_PROFILE_DIR`), reports the launch variables it received in
 //! `state.get`, and quits on `app.quit`. The command line's end-to-end tests
 //! launch it with `appctl launch --exe`; the desktop app follows the same
 //! steps on its windows.

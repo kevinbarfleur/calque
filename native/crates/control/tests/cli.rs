@@ -34,8 +34,8 @@ async fn appctl_with(args: &[&str], stdin: Option<&[u8]>) -> Run {
     let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_appctl"));
     command
         .args(args)
-        .env_remove("LEVELSMITH_PROFILE_DIR")
-        .env_remove("LEVELSMITH_CONTROL_TOKEN")
+        .env_remove("CALQUE_PROFILE_DIR")
+        .env_remove("CALQUE_CONTROL_TOKEN")
         .stdin(if stdin.is_some() {
             Stdio::piped()
         } else {

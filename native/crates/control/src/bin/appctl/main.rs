@@ -1,7 +1,7 @@
 //! `appctl`: drive and inspect a running instance of the desktop app.
 //!
 //! The instance is found through its profile directory's `control.json`
-//! (`--profile`, `LEVELSMITH_PROFILE_DIR`, or the app's default profile), or
+//! (`--profile`, `CALQUE_PROFILE_DIR`, or the app's default profile), or
 //! named with `--endpoint` and `--token`. Each subcommand calls one method;
 //! see `appctl --help` and the crate README for the exit codes.
 

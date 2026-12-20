@@ -4,7 +4,7 @@
 
 The crates listed in CRATES are copied from Hideout's committed tree (never from its working
 tree, where other agents have work in progress), replacing the local copy entirely. RENAMES are
-the only changes allowed on a duplicated crate: product-specific names, so that Levelsmith's
+the only changes allowed on a duplicated crate: product-specific names, so that Calque's
 environment variables, profile directory and control pipe never collide with Hideout's.
 
 --check extracts into a temporary directory and reports every file that differs from the local
@@ -28,9 +28,9 @@ CRATES = ["native/crates/ui", "native/crates/control"]
 FILES = ["native/rust-toolchain.toml"]
 # (crate, pattern, replacement). Applied to every text file of the crate, in order.
 RENAMES = [
-    ("native/crates/control", "HIDEOUT_", "LEVELSMITH_"),
-    ("native/crates/control", "local-workspace-native", "levelsmith"),
-    ("native/crates/control", "local-workspace-control-", "levelsmith-control-"),
+    ("native/crates/control", "HIDEOUT_", "CALQUE_"),
+    ("native/crates/control", "local-workspace-native", "calque"),
+    ("native/crates/control", "local-workspace-control-", "calque-control-"),
 ]
 TEXT = {".rs", ".toml", ".md", ".json", ".svg", ".txt"}
 

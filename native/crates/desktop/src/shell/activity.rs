@@ -861,7 +861,7 @@ mod tests {
     use crate::navigation::Item;
     use service::model::ActivityEntry;
 
-    /// A cost the feed records (`levelsmith.py game cost`) reads with the
+    /// A cost the feed records (`calque.py game cost`) reads with the
     /// place's title and opens the place.
     #[test]
     fn a_cost_names_its_place_and_opens_it() {

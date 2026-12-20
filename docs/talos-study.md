@@ -1,11 +1,11 @@
-# What Talos's editor teaches Levelsmith
+# What Talos's editor teaches Calque
 
 Study of 17 December 2026, from six captures of the Talos Engine editor collected from talos.gg by the game project (`%USERPROFILE%/Documents/etudes-jeux/talos/medias/`, `item-ai-tools`, `item-live-edits`, `item-profiler`, `item-shaders`, `sequencer-key`, and the owner's own capture).
-They are third-party images, used here for research only; none of them goes into Levelsmith.
+They are third-party images, used here for research only; none of them goes into Calque.
 
-## Why the first Levelsmith screens felt poor
+## Why the first Calque screens felt poor
 
-Slice 4 put Hideout's chat layout around Levelsmith's data: a list on the left, one large image on the right.
+Slice 4 put Hideout's chat layout around Calque's data: a list on the left, one large image on the right.
 That is a gallery.
 Talos is laid out as an engine editor: the place is the centre of the screen and every tool docks around it.
 The owner's reaction, "it feels like being in Godot", comes from that layout and from the density of facts, not from the look: Talos's palette is as neutral as Hideout's.
@@ -33,14 +33,14 @@ The owner's reaction, "it feels like being in Godot", comes from that layout and
 7. **Quick creation.**
    "New in the scene: Terrain, Road, Foliage, Building, Street, Lake, Ocean" sits under Details.
 
-## What Levelsmith takes, and what it already has
+## What Calque takes, and what it already has
 
-| Talos | Levelsmith today | In the application |
+| Talos | Calque today | In the application |
 | --- | --- | --- |
 | Open project | The game repository; zones, places, studies, library live in it | The sidebar is the project tree: Zones, Places, Studies, Library |
 | Viewport | Board renders (views by lights, 13 runs of V06); Godot 4.8 accepts `--wid <window_id>` ("Request parented to window", checked on our build) | Centre with three modes: **Board** (renders), **Live** (Godot inside the window, spike), **Map** (plan of the place) |
-| Outliner with `#id` | `levelsmith.py scene`: 22 entities of V06 with kind and last author | Right panel, grouped by kind, `#id`, author of the last change, eye |
-| Details | `levelsmith.py entity`: parameters (`at`, `h`, `couronne`, `feuillage`, `penche`, `repoussoir`) | Inspector with numeric fields, sliders and swatches; Style and Place tabs |
+| Outliner with `#id` | `calque.py scene`: 22 entities of V06 with kind and last author | Right panel, grouped by kind, `#id`, author of the last change, eye |
+| Details | `calque.py entity`: parameters (`at`, `h`, `couronne`, `feuillage`, `penche`, `repoussoir`) | Inspector with numeric fields, sliders and swatches; Style and Place tabs |
 | Activity with Diff and Revert | Named changes c1 to c11 with revision; `revert` in the command line | Bottom dock, Activity and Changes tabs, Diff and Revert on each change |
 | Jobs | Renders run by `render` (about 5 to 10 s) | Jobs tab and the Render button |
 | Profiler | GPU time of the painted pass per shader family, measured by `outils/profiler_lieu.gd` (in the moulin, grass costs 60 % of the frame and trees under 5 %, `APPRENTISSAGES.md`) | Cost tab, opening on one sentence like Talos's |
@@ -48,10 +48,10 @@ The owner's reaction, "it feels like being in Godot", comes from that layout and
 | Status facts | Run provenance (commit, Godot version, source hashes), scene revision | Status bar: service, Godot version, "render N changes behind", agents, live updates, Follow agent, game commit |
 | Selection in the viewport | Not available: renders are images | Each render writes the screen bounds of every entity, so the Board marks the selection |
 
-## What Levelsmith does not take
+## What Calque does not take
 
 - **Talos's menu bar.** Hideout has none; the palette (Ctrl+K) and the toolbar cover it.
-- **Free transform gizmos.** In Levelsmith a person or an agent changes a place through a named change, and the scene thread's critics check it; dragging an object would bypass both.
+- **Free transform gizmos.** In Calque a person or an agent changes a place through a named change, and the scene thread's critics check it; dragging an object would bypass both.
   Numeric fields in the inspector make a named change on commit.
 - **Talos's colours.** Hideout's neutral palette stays; hue only marks state (waiting, progress, success, danger).
 

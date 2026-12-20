@@ -28,7 +28,7 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken}
 
 /// Every pipe name starts with this, followed by the process id and a
 /// random suffix.
-const PIPE_PREFIX: &str = r"\\.\pipe\levelsmith-control-";
+const PIPE_PREFIX: &str = r"\\.\pipe\calque-control-";
 
 fn wide(text: &OsStr) -> Vec<u16> {
     text.encode_wide().chain(std::iter::once(0)).collect()
@@ -554,7 +554,7 @@ pub(crate) mod tests {
             Err(ConnectError::Identity { .. })
         ));
         assert!(matches!(
-            connect(r"\\.\pipe\levelsmith-control-none", None, patience).await,
+            connect(r"\\.\pipe\calque-control-none", None, patience).await,
             Err(ConnectError::NotRunning { .. })
         ));
     }

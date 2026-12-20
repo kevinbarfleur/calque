@@ -13,7 +13,7 @@ function Start-Steps {
     $native = Split-Path -Parent $PSScriptRoot
     # Tests and checks never touch the owner's profile or agent server, whatever
     # the calling shell has set.
-    foreach ($name in 'LEVELSMITH_PROFILE_DIR', 'LEVELSMITH_AGENT_URL', 'LEVELSMITH_AGENT_TOKEN', 'LEVELSMITH_BACKGROUND') {
+    foreach ($name in 'CALQUE_PROFILE_DIR', 'CALQUE_AGENT_URL', 'CALQUE_AGENT_TOKEN', 'CALQUE_BACKGROUND') {
         Remove-Item "Env:$name" -ErrorAction SilentlyContinue
     }
     $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')

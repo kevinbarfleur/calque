@@ -1,6 +1,6 @@
-# Levelsmith reference
+# Calque reference
 
-Levelsmith is a framework for making the places of a Godot game, used by people and above all by agents.
+Calque is a framework for making the places of a Godot game, used by people and above all by agents.
 An agent calls its tools instead of writing one more probe script: it builds a zone from its plan, walks it with the game's own walker, measures it against the frame budget, compares two versions image by image, and hands the result over to the person, who judges it in the application.
 
 This page is the way in: what the parts are, how an agent works with them, and how to tell what is proved.
@@ -9,13 +9,13 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
 <!-- reference:pages -->
 | Page | What it lists | Entries |
 | --- | --- | --- |
-| [cli.md](cli.md) | the agents' command line, `levelsmith.py`, with its whole help | 82 commands |
+| [cli.md](cli.md) | the agents' command line, `calque.py`, with its whole help | 83 commands |
 | [remote.md](remote.md) | the game's remote, the HTTP API a running game serves | 39 routes |
 | [http.md](http.md) | the core's HTTP API, which the application reads | 33 routes |
 | [app.md](app.md) | the application's commands, the same for a click, a chord and `appctl` | 74 commands |
 | [appctl.md](appctl.md) | `appctl`, which drives a running application | 35 commands |
 | [tools.md](tools.md) | the build chain of a zone, the helpers and the proofs, as each describes itself | 73 tools |
-| [coverage.md](coverage.md) | the entries no automated proof exercises | 0 today |
+| [coverage.md](coverage.md) | the entries no automated proof exercises | 1 today |
 <!-- /reference:pages -->
 
 `native/check.ps1` fails when a page is no longer what the sources give, or when a verb, a route or a command is missing from its page.
@@ -26,42 +26,42 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
  the person                                   an agent
      |                                           |
      v                                           v
- Levelsmith application  ---- appctl ---->  (drives it like a person, under its own name)
+ Calque application  ---- appctl ---->  (drives it like a person, under its own name)
  (this repository, Rust)                         |
-     |  HTTP, its own core on a free port        |  levelsmith.py <command>  (JSON out)
+     |  HTTP, its own core on a free port        |  calque.py <command>  (JSON out)
      v                                           v
- the core: experiences/levelsmith  (game repository, Python)
+ the core: experiences/calque  (game repository, Python)
      |  scenes, styles, deliverables, verdicts, costs, plans, activity feed
      |
      |  game start, then HTTP on 127.0.0.1           build chain of a zone
      v                                               (experiences/methode-dedale/outils)
- the running game: godot/levelsmith/remote/remote.gd     zone.json -> preview -> stone -> place
+ the running game: godot/calque/remote/remote.gd     zone.json -> preview -> stone -> place
 ```
 
 - **The application** (`native/`): the editor the person uses, with Hideout's shell and design system.
   It reads the core over HTTP, plays the game inside its viewport (Live), draws a zone's plan (Map), shows the measured costs (Cost), and takes the person's verdicts on deliverables and renders.
   Every action is a command of one table ([app.md](app.md)).
-- **The core** (`experiences/levelsmith/` in the game repository): the data and the operations.
+- **The core** (`experiences/calque/` in the game repository): the data and the operations.
   Its command line is the agents' way in ([cli.md](cli.md)); its HTTP server is the application's ([http.md](http.md)).
   Both write to the same files: the activity feed, the scenes and their named changes, the renders, the deliverables, the costs.
-- **The game's remote** (`godot/levelsmith/remote/remote.gd`): an autoload of the game, inert unless the game is launched with `-- --levelsmith-remote=<port>` ([remote.md](remote.md)).
+- **The game's remote** (`godot/calque/remote/remote.gd`): an autoload of the game, inert unless the game is launched with `-- --calque-remote=<port>` ([remote.md](remote.md)).
   It answers what an agent used to script: where the walker stands, a station, a walk with the game's steps, a ray, the frame cost per pass, a census of what draws, the lights and what each shadow costs, a capture, a passage crossed both ways, a library model put down to try a layout.
-- **The build chain of a zone** (`experiences/methode-dedale/outils/`, [tools.md](tools.md)): from a zone's `zone.json` (a graph of places and links), a walkable preview in minutes (`levelsmith.py apercu`), then the full chain with the stone (`chaine_dedale.ps1`), then a re-dress of the touched tiles only (`retoucher_tuiles.py`).
+- **The build chain of a zone** (`experiences/methode-dedale/outils/`, [tools.md](tools.md)): from a zone's `zone.json` (a graph of places and links), a walkable preview in minutes (`calque.py apercu`), then the full chain with the stone (`chaine_dedale.ps1`), then a re-dress of the touched tiles only (`retoucher_tuiles.py`).
 
 ## Rules every call follows
 
 - **JSON out.** Every command prints JSON; a refusal prints `{"error", "code", "message", "repair"}` and exits 3, the same envelope as the HTTP API's refusals.
   An agent reads the repair, never a traceback.
-  `levelsmith.py explain <code>` says what a code means and how to repair it.
-- **Who acts.** `LEVELSMITH_ACTEUR` names the agent in the activity feed; it also owns the agent's running game (one game per actor, recorded under `%LOCALAPPDATA%\levelsmith\remote\<actor>.json`).
+  `calque.py explain <code>` says what a code means and how to repair it.
+- **Who acts.** `CALQUE_ACTEUR` names the agent in the activity feed; it also owns the agent's running game (one game per actor, recorded under `%LOCALAPPDATA%\calque\remote\<actor>.json`).
   Only the person writes as `joueur`, through the page or the application that holds the token; an agent never does, even through the application's window.
 - **Revisions.** A write to a data scene gives the revision it read (`--expect rev_...`); a stale one is refused (`REVISION_PERIMEE`), so two agents never overwrite each other.
   Every named change can be reverted, and the scene has Undo and Redo.
 - **Nothing in front of the person.** A game started by a tool runs on the private desktop, silent (`--audio-driver Dummy`), under a time limit, never with `--jouer`.
-  The application started by an agent runs with `LEVELSMITH_BACKGROUND=1` on a scratch profile (`LEVELSMITH_PROFILE_DIR`).
+  The application started by an agent runs with `CALQUE_BACKGROUND=1` on a scratch profile (`CALQUE_PROFILE_DIR`).
   Blender only in the background (`-b`).
-- **Nothing written into the person's data by a test.** Proofs work under a temporary `LEVELSMITH_DATA_DIR` (and `LEVELSMITH_DELIVERABLES_DIR`), or on a throwaway copy they remove.
-- **The frame budget.** 144 frames per second as the goal, 60 as the floor (6.9 and 16.7 ms), judged on the reference PC Kevin chose on 18 December 2026: an RTX 3060 class card at 1920 x 1080 (`levelsmith.py target`).
+- **Nothing written into the person's data by a test.** Proofs work under a temporary `CALQUE_DATA_DIR` (and `CALQUE_DELIVERABLES_DIR`), or on a throwaway copy they remove.
+- **The frame budget.** 144 frames per second as the goal, 60 as the floor (6.9 and 16.7 ms), judged on the reference PC Kevin chose on 18 December 2026: an RTX 3060 class card at 1920 x 1080 (`calque.py target`).
   Measures are taken on Kevin's machine, much faster; `game cadence` and `game costs` estimate them on the reference, with a low and a high factor, and the verdict takes the high one.
   The estimate says it is not a measure.
 
@@ -70,7 +70,7 @@ The pages beside it are written from the sources by `scripts/reference.py`, so t
 Before anything on a place: `ls stage <place>`. Its stage says what the work computes and what it does not: at volumes, dressing or life there is no walk surface, no collision, no walk proof and no cadence; a command above the stage is refused (`ABOVE_STAGE`) with the way up.
 
 Each recipe is a sequence of real calls; the arguments are those of [cli.md](cli.md).
-Run them from the game repository with `python -X utf8 -B experiences/levelsmith/levelsmith.py`, written `ls` below.
+Run them from the game repository with `python -X utf8 -B experiences/calque/calque.py`, written `ls` below.
 
 ### Shape a zone and walk it within minutes
 
@@ -131,7 +131,7 @@ Run them from the game repository with `python -X utf8 -B experiences/levelsmith
 ### Drive the application
 
 1. Build it (`cd native; .\build.ps1 build -p desktop -p control`) and start it on a scratch profile, in the background, through the private-desktop launcher.
-   `LEVELSMITH_SERVICE_URL` points it at a fake core (`fake-service --port <n>`) for a test; without it, it starts its own core.
+   `CALQUE_SERVICE_URL` points it at a fake core (`fake-service --port <n>`) for a test; without it, it starts its own core.
 2. `appctl --json commands` lists the commands with whether each can run now and why not; `appctl run <id> --arg k=v` runs one with the same rules as a click.
 3. `appctl --json state <path>` reads the state (the Map's picked place, Live's measure, the walker...), `appctl click <id>` or `@x,y`, `appctl screenshot --out file.png`, `appctl quit`.
 
@@ -143,7 +143,7 @@ Never discard the answer of a command that moves the walker (`| Out-Null`): read
 
 ### Follow the other agent
 
-`python -X utf8 -B experiences/levelsmith/outils/lire_session.py lire --derniers 1` reads the latest exchange of the other conversation (the conversations are named in `experiences/levelsmith/fils.json`), so one agent knows what the other did without being told.
+`python -X utf8 -B experiences/calque/outils/lire_session.py lire --derniers 1` reads the latest exchange of the other conversation (the conversations are named in `experiences/calque/fils.json`), so one agent knows what the other did without being told.
 
 ### Walk a place in motion and find what jumps
 
@@ -181,7 +181,7 @@ Every other command works the same in a folder with no repository, a local one o
 
 1. `ls version status [root=<folder>]`: whether the folder is versioned, and its mode: `none`, `local`, `remote` or `github` (with `ahead` and `behind` once published).
 2. `ls version init`: a local repository, everything in a first commit, a `.gitignore` for Godot's caches when there is none; nothing leaves the machine.
-3. `ls version save message="..." paths=["experiences/levelsmith"]`: a commit of the paths named only, since other agents may be working in the same folder; `all=true` for everything. `dry_run=true` lists what it would record first: a folder sweeps in every change made in it, another agent's work in progress too, so name the files themselves when one works there. `ls version log` reads them back.
+3. `ls version save message="..." paths=["experiences/calque"]`: a commit of the paths named only, since other agents may be working in the same folder; `all=true` for everything. `dry_run=true` lists what it would record first: a folder sweeps in every change made in it, another agent's work in progress too, so name the files themselves when one works there. `ls version log` reads them back.
 4. Only when the owner asks: `ls version publish [name=<repo>]` creates a private GitHub repository through `gh` and pushes to it (`dry_run=true` says what it would do); it refuses a file over 100 MB, which GitHub refuses.
 5. Then `ls version sync`: pushes the local commits, or brings the remote ones; when both sides moved it refuses (`DIVERGED`) and says how to bring them together.
 
@@ -190,7 +190,7 @@ Every other command works the same in a folder with no repository, a local one o
 | Proof | What it exercises | Needs |
 | --- | --- | --- |
 | `native/check.ps1` | format, lint, every test of the application (units, contracts on recorded answers of the core, views, the coverage rule that every control declares its node and every command has a case on the control surface), then this reference | nothing running |
-| `epreuves/remote_proof.py` | every route of the game's remote through `levelsmith.py game`, on a real game (the mine), with what each changed, the weather, trials, selectors and their undo, and the display's hold; a route added to the game without a case fails it | a free machine: it refuses while another Godot runs or another program holds the GPU; `--shared` runs it beside another agent's Godot, every route checked and the measures kept as functional proofs only (never beside the player's game); about 2 to 4 minutes |
+| `epreuves/remote_proof.py` | every route of the game's remote through `calque.py game`, on a real game (the mine), with what each changed, the weather, trials, selectors and their undo, and the display's hold; a route added to the game without a case fails it | a free machine: it refuses while another Godot runs or another program holds the GPU; `--shared` runs it beside another agent's Godot, every route checked and the measures kept as functional proofs only (never beside the player's game); about 2 to 4 minutes |
 | `epreuves/socle.py` | the scene core (revisions, conflicts, Undo and Redo, styles), the command line's verbs, the server's token and refusals, a render with its provenance | Godot for two renders |
 | `epreuves/plan_proof.py` | the plan of a study and of a zone: lengths, rises, locks, shortcuts, walked lengths, stations built, the image | nothing running |
 | `epreuves/apercu_proof.py` | the preview's command, its answer and its refusals | nothing running |

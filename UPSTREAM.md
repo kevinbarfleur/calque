@@ -1,8 +1,8 @@
 # Code duplicated from Hideout
 
-Levelsmith is a standalone desktop application with exactly the shell, design system, polish and technology of Hideout's native desktop application.
+Calque is a standalone desktop application with exactly the shell, design system, polish and technology of Hideout's native desktop application.
 Kevin decided on 17 December 2026 to duplicate what is needed rather than share crates, and to keep the two products separate for now.
-A later merge, where Levelsmith becomes a module of Hideout, stays possible; this file is what makes it cheap.
+A later merge, where Calque becomes a module of Hideout, stays possible; this file is what makes it cheap.
 
 ## Source
 
@@ -18,22 +18,22 @@ A later merge, where Levelsmith becomes a module of Hideout, stays possible; thi
 | Path here | Path in Hideout | State |
 | --- | --- | --- |
 | `native/crates/ui/` | `native/crates/ui/` | Identical to the commit above. |
-| `native/crates/control/` | `native/crates/control/` | Identical except the renames of `scripts/sync_upstream.py`: `HIDEOUT_*` variables become `LEVELSMITH_*`, the default profile directory is `levelsmith`, the pipe prefix is `levelsmith-control-`. `python -X utf8 -B scripts/sync_upstream.py --check` proves it. |
+| `native/crates/control/` | `native/crates/control/` | Identical except the renames of `scripts/sync_upstream.py`: `HIDEOUT_*` variables become `CALQUE_*`, the default profile directory is `calque`, the pipe prefix is `calque-control-`. `python -X utf8 -B scripts/sync_upstream.py --check` proves it. |
 | `native/rust-toolchain.toml` | same | Identical. |
-| `native/Cargo.lock` | same | Starting point, so every dependency resolves to the version Hideout uses. Cargo prunes what Levelsmith does not use. |
-| `native/Cargo.toml` | same | Workspace, toolkit version and build profiles kept; members are Levelsmith's own. Added: `[profile.dev] debug = "line-tables-only"` and no debug information for dependencies, to keep debug builds small on a shared machine. |
+| `native/Cargo.lock` | same | Starting point, so every dependency resolves to the version Hideout uses. Cargo prunes what Calque does not use. |
+| `native/Cargo.toml` | same | Workspace, toolkit version and build profiles kept; members are Calque's own. Added: `[profile.dev] debug = "line-tables-only"` and no debug information for dependencies, to keep debug builds small on a shared machine. |
 
 ## The desktop crate
 
 `native/crates/desktop/` is Hideout's desktop shell (slice 2a), ported from `native/crates/desktop/` at the commit above.
 It keeps the window, the title bar and its buttons, the translucent sidebar with its glide, edge and float, the section strip and frame, the settings dialog, the component gallery, the command table, the store and the control surface.
 Hideout's chats, agent server, terminal, changes, Git, palette, split, pop-out windows, crash recovery and first run are not ported.
-Identifiers `HIDEOUT_*` became `LEVELSMITH_*`; comments that describe a Hideout behaviour the shell lacks say so where the behaviour was.
+Identifiers `HIDEOUT_*` became `CALQUE_*`; comments that describe a Hideout behaviour the shell lacks say so where the behaviour was.
 "Identical" means byte-identical after normalising line endings to LF (the archive wrote CRLF).
 
 | Path here (`native/crates/desktop/`) | Hideout source at `f6b731f` | State |
 | --- | --- | --- |
-| `Cargo.toml` | same | Adapted: no `agent`, `diff`, `git`, `terminal` or `url` dependencies, no `e2e` or `fake-opencode` test dependencies, no `crash-trigger` feature; fewer `windows-sys` features (no shell calls). Slice 4 adds Levelsmith's `service` crate, and `fake-service` for the tests. |
+| `Cargo.toml` | same | Adapted: no `agent`, `diff`, `git`, `terminal` or `url` dependencies, no `e2e` or `fake-opencode` test dependencies, no `crash-trigger` feature; fewer `windows-sys` features (no shell calls). Slice 4 adds Calque's `service` crate, and `fake-service` for the tests. |
 | `src/main.rs` | same | Adapted: modules of the shell and the library; one background Tokio runtime for the control server and the service's client, as Hideout's is shared with its agent client; `library::connect` looks for the service at launch; no crash capture, recovery or first run. |
 | `src/appearance.rs` | same | Identical. |
 | `src/appearance/tests.rs` | same | Adapted: mounts the shell without an agent server; the palette's three appearance entries are not tested (no palette). |
@@ -45,7 +45,7 @@ Identifiers `HIDEOUT_*` became `LEVELSMITH_*`; comments that describe a Hideout 
 | `src/navigation/tests.rs` | same | Adapted to the four sections. |
 | `src/platform.rs` | `src/platform/mod.rs` | Adapted: isolation only (`is_isolated`, `isolated`, `install`); Hideout's clipboard, paths, addresses and held-key modules are not ported. |
 | `src/platform/tests.rs` | same | Adapted: the isolation tests only. |
-| `src/profile.rs` | same | Adapted: `LEVELSMITH_PROFILE_DIR`, default `%APPDATA%\levelsmith`; no drafts, recent or crash files. |
+| `src/profile.rs` | same | Adapted: `CALQUE_PROFILE_DIR`, default `%APPDATA%\calque`; no drafts, recent or crash files. |
 | `src/remote.rs` | same | Adapted: one comment (the runtime is the shell's own). |
 | `src/remote/bridge.rs` | same | Identical. |
 | `src/remote/capture.rs` | same | Identical. |
@@ -81,7 +81,7 @@ Identifiers `HIDEOUT_*` became `LEVELSMITH_*`; comments that describe a Hideout 
 | `src/store/document.rs` | same | Identical. |
 | `src/store/tests.rs` | same | Identical. |
 | `src/testing.rs` | same | Adapted: `mount_shell(cx)` over a library holding the recorded service's answers, `mount_unreachable(cx)` over one whose service does not answer; no scripted server. |
-| `src/windows.rs` | same | Adapted: kinds `Main` and the tests' `Probe` (no chat window); `LEVELSMITH_TEST_WINDOWS`. |
+| `src/windows.rs` | same | Adapted: kinds `Main` and the tests' `Probe` (no chat window); `CALQUE_TEST_WINDOWS`. |
 | `src/windows/tests.rs` | same | Adapted: no agent server. |
 | `tests/coverage_sources.rs` | same | Adapted: reads `desktop` and `ui` (no terminal or diff crate); exemptions of the chat, split, palette and history code removed. |
 | `tests/styling_sources.rs` | same | Adapted: no exemption (Hideout's is the palette's rise). |
@@ -90,14 +90,14 @@ Not ported from Hideout's desktop crate: `attachments`, `chat`, `checkout`, `cho
 
 Outside the crate, `native/check.ps1` and `native/scripts/steps.ps1` are adapted from Hideout's: every step goes through `native/build.ps1`, and the zig check of Hideout's terminal crate is gone.
 
-## Levelsmith's own code
+## Calque's own code
 
 Slice 4 shows the content of the core's local service, read only.
 None of it is duplicated; where it follows a Hideout pattern, the pattern is named.
 
 | Path here | Follows in Hideout | What it is |
 | --- | --- | --- |
-| `native/crates/service/` | `native/crates/agent/` (typed errors, client shape) | The service's contract types, its asynchronous client (reqwest, rustls), and discovery: `LEVELSMITH_SERVICE_URL`, else the service already on 47830, else a child it starts and owns (`python -X utf8 -B serveur.py --port <free>`, no console window, in a job object). Contract tests replay the recordings. |
+| `native/crates/service/` | `native/crates/agent/` (typed errors, client shape) | The service's contract types, its asynchronous client (reqwest, rustls), and discovery: `CALQUE_SERVICE_URL`, else the service already on 47830, else a child it starts and owns (`python -X utf8 -B serveur.py --port <free>`, no console window, in a job object). Contract tests replay the recordings. |
 | `native/crates/fake-service/` | `native/crates/fake-opencode/` | A local stand-in replaying answers recorded from the real service (`recordings/`, GET only), for the client's and the views' tests; a generated image stands in for each render, which was not recorded. |
 | `native/crates/desktop/src/library.rs`, `library/fixture.rs`, `library/tests.rs` | the agent client's session store | The service's content as one entity the views read: connection state, each piece loading, ready or failed, the feed polled every 3 s, images decoded off the interface thread and the last 24 kept. |
 | `native/crates/desktop/src/shell/content.rs`, `content/tests.rs` | `src/shell/notice.rs`, `src/connection.rs` | What the sections share: loading, failed and unreachable states with Try again, the connection dot, the service's times in the design system's vocabulary. |
@@ -109,7 +109,7 @@ None of it is duplicated; where it follows a Hideout pattern, the pattern is nam
 
 ## Rules
 
-- A duplicated crate is not edited for Levelsmith's convenience.
-  A change Levelsmith needs goes into a Levelsmith crate built on top, or is proposed to Hideout first and synced back.
+- A duplicated crate is not edited for Calque's convenience.
+  A change Calque needs goes into a Calque crate built on top, or is proposed to Hideout first and synced back.
 - Syncing means re-extracting the duplicated paths from a newer Hideout commit with `git archive`, updating the commit above, and running the checks.
-- Levelsmith's own crates follow Hideout's design-system contract: every colour, size and duration comes from `ui` tokens, and every interactive element declares its automation node.
+- Calque's own crates follow Hideout's design-system contract: every colour, size and duration comes from `ui` tokens, and every interactive element declares its automation node.

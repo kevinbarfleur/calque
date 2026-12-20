@@ -1,4 +1,4 @@
-"""Does running Godot inside Levelsmith cost frames? Same place, same size, vsync off: Godot alone, then inside the host.
+"""Does running Godot inside Calque cost frames? Same place, same size, vsync off: Godot alone, then inside the host.
 
     python -X utf8 -B spikes/live-embed/measure_fps.py --godot <exe> --project <dir> --scene <res://...> --out <dir>
 

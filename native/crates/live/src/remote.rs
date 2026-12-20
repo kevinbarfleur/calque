@@ -1,11 +1,11 @@
 //! The game's remote: the small HTTP API a running game serves on
-//! 127.0.0.1 when it is launched with `--levelsmith-remote=<port>`
-//! (`godot/levelsmith/remote/remote.gd` in the game repository).
+//! 127.0.0.1 when it is launched with `--calque-remote=<port>`
+//! (`godot/calque/remote/remote.gd` in the game repository).
 //!
 //! The host uses it for what the game's window cannot be asked from
 //! outside: pause, the clock's speed, a measure of the frame's cost. Agents
 //! reach the same routes through the game repository's command line
-//! (`levelsmith.py game ...`). Every answer is one JSON object, `ok` true or
+//! (`calque.py game ...`). Every answer is one JSON object, `ok` true or
 //! false; this module returns its text and leaves reading it to the caller.
 
 use std::fmt;

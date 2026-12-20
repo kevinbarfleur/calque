@@ -29,7 +29,7 @@ fn main() {
     }
     let seconds: f32 = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(20.0);
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let class = wide("LevelsmithLiveProbe");
+    let class = wide("CalqueLiveProbe");
     let host = unsafe {
         let instance = GetModuleHandleW(std::ptr::null());
         let wc = WNDCLASSW {
@@ -42,7 +42,7 @@ fn main() {
         let host = CreateWindowExW(
             0,
             class.as_ptr(),
-            wide("Levelsmith live probe").as_ptr(),
+            wide("Calque live probe").as_ptr(),
             WS_OVERLAPPEDWINDOW,
             100,
             80,

@@ -35,7 +35,7 @@
 //!   and view (`super::verdict`); then the verdicts given on the renders,
 //!   newest first; a click opens the study (`tree.open`).
 //! - **Cost**: the frame's cost an agent measured at every station of a
-//!   place with the game's remote (`levelsmith.py game cost`), against the
+//!   place with the game's remote (`calque.py game cost`), against the
 //!   game's budget, 144 frames per second as the goal and 60 as the floor.
 //!   For an open zone or place, its last measure, station by station; for
 //!   any other item, each measured place's last verdict, worst first, a
@@ -1072,7 +1072,7 @@ impl Shell {
                 return self.dock_note(
                     "dock.cost.empty",
                     "This place's cost is not measured yet. An agent measures every station \
-                     at the reception checklist's two sizes with `levelsmith.py game cadence`; \
+                     at the reception checklist's two sizes with `calque.py game cadence`; \
                      Measure in Live gives the view in front of you.",
                     cx,
                 );
@@ -1130,7 +1130,7 @@ impl Shell {
             return self.dock_note(
                 "dock.cost.empty",
                 "No place's cost is measured yet. An agent measures a place at every station \
-                 with `levelsmith.py game cost`.",
+                 with `calque.py game cost`.",
                 cx,
             );
         }

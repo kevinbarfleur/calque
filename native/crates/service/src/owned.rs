@@ -1,7 +1,7 @@
 //! A service the application starts itself and owns.
 //!
 //! When no service answers, the application runs the core's server as its
-//! child: `python -X utf8 -B <project>\experiences\levelsmith\atelier\serveur.py
+//! child: `python -X utf8 -B <project>\experiences\calque\atelier\serveur.py
 //! --port <a free local port>` ([`Launch::core`]).
 //!
 //! - No console window opens: the child is created without one.
@@ -26,7 +26,7 @@ use tokio::io::{AsyncBufReadExt as _, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 
 /// The core's server, under the game repository.
-pub const SERVER_SCRIPT: [&str; 4] = ["experiences", "levelsmith", "atelier", "serveur.py"];
+pub const SERVER_SCRIPT: [&str; 4] = ["experiences", "calque", "atelier", "serveur.py"];
 /// How many of the child's last lines are kept.
 const KEPT_LINES: usize = 20;
 /// The pause between two looks at whether the child answers.
@@ -364,7 +364,7 @@ mod tests {
     #[tokio::test]
     async fn a_missing_program_says_what_to_install() {
         let launch = Launch {
-            program: PathBuf::from("levelsmith-no-such-program"),
+            program: PathBuf::from("calque-no-such-program"),
             args: Vec::new(),
             directory: None,
             port: free_port().unwrap(),

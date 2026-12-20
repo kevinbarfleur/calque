@@ -4,7 +4,7 @@
 //! # Connection
 //!
 //! At launch the library looks for the service on the background runtime
-//! (`service::discover`): the address `LEVELSMITH_SERVICE_URL` names, the
+//! (`service::discover`): the address `CALQUE_SERVICE_URL` names, the
 //! service already answering on 47830, or a service it starts and owns. The
 //! owned service is held here, so it lives as long as the application, and
 //! its job object ends it with the application however that ends.
@@ -452,12 +452,12 @@ impl Content {
     pub fn advice(&self) -> &'static str {
         match self.origin {
             Some(Origin::Named) => {
-                "Check that the service LEVELSMITH_SERVICE_URL names is running, then try again."
+                "Check that the service CALQUE_SERVICE_URL names is running, then try again."
             }
             _ => {
                 "The application starts the service from the game repository: check that \
                  Python is installed and that the repository is in Documents\\GitHub, or that \
-                 LEVELSMITH_PROJECT names it, then try again."
+                 CALQUE_PROJECT names it, then try again."
             }
         }
     }
@@ -512,20 +512,20 @@ pub enum Writes {
     As(String),
     /// The service was not started by the application: it does not know
     /// the person's token, and the application never writes as anyone else
-    /// unless told (`LEVELSMITH_ACTEUR`).
+    /// unless told (`CALQUE_ACTEUR`).
     NotBelieved,
 }
 
 /// Names the agent an application started by an agent writes as.
-pub const ACTOR_VARIABLE: &str = "LEVELSMITH_ACTEUR";
+pub const ACTOR_VARIABLE: &str = "CALQUE_ACTEUR";
 /// The actor of an application an agent started without naming itself.
 pub const UNNAMED_AGENT: &str = "unnamed agent";
 
 /// Whom the application writes as, from what it was started with:
 ///
-/// - `LEVELSMITH_ACTEUR` names the actor: an agent driving the application
+/// - `CALQUE_ACTEUR` names the actor: an agent driving the application
 ///   with `appctl` writes under its own name, as on the command line;
-/// - otherwise, an application in background mode (`LEVELSMITH_BACKGROUND`),
+/// - otherwise, an application in background mode (`CALQUE_BACKGROUND`),
 ///   which only tools start, is an unnamed agent;
 /// - otherwise the person, `joueur`, with the token the owned service was
 ///   given; without one (a named service) the application does not write.

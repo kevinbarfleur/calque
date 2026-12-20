@@ -1,11 +1,11 @@
 @echo off
-rem Spike of Levelsmith's Live view: a place of the game running inside a host window, the way the Godot editor
+rem Spike of Calque's Live view: a place of the game running inside a host window, the way the Godot editor
 rem embeds its running game (Godot started with --wid).
 rem Optional argument: the place's folder under godot\ateliers, for example dedale\g-creux-des-verriers
 rem (default assemblage_tuiles\moulin-de-la-basse-vive). Every such folder holds a Visiter.tscn.
 setlocal
 set "GAME=%USERPROFILE%\Documents\GitHub\advanced-roguelike-prototype"
-if defined LEVELSMITH_PROJECT set "GAME=%LEVELSMITH_PROJECT%"
+if defined CALQUE_PROJECT set "GAME=%CALQUE_PROJECT%"
 set "PLACE=%~1"
 if "%PLACE%"=="" set "PLACE=assemblage_tuiles\moulin-de-la-basse-vive"
 set "PLACE=%PLACE:\=/%"
@@ -21,5 +21,5 @@ if not exist "%EXE%" (
   exit /b 1
 )
 start "" pythonw -X utf8 -B "%~dp0host.py" --godot "%EXE%" --project "%GAME%\godot" ^
-  --scene "res://ateliers/%PLACE%/Visiter.tscn" --out "%TEMP%\levelsmith-live-spike" ^
+  --scene "res://ateliers/%PLACE%/Visiter.tscn" --out "%TEMP%\calque-live-spike" ^
   --interactive --player --limit 0

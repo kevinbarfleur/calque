@@ -6,7 +6,7 @@
 //! (`logs/desktop.log`) and the control server's discovery file with its
 //! token (`control.json`), and the settings (`settings.json`) as they
 //! arrive. A new file gets an accessor on [`Profile`]. That single place is
-//! what lets `LEVELSMITH_PROFILE_DIR` move a whole instance (a test, a
+//! what lets `CALQUE_PROFILE_DIR` move a whole instance (a test, a
 //! capture) away from the owner's own state.
 //!
 //! Where the profile is comes from `control::discovery`, which `appctl`
@@ -31,13 +31,13 @@ impl Profile {
         Self { root: root.into() }
     }
 
-    /// The profile `LEVELSMITH_PROFILE_DIR` names, or else the platform's default.
+    /// The profile `CALQUE_PROFILE_DIR` names, or else the platform's default.
     /// `variable` reads the environment, so tests can supply their own.
     pub fn resolve(variable: impl Fn(&str) -> Option<OsString>) -> Option<Self> {
         discovery::resolve_profile_with(None, variable).map(Self::new)
     }
 
-    /// The profile `LEVELSMITH_PROFILE_DIR` names, made absolute so that a later
+    /// The profile `CALQUE_PROFILE_DIR` names, made absolute so that a later
     /// change of working directory cannot move it.
     pub fn named(variable: impl Fn(&str) -> Option<OsString>) -> Option<Self> {
         discovery::named_profile_with(variable).map(Self::new)
@@ -152,17 +152,17 @@ mod tests {
         let (variables, expected) = if cfg!(target_os = "windows") {
             (
                 vec![("APPDATA", "C:\\Users\\someone\\AppData\\Roaming")],
-                PathBuf::from("C:\\Users\\someone\\AppData\\Roaming\\levelsmith"),
+                PathBuf::from("C:\\Users\\someone\\AppData\\Roaming\\calque"),
             )
         } else if cfg!(target_os = "macos") {
             (
                 vec![("HOME", "/Users/someone")],
-                PathBuf::from("/Users/someone/Library/Application Support/levelsmith"),
+                PathBuf::from("/Users/someone/Library/Application Support/calque"),
             )
         } else {
             (
                 vec![("HOME", "/home/someone")],
-                PathBuf::from("/home/someone/.local/state/levelsmith"),
+                PathBuf::from("/home/someone/.local/state/calque"),
             )
         };
         let profile = Profile::resolve(environment(&variables)).unwrap();

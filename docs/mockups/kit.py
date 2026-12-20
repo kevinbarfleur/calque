@@ -1,4 +1,4 @@
-"""Drawing kit for the mockups of the Levelsmith editor.
+"""Drawing kit for the mockups of the Calque editor.
 
 Every mockup is drawn at twice its logical size (like a 200 % display) with the dark colours of
 `native/crates/ui/src/theme.rs` and the Geist fonts of `native/crates/ui/assets/fonts/`, so the owner can zoom in.
@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 FONTS = HERE.parents[1] / "native" / "crates" / "ui" / "assets" / "fonts"
 GAME = Path.home() / "Documents" / "GitHub" / "advanced-roguelike-prototype"
-OUTPUT = Path.home() / "Documents" / "etudes-jeux" / "notre-jeu" / "levelsmith"
+OUTPUT = Path.home() / "Documents" / "etudes-jeux" / "notre-jeu" / "calque"
 S = 2
 
 W, H = 1600, 1000

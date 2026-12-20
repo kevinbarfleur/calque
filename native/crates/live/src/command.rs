@@ -18,7 +18,7 @@ pub struct Launch {
     pub audible: bool,
     /// Where Godot's output goes; its frame rate is read from it.
     pub log: PathBuf,
-    /// The port of the game's remote (`--levelsmith-remote=<port>`), if any.
+    /// The port of the game's remote (`--calque-remote=<port>`), if any.
     pub remote: Option<u16>,
 }
 
@@ -46,7 +46,7 @@ pub fn arguments(launch: &Launch, host: isize) -> Vec<String> {
         user.push("--jouer".to_string());
     }
     if let Some(port) = launch.remote {
-        user.push(format!("--levelsmith-remote={port}"));
+        user.push(format!("--calque-remote={port}"));
     }
     if !user.is_empty() {
         args.push("--".to_string());
@@ -76,13 +76,13 @@ mod tests {
         let mut silent = launch(false);
         silent.remote = Some(47901);
         let args = arguments(&silent, 1);
-        assert_eq!(&args[args.len() - 2..], ["--", "--levelsmith-remote=47901"]);
+        assert_eq!(&args[args.len() - 2..], ["--", "--calque-remote=47901"]);
         let mut played = launch(true);
         played.remote = Some(5);
         let args = arguments(&played, 1);
         assert_eq!(
             &args[args.len() - 3..],
-            ["--", "--jouer", "--levelsmith-remote=5"]
+            ["--", "--jouer", "--calque-remote=5"]
         );
     }
 

@@ -193,14 +193,14 @@ pub fn init(background: bool, cx: &mut App) {
     };
     // Tests run while a person uses the machine: a background instance keeps
     // its windows behind every other window (task-314), unless
-    // `LEVELSMITH_TEST_WINDOWS=front` asks to watch them.
+    // `CALQUE_TEST_WINDOWS=front` asks to watch them.
     let front = std::env::var(FRONT_VARIABLE).is_ok_and(|value| value.trim() == "front");
     crate::remote::native::keep_behind(background && !front);
 }
 
 /// Set to `front` to keep a background instance's windows where the system
 /// puts them, on top, to watch a test run.
-pub const FRONT_VARIABLE: &str = "LEVELSMITH_TEST_WINDOWS";
+pub const FRONT_VARIABLE: &str = "CALQUE_TEST_WINDOWS";
 
 /// Opens the window `target` names, or brings forward the one that shows it
 /// already. Resolves to the window once it exists; a failure is logged.

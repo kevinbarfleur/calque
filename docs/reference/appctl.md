@@ -2,10 +2,10 @@
 
 # `appctl`: driving a running application
 
-`appctl` speaks to a running Levelsmith over its local control endpoint (a named pipe, with a token read from the profile's `control.json`).
+`appctl` speaks to a running Calque over its local control endpoint (a named pipe, with a token read from the profile's `control.json`).
 It is how an agent clicks, reads the automation tree and the state, and takes screenshots of the application without a person at the screen.
 Build it with `cd native; .\build.ps1 build -p control`.
-An agent launches the application on a scratch profile (`LEVELSMITH_PROFILE_DIR`), in the background (`LEVELSMITH_BACKGROUND=1`), through the private-desktop launcher, never in front of the person.
+An agent launches the application on a scratch profile (`CALQUE_PROFILE_DIR`), in the background (`CALQUE_BACKGROUND=1`), through the private-desktop launcher, never in front of the person.
 
 ```text
 Drive and inspect a running instance of the desktop app through its local control endpoint.
@@ -51,9 +51,9 @@ Commands:
   help              Print this message or the help of the given subcommand(s)
 
 Options:
-      --profile <DIR>         Profile directory of the instance; defaults to the app's own profile [env: LEVELSMITH_PROFILE_DIR=]
+      --profile <DIR>         Profile directory of the instance; defaults to the app's own profile [env: CALQUE_PROFILE_DIR=]
       --endpoint <ENDPOINT>   Connect to this endpoint (named pipe or socket path) instead of reading the profile's control.json
-      --token <TOKEN>         Token for --endpoint [env: LEVELSMITH_CONTROL_TOKEN]
+      --token <TOKEN>         Token for --endpoint [env: CALQUE_CONTROL_TOKEN]
       --json                  Print results as JSON
       --window <ID>           The window to act on; the main window by default
       --request-timeout <MS>  Longest wait for an answer, in milliseconds [default: 30000]

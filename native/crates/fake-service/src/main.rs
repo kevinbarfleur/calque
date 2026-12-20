@@ -33,9 +33,9 @@ async fn main() -> std::io::Result<()> {
     }
     let fake = FakeService::start(Recordings::load(&directory)?, port).await?;
     // As the core: the application that starts it gives the person's token.
-    let token = std::env::var("LEVELSMITH_JOUEUR_TOKEN").ok();
+    let token = std::env::var("CALQUE_JOUEUR_TOKEN").ok();
     fake.set_joueur_token(token.as_deref().filter(|token| !token.is_empty()));
-    println!("Levelsmith fake service on {}", fake.url());
+    println!("Calque fake service on {}", fake.url());
     tokio::signal::ctrl_c().await?;
     Ok(())
 }

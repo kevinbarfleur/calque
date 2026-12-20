@@ -71,7 +71,7 @@ impl Config {
 /// Who a client's writes are made by, as the service records them.
 ///
 /// The person is `joueur`, which the service believes only with the token
-/// it was started with (`LEVELSMITH_JOUEUR_TOKEN`, sent as the header
+/// it was started with (`CALQUE_JOUEUR_TOKEN`, sent as the header
 /// [`JOUEUR_HEADER`]): an agent never borrows the person's name. Anyone else
 /// names itself and needs no token.
 #[derive(Clone, PartialEq, Eq)]
@@ -94,7 +94,7 @@ impl std::fmt::Debug for Writer {
 /// The person's name in the service's records.
 pub const PERSON: &str = "joueur";
 /// The header that proves a write comes from the person.
-pub const JOUEUR_HEADER: &str = "X-Levelsmith-Joueur";
+pub const JOUEUR_HEADER: &str = "X-Calque-Joueur";
 
 /// A client of one service.
 #[derive(Clone, Debug)]
@@ -453,7 +453,7 @@ impl Client {
             .await
     }
 
-    /// The places' measured costs, oldest first (`levelsmith.py game cost`).
+    /// The places' measured costs, oldest first (`calque.py game cost`).
     pub async fn costs(&self) -> Result<Vec<CostSweep>, ServiceError> {
         self.get_json("reading the costs", self.url(&["api", "costs"]))
             .await
@@ -507,7 +507,7 @@ impl Client {
         Ok(bytes.to_vec())
     }
 
-    /// Whether a Levelsmith service answers at this address: the list of
+    /// Whether a Calque service answers at this address: the list of
     /// vignettes reads as one.
     pub async fn probe(&self) -> Result<(), ServiceError> {
         self.vignettes().await.map(|_| ())
@@ -677,10 +677,10 @@ mod tests {
             client.url(&["api", "vignettes", "a b/c", "runs"]).as_str(),
             "http://127.0.0.1:47830/api/vignettes/a%20b%2Fc/runs"
         );
-        let prefixed = Client::new("http://127.0.0.1:9/levelsmith/", &Config::default()).unwrap();
+        let prefixed = Client::new("http://127.0.0.1:9/calque/", &Config::default()).unwrap();
         assert_eq!(
             prefixed.image_url("v06", "r1", "x__y.png").as_str(),
-            "http://127.0.0.1:9/levelsmith/img/v06/r1/x__y.png"
+            "http://127.0.0.1:9/calque/img/v06/r1/x__y.png"
         );
     }
 

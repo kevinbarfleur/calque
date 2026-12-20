@@ -1,15 +1,15 @@
-# Spike: a Godot scene running inside Levelsmith
+# Spike: a Godot scene running inside Calque
 
 17 December 2026.
-Question: can the Live view of Levelsmith run a place of the game inside its own window, so the owner plays the scene an agent just delivered without leaving the editor?
+Question: can the Live view of Calque run a place of the game inside its own window, so the owner plays the scene an agent just delivered without leaving the editor?
 Answer: yes, with the mechanism the Godot editor itself uses to embed its running game; it worked on the first real run, with the game's own scene.
 
 ## How it works
 
-- Levelsmith starts Godot with `--wid <its window handle>`, the project path, the scene (`res://ateliers/assemblage_tuiles/<place>/Visiter.tscn`) and the viewport's size.
+- Calque starts Godot with `--wid <its window handle>`, the project path, the scene (`res://ateliers/assemblage_tuiles/<place>/Visiter.tscn`) and the viewport's size.
 - On Windows, Godot 4.8 then creates its main window as a borderless popup **owned** by our window, with no taskbar entry (`DisplayServerWindows::_get_window_style`, `p_embed_child`, at tag `4.8-stable`).
   It is not a child window: it is a separate top-level window that stays above its owner and is placed by the host.
-- Levelsmith finds that window by process id (class `Engine`) and keeps it exactly over the viewport with `SetWindowPos`, as the editor's `EmbeddedProcess` does on every update (`editor/run/embedded_process.cpp`, `DisplayServerWindows::embed_process`).
+- Calque finds that window by process id (class `Engine`) and keeps it exactly over the viewport with `SetWindowPos`, as the editor's `EmbeddedProcess` does on every update (`editor/run/embedded_process.cpp`, `DisplayServerWindows::embed_process`).
 - Switching the centre to Board or Map hides the window (`ShowWindow SW_HIDE`); the game keeps running and comes back at once.
 - Closing sends `WM_CLOSE` to Godot.
 
@@ -38,7 +38,7 @@ Its `1-godot-alone.png` is the game picture of the Live view in the review docum
 
 ## Keyboard handover (the owner, 17 December)
 
-The owner ran `Essayer Live.cmd` on his desktop: the game walked, and the handovers logged in `result.json` show the game taking the keyboard at 1.3 s, Levelsmith taking it back at 19.4 s (Shift+Escape, a global hotkey of the host), then the game again after a click.
+The owner ran `Essayer Live.cmd` on his desktop: the game walked, and the handovers logged in `result.json` show the game taking the keyboard at 1.3 s, Calque taking it back at 19.4 s (Shift+Escape, a global hotkey of the host), then the game again after a click.
 A click is needed for the game to get the keyboard; the application's Play can give it directly.
 
 ## Frame rate: alone against embedded
@@ -60,21 +60,21 @@ The interactive host now shows the game's live frame rate in its dock (`--print-
 ## Consequences for the application
 
 - **Nothing can be drawn over the running game.**
-  Godot's window sits above Levelsmith's, so GPUI cannot paint pickers or the composer over it.
+  Godot's window sits above Calque's, so GPUI cannot paint pickers or the composer over it.
   The Live view puts its controls in a strip above the game and its composer below, as the Godot editor does around its game view.
   (Overlays would need their own small popup windows; not worth it.)
 - **Following the window.**
   The application repositions Godot on every bounds change of its window and of the viewport (GPUI layout), not on a timer; during a drag, Windows may show one frame of lag.
 - **Keyboard and mouse.**
   A click in the game activates Godot's window, so keys go to the game (Windows behaviour, not yet tried by hand: the private desktop cannot test input).
-  Proposed for the application: Shift+Escape or a click outside the game gives the keyboard back to Levelsmith.
+  Proposed for the application: Shift+Escape or a click outside the game gives the keyboard back to Calque.
 - **The game's window rule.**
   `godot/moteur/fenetre.gd` sends a tool's window off-screen once at start and centres a player's window and brings it to the front.
   The host overrides both by placing the window itself, so the spike needed no change in the game.
   For the application, propose a branch in `fenetre.gd`: when `Engine.is_embedded_in_editor()` (true with `--wid`), leave the position to the host; sound still follows `--jouer`.
 - **Who launches.**
-  When the owner presses Play in Levelsmith, the game gets `-- --jouer` and the real audio driver: it is heard.
-  When an agent drives Levelsmith (`appctl`), Levelsmith runs on the private desktop and starts Godot with `--audio-driver Dummy`, never `--jouer`.
+  When the owner presses Play in Calque, the game gets `-- --jouer` and the real audio driver: it is heard.
+  When an agent drives Calque (`appctl`), Calque runs on the private desktop and starts Godot with `--audio-driver Dummy`, never `--jouer`.
 - **Agents can see it too.**
   `PrintWindow` with `PW_RENDERFULLCONTENT` captured Godot's Vulkan picture on the private desktop, so the control surface can capture Live like any other view.
 

@@ -776,7 +776,7 @@ pub(crate) fn stop(cx: &mut App) {
 fn log_path() -> PathBuf {
     let folder = crate::profile::current()
         .map(|profile| profile.root().join("live"))
-        .unwrap_or_else(|| std::env::temp_dir().join("levelsmith-live"));
+        .unwrap_or_else(|| std::env::temp_dir().join("calque-live"));
     folder.join("godot.log")
 }
 
