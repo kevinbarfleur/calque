@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sheet, line, icon } from './drawing.mjs';
+import { sheet, icon } from './drawing.mjs';
 
 const branding = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -15,21 +15,16 @@ const sheets = [
   { cx: 62, cy: 62, rot: 22, seed: 41, opacity: 0.84 },
 ];
 const size = { w: 38, h: 38, r: 7 };
-// The newest sheet's turn, a quick stroke around its far corner.
-const turn = Array.from({ length: 6 }, (_, i) => {
-  const a = (-62 + 50 * i / 5) * Math.PI / 180;
-  return [62 + 33 * Math.cos(a), 62 + 33 * Math.sin(a)];
-});
 
 // In the light theme the sheets are dark and deepen toward the newest; in the dark theme they lighten toward it.
 const themes = {
-  light: { file: 'icon.svg', tile: '#E8E8E9', sheets: ['#B4B6B8', '#76797C', '#2A2B2E'], ink: '#111214', turn: '#6A6D70' },
-  dark: { file: 'icon-dark-theme.svg', tile: '#202124', sheets: ['#5A5C60', '#9A9C9F', '#F3F3F0'], ink: '#111214', turn: '#8E9094' },
+  light: { file: 'icon.svg', tile: '#E8E8E9', sheets: ['#B4B6B8', '#76797C', '#2A2B2E'], ink: '#111214' },
+  dark: { file: 'icon-dark-theme.svg', tile: '#202124', sheets: ['#5A5C60', '#9A9C9F', '#F3F3F0'], ink: '#111214' },
 };
 
 for (const [name, theme] of Object.entries(themes)) {
-  const body = sheets.map((s, i) => sheet({ ...s, ...size, fill: theme.sheets[i], line: theme.ink })).join('\n')
-    + '\n' + line(turn, { stroke: theme.turn, width: 1.5, seed: 5, amp: 0.2 });
+  // No motion stroke: the person chose the calmer drawing (20 December 2026, ICON.md).
+  const body = sheets.map((s, i) => sheet({ ...s, ...size, fill: theme.sheets[i], line: theme.ink })).join('\n');
   const svg = icon({
     title: `Calque (${name} theme)`,
     desc: 'Sheets of tracing paper laid one after another, the newest turning as it is laid.',
