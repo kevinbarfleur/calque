@@ -86,6 +86,7 @@ calque deliver <name> --title "..." --summary "..." --before-run <id>   # the ne
 | Is this passage open or closed? | `game cross middle=[x,y,z] toward=[dx,dz] width=3` |
 | Can the walker stand and step here? | `game teleport feet=[x,y,z]` |
 | Does anything jump while walking? | `game film dir=... stations=[0,3]` |
+| Does the world close the horizon all around, or does the place float in the void? | `game horizon dir=...` (its highest stations by default) |
 | Is it fast enough on the reference PC? | `game cadence <place>` (delivery stage, free GPU) |
 | Try a property without editing files | `game set ...`, then `game undo all=true` |
 | Keep the place before a risky change, or undo it | `keep <place>`, `kept <place>`, `restore <place> <id>` |
