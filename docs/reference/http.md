@@ -9,14 +9,14 @@ A refusal answers `{"error", "code", "message", "repair"}` with its status (400,
 
 | Method | Path | What it answers | Proofs |
 | --- | --- | --- | --- |
-| GET | `/api/vignettes` | every vignette, its intention and latest run (data scenes: render_state) | `client.rs`, `contract.rs`, `lib.rs`, `owned.rs` |
+| GET | `/api/vignettes` | every vignette, its intention and latest run (data scenes: render_state) | `client.rs`, `contract.rs`, `lib.rs`, `livrables_proof.py` and 1 more |
 | GET | `/api/places` | every playable place (zones, assembled places, studies), its Visiter.tscn | `contract.rs`, `map.rs`, `model.rs`, `plan_proof.py` and 1 more |
 | GET | `/api/engine` | the game's Godot: version, executables, project folder | `contract.rs` |
 | GET | `/api/styles` | the style layer: name, title, base style, reason | `contract.rs`, `lib.rs`, `overview.rs`, `panel.rs` |
 | GET | `/api/project` | the game project: name, branch, commit, modified work tree | `contract.rs`, `overview.rs`, `socle.py`, `version_proof.py` |
-| GET | `/api/vignettes/<name>/runs` | the runs of a vignette, newest first | `client.rs`, `contract.rs`, `coverage.rs`, `lib.rs` and 7 more |
-| GET | `/api/vignettes/<name>/runs/<run>` | variants, views, images and verdicts of a run | `client.rs`, `contract.rs`, `coverage.rs`, `lib.rs` and 7 more |
-| GET | `/api/vignettes/<name>/diff?a=&b=` | recipe diff between two runs | `client.rs`, `contract.rs`, `lib.rs`, `owned.rs` and 1 more |
+| GET | `/api/vignettes/<name>/runs` | the runs of a vignette, newest first | `client.rs`, `contract.rs`, `coverage.rs`, `lib.rs` and 8 more |
+| GET | `/api/vignettes/<name>/runs/<run>` | variants, views, images and verdicts of a run | `client.rs`, `contract.rs`, `coverage.rs`, `lib.rs` and 8 more |
+| GET | `/api/vignettes/<name>/diff?a=&b=` | recipe diff between two runs | `client.rs`, `contract.rs`, `lib.rs`, `livrables_proof.py` and 2 more |
 | GET | `/api/activity?after=<n>` | activity feed | `client.rs`, `contract.rs`, `lib.rs`, `rows.rs` and 1 more |
 | GET | `/api/jobs` | render queue | `client.rs`, `contract.rs`, `lib.rs` |
 | GET | `/api/verdicts[?name=]` | the player's verdicts | `client.rs`, `contract.rs`, `lib.rs`, `paires_proof.py` |

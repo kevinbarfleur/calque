@@ -198,6 +198,10 @@ pub struct Run {
     /// The scene revision it rendered, for a data scene.
     #[serde(default)]
     pub rev: Option<String>,
+    /// What the version tries, as its author named it (`render --label`,
+    /// 20 December 2026): `trial: painted runs, set aside`.
+    #[serde(default)]
+    pub label: Option<String>,
     /// Still rendering, or cut short: its render has not ended (the core
     /// writes its record when it ends). Served since 18 December 2026.
     #[serde(default)]
@@ -930,7 +934,8 @@ pub struct Deliverable {
     pub place: String,
     #[serde(default)]
     pub family: Option<String>,
-    /// `zone`, `place` or `study`, as `/api/places` says.
+    /// `zone`, `place` or `study`, as `/api/places` says; `sketch` for a
+    /// vignette handed over with its rendered versions (`family` is `sketch`).
     #[serde(default)]
     pub kind: Option<String>,
     /// The place's short title (`La mine du camp`).
@@ -1150,6 +1155,17 @@ mod tests {
             "V06 \u{2014} Le moulin, \u{ab} la pastorale \u{bb}"
         );
         assert_eq!(short_title("  Sans deux-points "), "Sans deux-points");
+    }
+
+    #[test]
+    fn a_run_reads_its_label_and_goes_without() {
+        let named: Run = serde_json::from_str(
+            r#"{"run": "20261220-002744-444", "ok": true, "label": "trial: painted runs, set aside"}"#,
+        )
+        .expect("a labelled run reads");
+        assert_eq!(named.label.as_deref(), Some("trial: painted runs, set aside"));
+        let plain: Run = serde_json::from_str(r#"{"run": "20261219-172011-305"}"#).expect("a run reads");
+        assert_eq!(plain.label, None);
     }
 
     #[test]

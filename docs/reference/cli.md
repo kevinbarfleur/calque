@@ -17,7 +17,9 @@ Calque command line: the agents' tools. Every command prints JSON, so an agent c
     brief                         start here: the places by stage, the games running, the deliverables waiting,
                                   whether the GPU is free for a measure, the next commands
     list                          vignettes, their intention and latest run
-    render <name>                 render a vignette (Godot hidden, about 5 s) and log it in the activity feed
+    render <name> [WxH] [--label "..."]
+                                  render a vignette (Godot hidden, about 5 s) and log it in the activity feed; the
+                                  label names the version ("trial: painted runs") in runs and in the application
     fly <name>                    workshop mode (AGENTS.md, 19 December 2026): free flight through the vignette, no
                                   walker, no collision. An agent's run is hidden and muted and tests the flight with
                                   injected keys; the player's launcher "Voler dans une esquisse.cmd" adds --jouer
@@ -39,7 +41,7 @@ Calque command line: the agents' tools. Every command prints JSON, so an agent c
                                   [--all] [--max 24]
                                   two folders of captures (game captures) paired by name: which views changed, how
                                   much and where, most changed first, and a board before | after | change
-    zoom <image> --at x,y [--size 320x180] [--scale 3] [--with other.png ...] [--box x0,y0,x1,y1] [--out file.png]
+    zoom <image> --at x,y [--size 320x180] [--scale 3] [--with other.png [more.png ...]] [--box x0,y0,x1,y1] [--out file.png]
                                   a close look at one spot: the region around the pixel, enlarged pixel for pixel
                                   (a slit one pixel wide stays sharp), beside the same region of the other captures
 
@@ -48,6 +50,10 @@ Calque application (Keep, Rework, Reject and a note).
     deliver <place> --title "..." --summary "..." [--after DIR] [--before DIR] [--featured NAME] [--board PNG]
             [--cadence] [--ticket PATH] [--pass "label | detail"] [--fail ...] [--open ...] [--family F]
                                   (<place> may be family/name, as game start takes it)
+    deliver <sketch> --title "..." --summary "..." [--run <id>] [--before-run <id>] [...]
+                                  (the summary: what changed, in two sentences, at most 600 characters)
+                                  a sketch (calque.py list) is handed over with its rendered versions: its newest
+                                  finished run by default, compared with --before-run (calque.py runs <sketch>)
                                   copies the captures of every station (game captures), compares before and after,
                                   attaches the place's latest game cadence, the checks and the place's trail since
                                   its previous deliverable

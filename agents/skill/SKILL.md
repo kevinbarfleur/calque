@@ -21,6 +21,7 @@ In this project: `calque` below means `python -X utf8 -B {{cli}}`, run from the 
 5. Stop the games you started: `calque game stop`. Set `CALQUE_ACTEUR` to your name so your game and activity are yours.
 6. Frame-time measures (`game cost`, `game cadence`, `game trial`) need a free GPU; Calque refuses them while another program loads it. Everything else works anytime.
 7. Do the step you were asked for, nothing more. Report what you ran, what you saw, and the paths of the captures.
+   The person looks at handed-over work in the Calque application (`brief` names its launcher): hand over with `deliver` and point there.
 8. Commits are local and name their files: `calque version save message="..." paths=[...]`. Never push.
 
 ## The stages
@@ -55,6 +56,21 @@ calque game stop
 calque deliver dedale/c-mine --title "..." --summary "..." --before <work>/before --after <work>/after
 ```
 
+## A sketch
+
+A sketch (`calque list`) is a small place drawn by its recipe; each `render` is a version the person opens in the Calque application, by view and by light, and judges there.
+
+```text
+calque stage sketch/<name>
+calque show <name>                         # its newest version: views, lights, images, the person's verdicts
+calque verdicts <name>                     # what the person kept or asked to rework, with their notes
+# ... change the recipe (or a named change: calque change <name> "<label>" ops.json --expect <rev>) ...
+calque render <name> --label "..."         # a new version in a few seconds; the label says what it tries ("trial: ...")
+calque runs <name>                         # its versions, newest first; diff <name> <runA> <runB> for the recipe
+calque fly <name>                          # free flight, hidden: look from angles the views do not frame
+calque deliver <name> --title "..." --summary "..." --before-run <id>   # the newest version, compared with <id>
+```
+
 ## Which command answers which question
 
 | Question | Command |
@@ -72,7 +88,7 @@ calque deliver dedale/c-mine --title "..." --summary "..." --before <work>/befor
 | Is it fast enough on the reference PC? | `game cadence <place>` (delivery stage, free GPU) |
 | Try a property without editing files | `game set ...`, then `game undo all=true` |
 | Keep the place before a risky change, or undo it | `keep <place>`, `kept <place>`, `restore <place> <id>` |
-| Hand the result to the person | `deliver <place> ...` |
+| Hand the result to the person | `deliver <place> ...`; a sketch: `deliver <sketch> --before-run <id>` |
 | Change how a scene is painted | the `calque-style` skill |
 
 Arguments are `key=value` with JSON values; in PowerShell quote a pair that holds `$` or brackets (`"feet=[$x,14,-7]"`).

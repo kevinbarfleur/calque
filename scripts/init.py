@@ -9,7 +9,8 @@ The kit (agents/ in this repository) is what makes any agent started in the proj
     .claude/skills/calque/            the same skill for Claude Code, which does not read .agents/
     AGENTS.md, CLAUDE.md              a short block between <!-- calque:begin --> and <!-- calque:end -->
     .agents/forbidden.json            the rules the agent-config guard enforces (never --jouer)
-    calque.json                       the project's command line and gaps tracker, read by `calque.py brief`
+    calque.json                       the project's command line, gaps tracker and the application's launcher, read by
+                                  `calque.py brief`
 
 The skill's references/commands.md is the project's own `calque.py` help, split by section, so it is always the
 commands this project really has. Installing again replaces only what the kit owns; --check changes nothing and
@@ -18,6 +19,7 @@ command line does not have.
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -165,6 +167,9 @@ def main():
         cfg["gaps"] = a.gaps
     if not cfg.get("cli"):
         sys.exit("give --cli <path of calque.py in the project> the first time")
+    # where the person looks at what agents hand over: this repository's application (20 December 2026: an agent
+    # pointed to the older web Atelier instead)
+    cfg["app"] = os.path.relpath((KIT.parent / "Calque.cmd").resolve(), project).replace("\\", "/")
     if not (project / cfg["cli"]).is_file():
         sys.exit(f"{cfg['cli']} is not a file of {project}")
     files, block = rendered(project, cfg)

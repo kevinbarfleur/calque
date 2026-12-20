@@ -780,6 +780,7 @@ impl Shell {
                 .map(|moment| format!("Run {} of {count}, {moment}", count - index))
                 .unwrap_or_else(|| run.run.clone());
             let mut second = Vec::new();
+            second.extend(run.label.clone().filter(|label| !label.trim().is_empty()));
             if index == 0 {
                 second.push("Latest".to_string());
             }

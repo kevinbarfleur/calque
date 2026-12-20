@@ -93,6 +93,13 @@ fn listed(content: &Content, filter: DeliverableFilter) -> Vec<Deliverable> {
 
 /// The item a deliverable's place opens, when the service lists it.
 pub(super) fn place_item(deliverable: &Deliverable, content: &Content) -> Option<Item> {
+    // A sketch is handed over with its rendered versions (`deliver <sketch>`,
+    // 20 December 2026): it opens as the study of that name.
+    if deliverable.kind.as_deref() == Some("sketch") {
+        return content
+            .vignette(&deliverable.place)
+            .map(|_| Item::Study(deliverable.place.clone()));
+    }
     let key = deliverable.place_key()?;
     let place = content.game_place(&key)?;
     match place.kind {
@@ -1534,6 +1541,21 @@ mod tests {
                 "640×360: median 7.0 ms, worst p99 11.6 ms at Fond du puits".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn a_sketch_opens_as_its_study() {
+        let content = crate::library::fixture::recorded_content();
+        let mut sketch = recorded().into_iter().next().expect("a recorded deliverable");
+        sketch.place = "v06_moulin_pastorale".into();
+        sketch.family = Some("sketch".into());
+        sketch.kind = Some("sketch".into());
+        assert_eq!(
+            super::place_item(&sketch, &content),
+            Some(crate::navigation::Item::Study("v06_moulin_pastorale".into()))
+        );
+        sketch.place = "v99_nowhere".into();
+        assert_eq!(super::place_item(&sketch, &content), None);
     }
 
     #[test]
