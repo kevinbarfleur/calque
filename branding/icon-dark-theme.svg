@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Calque (dark theme)</title>
+  <!--
+    Calque's icon, 20 December 2026 (method: kevinbarfleur/icon-skills, icon-direction).
+    Four sheets of tracing paper laid by hand, each turned a little, stepping down the diagonal. Being translucent,
+    they deepen where they overlap, and the core where all four agree is the deepest: the place comes out of its layers.
+    At that core, a draughtsman's registration mark: the point at which tracing sheets are aligned.
+    For the dark theme; icon.svg is the same drawing in the other values. Keep their geometry identical.
+    The desktop crate's build.rs renders both into the executable; the application shows the one matching Windows' theme.
+  -->
+  <g id="sheets" fill="#f4f4f8" fill-opacity="0.42">
+    <rect x="102" y="102" width="520" height="520" rx="64" transform="rotate(-7 362 362)"/>
+    <rect x="202" y="202" width="520" height="520" rx="64" transform="rotate(-2.5 462 462)"/>
+    <rect x="302" y="302" width="520" height="520" rx="64" transform="rotate(2.5 562 562)"/>
+    <rect x="402" y="402" width="520" height="520" rx="64" transform="rotate(7 662 662)"/>
+  </g>
+  <g id="registration" fill="none" stroke="#111114" stroke-width="22" stroke-linecap="round">
+    <circle cx="512" cy="512" r="48"/>
+    <path d="M512 408 V 616 M408 512 H 616"/>
+  </g>
+</svg>

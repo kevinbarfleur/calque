@@ -29,7 +29,9 @@ Calque then opens from the Start menu, the desktop shortcut or Win+R `calque`, a
 Run it again after any change to the application: an open Calque is set aside and the new build starts at its next launch.
 Installing and uninstalling never touch the profile (`%APPDATA%\calque`).
 
-The icon's source is `branding/icon.svg` (temporary: sheets of tracing paper stacked in a fan, in blacks and dark greys); `native/crates/desktop/build.rs` renders it into the executable at every size Windows uses.
+The icon: four tracing sheets laid by hand, deepest where all agree, with a registration mark at that core (`branding/ICON.md`, made with the `icon-direction` method).
+`branding/icon.svg` (light theme, dark sheets) and `branding/icon-dark-theme.svg` (dark theme, light sheets) are rendered into the executable by `native/crates/desktop/build.rs`; the application gives its window and its own shortcuts the one of Windows' taskbar theme, and follows a change (`theme_icon.rs`).
+Calque is a window application: it opens no command prompt.
 Agents read the installed path from the project's `calque.json` (`calque.py brief` says it) and never open the application themselves: they drive it with `appctl`, in the background, on a scratch profile.
 
 ## Build

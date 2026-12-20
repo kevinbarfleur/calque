@@ -11,7 +11,8 @@ Builds the release (unless -NoBuild), then installs it for the current user, wit
   %LOCALAPPDATA%\Programs\Calque\uninstall.ps1  removes all of it
 
 It adds Calque to the Start menu (and to the desktop unless -NoDesktopShortcut), to Settings > Apps > Installed apps,
-and to Win+R ("calque"). It launches nothing.
+and to Win+R ("calque"). It launches nothing. The shortcuts show the icon of the taskbar's theme (light or dark);
+Calque keeps them in step when the theme changes.
 
 Run it again after a change to the application: the new build replaces the installed one. When Calque is open, its
 executable cannot be overwritten but can be renamed: the running one is set aside and the new one is used from the
@@ -92,6 +93,11 @@ $modified = [bool](git -C $repo status --porcelain 2>$null)
     appctl    = (Join-Path $dest 'appctl.exe')
 } | ConvertTo-Json | Set-Content -Path (Join-Path $dest 'install.json') -Encoding utf8
 
+# The executable holds two icons: 0 for the light theme (dark sheets), 1 for the dark theme (light sheets). The
+# shortcuts start with the taskbar's theme; Calque points them again at each launch and theme change (theme_icon.rs).
+$light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue).SystemUsesLightTheme
+$iconIndex = if ($light -eq 0) { 1 } else { 0 }
+
 $shell = New-Object -ComObject WScript.Shell
 $links = @($startMenu)
 if (-not $NoDesktopShortcut) { $links += $desktopLink }
@@ -99,7 +105,7 @@ foreach ($path in $links) {
     $link = $shell.CreateShortcut($path)
     $link.TargetPath = $exe
     $link.WorkingDirectory = $dest
-    $link.IconLocation = "$exe,0"
+    $link.IconLocation = "$exe,$iconIndex"
     $link.Description = 'Calque: the places agents make, to look at, compare and judge'
     $link.Save()
 }
@@ -111,7 +117,7 @@ $entries = @{
     DisplayName     = 'Calque'
     DisplayVersion  = $version
     Publisher       = 'Calque (built on this computer)'
-    DisplayIcon     = "$exe,0"
+    DisplayIcon     = "$exe,$iconIndex"
     InstallLocation = $dest
     UninstallString = "`"$pwsh`" -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $dest 'uninstall.ps1')`""
     InstallDate     = (Get-Date -Format 'yyyyMMdd')

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>D</title>
+  <g id="sheets" fill="#0e0e11" fill-opacity="0.5">
+    <rect x="102" y="102" width="520" height="520" rx="64"/>
+    <rect x="202" y="202" width="520" height="520" rx="64"/>
+    <rect x="302" y="302" width="520" height="520" rx="64"/>
+    <rect x="402" y="402" width="520" height="520" rx="64"/>
+  </g>
+  <g id="registration" fill="none" stroke="#ececf1" stroke-width="30" stroke-linecap="round">
+    <circle cx="512" cy="512" r="62"/>
+    <path d="M512 404 V 620 M404 512 H 620"/>
+  </g>
+</svg>

@@ -1,5 +1,12 @@
 //! The desktop application.
 
+// A window application, not a console one: without this Windows opened a
+// command prompt beside the application, and closing it closed the
+// application (20 December 2026). The log goes to the profile's file; the
+// processes it starts (its service, Godot) are created without a console
+// window of their own.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
 mod appearance;
 mod branding;
 mod commands;
@@ -17,6 +24,7 @@ mod state;
 mod store;
 #[cfg(test)]
 mod testing;
+mod theme_icon;
 mod windows;
 
 use gpui_kit::*;
@@ -68,6 +76,7 @@ fn main() {
         store::init(profile, state::KEYS, cx);
         ui::fonts::load(cx);
         appearance::install(cx);
+        theme_icon::install(cx);
         shell::bind_keys(cx);
         match profile {
             Some(profile) => remote::start(profile, &runtime, cx),
