@@ -1,47 +1,54 @@
 # Calque's icon
 
-Made on 20 December 2026 with the `icon-direction` method of [kevinbarfleur/icon-skills](https://github.com/kevinbarfleur/icon-skills), and its renderer for the proofs.
+Second version, 20 December 2026, made with the `icon-direction` method of [kevinbarfleur/icon-skills](https://github.com/kevinbarfleur/icon-skills) and its renderer for the proofs.
 This is the agent's assessment; the person's validation is still to come.
 
-## Intention
+## Brief
 
 Calque is where agents make the places of a game in layers (stages, versions), and where the person looks, compares and judges.
-The change it makes: a place comes out of its layers, and the layers can be laid over one another to compare.
-The brief kept from the person: a succession of tracing sheets, in blacks and dark greys, aesthetic, with the feeling of tracing paper; the first drawing (a ridge and a door on the top sheet) was not liked.
+The person asked for a succession of tracing sheets, in blacks and dark greys on a light theme and inverted on a dark one.
+The first version (geometric sheets with a registration cross at their core, `icon-studies/geometric/`) was rejected: the centred cross read as a rifle sight, and the drawing was not beautiful.
+The reference given for the expected quality is Hideout's icon, the Drawn expression of Between frames in Kevin's icon collection: a hand-drawn line, few large shapes, a value progression that ends on the lightest shape, and one gesture.
 
 ## The drawing
 
-Four sheets laid by hand, each turned a little (-7, -2.5, 2.5, 7 degrees), stepping down the diagonal.
-Being translucent, they deepen where they overlap, and the core where all four agree is the deepest.
-At that core, a draughtsman's registration mark, the point at which tracing sheets are aligned: the one specific event, light on the darkest value.
+Two sheets of tracing paper are laid; the newest, the clearest, turns as it is laid over them, and a quick stroke around its far corner gives that turn.
+The sheets are translucent: the edges of the older ones show through the newer, as through tracing paper.
+Nothing sits at the centre.
 
-`icon.svg` is for the light theme (dark sheets, a light mark); `icon-dark-theme.svg` is the same geometry for the dark theme (light sheets, a dark mark).
-Their geometry must stay identical; only fills and opacities differ.
+The hand: each sheet is a wobbly fill set a little off its outline, and the outline is drawn in separate strokes that overshoot the corners, with the corners set down apart.
+This is the language of Hideout's icon, so both of Kevin's applications read as a family; the composition and the subject are Calque's own.
+Its generator (`icon/drawing.mjs`) was rewritten for Calque from what Hideout's icon shows, because the collection's own generator is not in the published repository.
+
+## Sources
+
+`icon/make.mjs` draws both themes and writes `icon.svg` (light theme) and `icon-dark-theme.svg` (dark theme); never edit those two by hand.
+The drawing is deterministic: each sheet has a seed, and the same seed gives the same hand.
+The desktop crate's `build.rs` compiles both into the executable; the application shows the one of Windows' taskbar theme (`theme_icon.rs`).
 
 ## Palette
 
-One hue-less range, by design: the identity is value, not color.
-Light theme: sheets `#0e0e11` at 50 %, so one, two, three and four layers give four steps from mid grey to near black; mark `#f2f2f6`.
-Dark theme: sheets `#f4f4f8` at 42 %, the steps going from dim grey to near white; mark `#111114`.
-Each version is unreadable on the other theme (dark on dark, light on light: `icon-studies/round-3-themes.png`, rows 3 and 4), which is why the application switches.
+Hue-less, on a rounded tile with transparent corners.
+Light theme: tile `#E8E8E9`; sheets `#B4B6B8`, `#76797C`, `#2A2B2E`, darkening toward the newest; outlines `#111214`; turn stroke `#6A6D70`.
+Dark theme: tile `#202124`; sheets `#5A5C60`, `#9A9C9F`, `#F3F3F0`, lightening toward the newest; outlines `#111214`; turn stroke `#8E9094`.
+The newer sheets are drawn at 84 % opacity.
 
-## Alternatives considered (`icon-studies/`)
+## Studies (`icon-studies/drawn/`)
 
-- A, a line traced through three sheets: the line led, the sheets became a background, and at 29 px it was a squiggle.
-- B, the top sheet's corner lifted: read as a generic document.
-- C, four straight sheets stepping: the strongest silhouette, but the generic "layers" symbol.
-- D, C with a heavy registration mark: the mark read as a gun sight.
-- F, the turned sheets alone: the best tonality, still generic.
-- Chosen: the turned sheets of F with a lighter registration mark (E, then thinner and smaller).
+- Round 1: a succession of sheets against a tracing sheet laid over a shape. The second read only as two overlapping squares.
+- Round 2: the hand made livelier (offset fill, overshooting strokes) and three layouts; beside Hideout, the plain stack stayed static, close to the generic layers symbol.
+- Round 3: the newest sheet given a turn and a motion stroke; the gesture appears.
+- Round 4: a large translucent sheet over smaller ones: the luminous last sheet, which makes the image, was lost to grey.
+- Round 5: the chosen layout without the stroke (clean but still), with it (chosen), and with an onion-skin echo of the newest sheet (a doubled outline that blurs the image).
 
-## Observed at real sizes (`icon-studies/chosen-themes.png`)
+## Observed at real sizes (`icon-studies/drawn/chosen.png`)
 
-- 288 to 48 px: four sheets, four values, the mark centred on the darkest core.
-- 32 and 24 px (taskbar): the stepped silhouette holds; the mark becomes a small cross.
-- 16 px: a slanted square with a lighter speck; the steps merge.
+- 256 to 48 px: three sheets, the value progression, the newest turned, the stroke reading as its turn.
+- 32 and 24 px (taskbar): three stepped sheets, the newest the most contrasted; the stroke becomes a small tick beside them.
+- 16 px: a small stepped stack.
 
 ## Remaining risks
 
-- The bottom edges of the third and fourth sheets run close and almost parallel: a slightly muddy band at 24 to 32 px.
-- The stack of squares remains near the common "layers" symbol; the turn of the sheets and the mark are what set it apart.
-- Places Windows draws from the executable itself (the file in Explorer, Installed apps) show `icon.svg`; the window and the shortcuts follow the theme.
+- Kinship with Hideout is intended, but the motion stroke is close to Hideout's inner arc; without it (round 5, first rows) the icon is calmer and loses its gesture.
+- The stack of squares stays near the common layers symbol; the hand, the turn and the translucency are what set it apart.
+- The tile is nearly the colour of the taskbar in its own theme: the sheets carry the icon, not the tile.
