@@ -1,24 +1,22 @@
-//! Live: a scene of the game running in Godot inside Calque's window.
+//! A game made with Godot, running inside Calque's window.
 //!
-//! Godot is started with `--wid <host window>`. On Windows, Godot 4.8 then
+//! The game is started with `--wid <host window>`. On Windows, Godot 4.8 then
 //! creates its main window as a borderless popup *owned* by the host, with
 //! no taskbar entry, and leaves its placement to the host
 //! (`DisplayServerWindows::_get_window_style`, `p_embed_child`). This crate
 //! does what the Godot editor's `EmbeddedProcess` does with its running
 //! game: it finds that window by process id and keeps it over the host's
 //! viewport, hides it while another view shows, hands the keyboard over,
-//! and closes the game. The spike that proved it, with the measures, is
-//! `spikes/live-embed/README.md`.
+//! and closes the game.
 //!
 //! The game's window sits above the host's, so nothing the host draws can
 //! cover it: the host's controls go around the game, never over it.
 //!
 //! # Who hears it
 //!
-//! [`Launch::audible`] is the owner's Play: the game gets `-- --jouer`, its
-//! sound and the foreground rules of a played game. Anything a tool or an
-//! agent launches is silent (`--audio-driver Dummy`) and never `--jouer`:
-//! the game project's rule (its `AGENTS.md`, "Fenêtres de test").
+//! [`Launch::audible`] is Kévin's own launch. Anything a tool or an agent
+//! launches is silent (`--audio-driver Dummy`): his rule, kept in
+//! `the-last-guest`'s `CLAUDE.md`.
 //!
 //! # Keyboard
 //!
@@ -27,24 +25,16 @@
 //! is a global hotkey that gives them back to the host ([`Handover`]);
 //! Escape alone stays the game's.
 //!
-//! # Remote
-//!
-//! With [`Launch::remote`], the game serves its remote on that port
-//! ([`remote`]): pause, speed, the frame's cost, the walker. Godot's window
-//! takes no command from the host; the remote does.
-//!
 //! Every call is cheap and never blocks for long, so the host can call
 //! [`Session::poll`] and [`Session::place`] on each frame or layout change.
 
 mod command;
 mod fps;
-pub mod remote;
 #[cfg(windows)]
 mod windows;
 
 pub use command::{Launch, arguments};
 pub use fps::{Fps, last_fps};
-pub use remote::{Remote, RemoteError, free_port};
 
 use std::fmt;
 use std::path::PathBuf;
@@ -94,8 +84,8 @@ pub enum State {
 /// Why a session could not start.
 #[derive(Debug)]
 pub enum LiveError {
-    /// The Godot executable is not there.
-    NoGodot(PathBuf),
+    /// The program is not there.
+    NoProgram(PathBuf),
     /// The platform cannot embed a window (only Windows can for now).
     Unsupported,
     /// Starting the process or its log failed.
@@ -105,9 +95,9 @@ pub enum LiveError {
 impl fmt::Display for LiveError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoGodot(path) => write!(f, "Godot is not at {}", path.display()),
-            Self::Unsupported => f.write_str("Live runs on Windows only for now"),
-            Self::Io(error) => write!(f, "could not start Godot: {error}"),
+            Self::NoProgram(path) => write!(f, "le programme n'est pas là : {}", path.display()),
+            Self::Unsupported => f.write_str("un niveau ne se joue dans Calque que sous Windows"),
+            Self::Io(error) => write!(f, "le programme n'a pas pu démarrer : {error}"),
         }
     }
 }

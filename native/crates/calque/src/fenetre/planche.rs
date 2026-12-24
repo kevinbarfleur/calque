@@ -1,0 +1,964 @@
+//! Les images : une grande planche où l'on se déplace, et les vignettes des autres en dessous.
+//!
+//! La molette zoome sous le curseur, le bouton gauche déplace, un double clic revient à l'image
+//! entière. Sur une carte, les lieux du dépôt se posent à leur place ; un clic dit ce qu'ils sont, et
+//! la légende cache ou montre chaque sorte.
+
+use super::{Fenetre, Montre};
+use crate::bibliotheque::VueMontree;
+use crate::depot::{Element, Genre, Lieu};
+use crate::images::{Lecture, Tailles};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, Bounds, Context, Corners, FontWeight, Hsla, InteractiveElement as _, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit, ParentElement as _, Pixels, Point,
+    Rgba, ScrollEvent, SharedString, Size, StatefulInteractiveElement as _, Styled as _,
+    StyledImage as _, Window, canvas, div, img, point, px, rgb, size,
+};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use ui::tokens::{radius, space, text};
+use ui::{ActiveTheme as _, Button, Elevate as _, Elevation, IconButton, IconName};
+
+/// Le vide laissé autour d'une image montrée entière.
+const MARGE: f32 = 20.;
+/// Le plus grand zoom : un pixel de l'image en couvre huit.
+const ZOOM_MAX: f32 = 8.;
+const VIGNETTE: (Pixels, Pixels) = (px(120.), px(72.));
+const POINT: f32 = 14.;
+/// Les couleurs des sortes de lieux qui n'en demandent pas.
+const TEINTES: [u32; 8] = [
+    0xb3372a, 0x2f7d4f, 0x2b6cb0, 0xb07a17, 0x7b3fa0, 0x8a5226, 0xb23a7c, 0x5b6675,
+];
+
+/// Comment une image est regardée : le pixel au centre de la zone, et ce que vaut un pixel de
+/// l'image en pixels de la fenêtre.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Regard {
+    pub centre: [f32; 2],
+    pub echelle: f32,
+}
+
+/// Un déplacement en cours : où il a commencé, et ce qu'on regardait alors.
+pub struct Glisse {
+    cle: PathBuf,
+    depart: Point<Pixels>,
+    regard: Regard,
+}
+
+/// L'image entière, au milieu de la zone.
+fn entiere(image: (u32, u32), zone: Size<Pixels>) -> Regard {
+    let (largeur, hauteur) = (image.0.max(1) as f32, image.1.max(1) as f32);
+    let place = |cote: Pixels| (cote.as_f32() - 2. * MARGE).max(1.);
+    Regard {
+        centre: [largeur / 2., hauteur / 2.],
+        echelle: (place(zone.width) / largeur)
+            .min(place(zone.height) / hauteur)
+            // Une petite image n'est pas gonflée.
+            .min(1.),
+    }
+}
+
+/// Zoome en gardant sous le curseur le même endroit de l'image. `sous` est compté depuis le centre
+/// de la zone.
+fn zoomer(
+    regard: Regard,
+    facteur: f32,
+    sous: Point<Pixels>,
+    image: (u32, u32),
+    zone: Size<Pixels>,
+) -> Regard {
+    let plancher = entiere(image, zone).echelle;
+    let echelle = (regard.echelle * facteur).clamp(plancher, ZOOM_MAX.max(plancher));
+    let (x, y) = (sous.x.as_f32(), sous.y.as_f32());
+    let ecart = 1. / regard.echelle - 1. / echelle;
+    borner(
+        Regard {
+            centre: [regard.centre[0] + x * ecart, regard.centre[1] + y * ecart],
+            echelle,
+        },
+        image,
+        zone,
+    )
+}
+
+/// Garde l'image dans la zone : on ne peut pas la perdre en la poussant.
+fn borner(regard: Regard, image: (u32, u32), zone: Size<Pixels>) -> Regard {
+    let axe = |centre: f32, cote: u32, zone: Pixels| {
+        let cote = cote as f32;
+        let vu = zone.as_f32() / regard.echelle;
+        if vu >= cote {
+            cote / 2.
+        } else {
+            let marge = MARGE / regard.echelle;
+            centre.clamp(vu / 2. - marge, cote - vu / 2. + marge)
+        }
+    };
+    Regard {
+        centre: [
+            axe(regard.centre[0], image.0, zone.width),
+            axe(regard.centre[1], image.1, zone.height),
+        ],
+        echelle: regard.echelle,
+    }
+}
+
+/// Où tombe un pixel de l'image, depuis le coin de la zone.
+fn sur_la_zone(regard: Regard, pixel: [f32; 2], zone: Size<Pixels>) -> [f32; 2] {
+    [
+        zone.width.as_f32() / 2. + (pixel[0] - regard.centre[0]) * regard.echelle,
+        zone.height.as_f32() / 2. + (pixel[1] - regard.centre[1]) * regard.echelle,
+    ]
+}
+
+/// Une sorte de lieux présente sur une image.
+#[derive(Clone, Debug, PartialEq)]
+struct SortePosee {
+    nom: String,
+    couleur: Hsla,
+    nombre: usize,
+}
+
+/// Les sortes de lieux d'une image : dans l'ordre demandé par le dépôt, puis dans celui des lieux.
+fn sortes(element: &Element) -> Vec<SortePosee> {
+    let mut sortes: Vec<SortePosee> = Vec::new();
+    let demandees = element.sortes.iter().map(|sorte| sorte.nom.as_str());
+    let posees = element.lieux.iter().map(|lieu| lieu.sorte.as_str());
+    for nom in demandees.chain(posees) {
+        if nom.is_empty() || sortes.iter().any(|sorte| sorte.nom == nom) {
+            continue;
+        }
+        let couleur = element
+            .sortes
+            .iter()
+            .find(|sorte| sorte.nom == nom)
+            .and_then(|sorte| Rgba::try_from(sorte.couleur.as_deref()?).ok())
+            .unwrap_or_else(|| rgb(TEINTES[sortes.len() % TEINTES.len()]));
+        let nombre = element
+            .lieux
+            .iter()
+            .filter(|lieu| lieu.sorte == nom)
+            .count();
+        sortes.push(SortePosee {
+            nom: nom.to_string(),
+            couleur: couleur.into(),
+            nombre,
+        });
+    }
+    sortes.retain(|sorte| sorte.nombre > 0);
+    sortes
+}
+
+/// Ce qui désigne le regard d'une image. Les étages d'une carte ont le même quand leurs images ont la
+/// même taille : on change d'étage sans bouger.
+fn cle_du_regard(
+    vue: VueMontree,
+    chemin: &Path,
+    (largeur, hauteur): (u32, u32),
+) -> PathBuf {
+    if vue.genre == Genre::Carte {
+        vue.depot.dossier.join(format!("{largeur}x{hauteur}"))
+    } else {
+        chemin.to_path_buf()
+    }
+}
+
+/// Un lieu prêt à se dessiner : son rang, sa place dans la zone, et la largeur de son nom.
+#[derive(Clone, Copy, Debug)]
+struct Pose {
+    rang: usize,
+    x: f32,
+    y: f32,
+    largeur: f32,
+}
+
+/// Les noms qui se montrent sans rien couvrir : ni un autre nom, ni un autre lieu. Chacun se met à
+/// droite de son lieu, ou à gauche s'il n'y a de la place que là. Le lieu choisi passe d'abord, et
+/// montre toujours son nom. Rend le rang de chaque nom montré, et s'il est à droite.
+fn noms_visibles(poses: &[Pose], choisi: Option<usize>) -> Vec<(usize, bool)> {
+    const MOITIE: f32 = 10.;
+    let boite = |pose: &Pose, a_droite: bool| {
+        let bord = POINT / 2. + 4.;
+        let (gauche, droite) = if a_droite {
+            (pose.x + bord, pose.x + bord + pose.largeur)
+        } else {
+            (pose.x - bord - pose.largeur, pose.x - bord)
+        };
+        [gauche, pose.y - MOITIE, droite, pose.y + MOITIE]
+    };
+    let se_couvrent = |a: &[f32; 4], b: &[f32; 4]| {
+        a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+    };
+    let ronds: Vec<(usize, [f32; 4])> = poses
+        .iter()
+        .map(|pose| {
+            let r = POINT / 2.;
+            (pose.rang, [pose.x - r, pose.y - r, pose.x + r, pose.y + r])
+        })
+        .collect();
+    let mut places: Vec<[f32; 4]> = Vec::new();
+    let mut visibles = Vec::new();
+    let est_choisi = |pose: &&Pose| Some(pose.rang) == choisi;
+    let ordre = poses
+        .iter()
+        .filter(est_choisi)
+        .chain(poses.iter().filter(|pose| !est_choisi(pose)));
+    for pose in ordre {
+        let libre = |a_droite: &bool| {
+            let boite = boite(pose, *a_droite);
+            !places.iter().any(|autre| se_couvrent(&boite, autre))
+                && !ronds
+                    .iter()
+                    .any(|(rang, rond)| *rang != pose.rang && se_couvrent(&boite, rond))
+        };
+        let cote = [true, false].into_iter().find(libre);
+        if let Some(a_droite) = cote.or_else(|| est_choisi(&pose).then_some(true)) {
+            places.push(boite(pose, a_droite));
+            visibles.push((pose.rang, a_droite));
+        }
+    }
+    visibles
+}
+
+impl Fenetre {
+    /// La planche de l'élément montré, et les vignettes s'il y en a plusieurs.
+    pub(super) fn vue_planche(
+        &mut self,
+        montre: &Montre,
+        vue: VueMontree,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let element = &vue.elements[montre.rang];
+        let planche = match &element.fichier {
+            None => self.note("Ce dépôt ne dit pas quelle image montrer.", None, cx),
+            Some(fichier) => {
+                let chemin = vue.depot.chemin(fichier);
+                match self.image(&chemin, cx) {
+                    Lecture::EnCours => self.note("Lecture de l'image…", None, cx),
+                    Lecture::Ratee(erreur) => self.note(
+                        format!("« {fichier} » ne peut pas être montré."),
+                        Some(erreur),
+                        cx,
+                    ),
+                    Lecture::Prete(tailles) => {
+                        self.planche(montre, vue, &chemin, element, &tailles, cx)
+                    }
+                }
+            }
+        };
+        let vignettes =
+            (vue.elements.len() > 1).then(|| self.vignettes(vue, montre.rang, window, cx));
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(planche)
+            .children(vignettes)
+            .into_any_element()
+    }
+
+    fn planche(
+        &mut self,
+        montre: &Montre,
+        vue: VueMontree,
+        chemin: &Path,
+        element: &Element,
+        tailles: &Arc<Tailles>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let dimensions = (tailles.largeur, tailles.hauteur);
+        let cle = cle_du_regard(vue, chemin, dimensions);
+        let zone = self.zone.clone();
+        let place = self.zone.get();
+        let regard = place.map(|place| {
+            self.regards
+                .get(&cle)
+                .map_or_else(|| entiere(dimensions, place.size), |regard| {
+                    borner(*regard, dimensions, place.size)
+                })
+        });
+        let garde = self.regards.get(&cle).copied();
+        let tailles = tailles.clone();
+        let toile = canvas(
+            move |place, window, _| {
+                // La zone n'est connue qu'une fois dessinée : les lieux se posent à l'image suivante.
+                if zone.replace(Some(place)) != Some(place) {
+                    window.request_animation_frame();
+                }
+            },
+            move |place, (), window, _| {
+                let regard = garde.map_or_else(
+                    || entiere(dimensions, place.size),
+                    |regard| borner(regard, dimensions, place.size),
+                );
+                let coin = sur_la_zone(regard, [0., 0.], place.size);
+                let ou = Bounds {
+                    origin: place.origin + point(px(coin[0]), px(coin[1])),
+                    size: size(
+                        px(dimensions.0 as f32 * regard.echelle),
+                        px(dimensions.1 as f32 * regard.echelle),
+                    ),
+                };
+                let version = tailles.pour(regard.echelle * window.scale_factor());
+                if let Err(erreur) =
+                    window.paint_image(ou, ou, Corners::default(), version.clone(), 0, false)
+                {
+                    log::warn!("l'image ne s'est pas dessinée : {erreur:#}");
+                }
+            },
+        )
+        .absolute()
+        .inset_0()
+        .size_full();
+        let sujet = montre.sujet.cle.as_str();
+        let sortes = sortes(element);
+        let lieux = match (place, regard) {
+            (Some(place), Some(regard)) => {
+                self.lieux(sujet, chemin, element, &sortes, regard, place.size, cx)
+            }
+            _ => Vec::new(),
+        };
+        let choisi = self
+            .lieu
+            .as_ref()
+            .filter(|(image, _)| image == chemin)
+            .and_then(|(_, rang)| element.lieux.get(*rang).cloned());
+        let legende = (sortes.len() > 1).then(|| self.legende(sujet, &sortes, cx));
+        let commandes = regard.map(|regard| self.commandes_de_zoom(&cle, dimensions, regard, cx));
+        let glisse = self.glisse.as_ref().is_some_and(|glisse| glisse.cle == cle);
+        let pour_presser = cle.clone();
+        let pour_zoomer = cle;
+        let titre = (!element.titre.is_empty() || !element.texte.is_empty()).then(|| {
+            div()
+                .absolute()
+                .top(space::LG)
+                .left(space::LG)
+                .max_w(px(560.))
+                .occlude()
+                .px(space::LG)
+                .py(space::MD)
+                .rounded(radius::CARD)
+                .elevated(Elevation::Floating, &couleurs)
+                .flex()
+                .flex_col()
+                .gap(space::HAIR)
+                .when(!element.titre.is_empty(), |plaque| {
+                    plaque.child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(element.titre.clone()),
+                    )
+                })
+                .when(!element.texte.is_empty(), |plaque| {
+                    plaque.child(
+                        div()
+                            .text_color(couleurs.text_secondary)
+                            .child(element.texte.clone()),
+                    )
+                })
+        });
+        div()
+            .id("planche")
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .overflow_hidden()
+            .bg(couleurs.wash(0.04))
+            .map(|planche| {
+                if glisse {
+                    planche.cursor_grabbing()
+                } else {
+                    planche.cursor_grab()
+                }
+            })
+            .child(toile)
+            .on_scroll(
+                cx.listener(move |this, evenement: &ScrollEvent, window, cx| {
+                    let pixels = evenement
+                        .delta
+                        .pixel_delta(window.line_height())
+                        .y
+                        .as_f32();
+                    this.zoomer(
+                        &pour_zoomer,
+                        dimensions,
+                        (pixels * 0.0035).exp(),
+                        Some(evenement.position),
+                        cx,
+                    );
+                    cx.stop_propagation();
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, evenement: &MouseDownEvent, window, cx| {
+                    window.focus(&this.focus.clone(), cx);
+                    this.lieu = None;
+                    if evenement.click_count == 2 {
+                        this.regards.remove(&pour_presser);
+                        this.glisse = None;
+                    } else if let Some(place) = this.zone.get() {
+                        let regard = this
+                            .regards
+                            .get(&pour_presser)
+                            .copied()
+                            .unwrap_or_else(|| entiere(dimensions, place.size));
+                        this.glisse = Some(Glisse {
+                            cle: pour_presser.clone(),
+                            depart: evenement.position,
+                            regard,
+                        });
+                    }
+                    cx.notify();
+                }),
+            )
+            .on_mouse_move(cx.listener(move |this, evenement: &MouseMoveEvent, _, cx| {
+                let Some(glisse) = &this.glisse else { return };
+                if evenement.pressed_button != Some(MouseButton::Left) {
+                    this.glisse = None;
+                    cx.notify();
+                    return;
+                }
+                let Some(place) = this.zone.get() else { return };
+                let ecart = evenement.position - glisse.depart;
+                let regard = Regard {
+                    centre: [
+                        glisse.regard.centre[0] - ecart.x.as_f32() / glisse.regard.echelle,
+                        glisse.regard.centre[1] - ecart.y.as_f32() / glisse.regard.echelle,
+                    ],
+                    echelle: glisse.regard.echelle,
+                };
+                this.regards.insert(
+                    glisse.cle.clone(),
+                    borner(regard, dimensions, place.size),
+                );
+                cx.notify();
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.glisse = None;
+                    cx.notify();
+                }),
+            )
+            .children(lieux)
+            .children(titre)
+            .children(legende)
+            .children(choisi.map(|lieu| self.fiche_du_lieu(&lieu, &sortes, cx)))
+            .children(commandes)
+            .into_any_element()
+    }
+
+    fn zoomer(
+        &mut self,
+        cle: &Path,
+        dimensions: (u32, u32),
+        facteur: f32,
+        sous: Option<Point<Pixels>>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(place) = self.zone.get() else { return };
+        let regard = self
+            .regards
+            .get(cle)
+            .copied()
+            .unwrap_or_else(|| entiere(dimensions, place.size));
+        let sous = sous.map_or(point(px(0.), px(0.)), |sous| sous - place.center());
+        self.regards.insert(
+            cle.to_path_buf(),
+            zoomer(regard, facteur, sous, dimensions, place.size),
+        );
+        cx.notify();
+    }
+
+    fn est_cachee(&self, sujet: &str, sorte: &str) -> bool {
+        // Peu de sortes sont cachées à la fois : une recherche simple suffit.
+        self.sortes_cachees
+            .iter()
+            .any(|(autre, cachee)| autre == sujet && cachee == sorte)
+    }
+
+    /// Les lieux de l'image, chacun à sa place, et leurs noms tant qu'ils tiennent.
+    #[allow(clippy::too_many_arguments)]
+    fn lieux(
+        &self,
+        sujet: &str,
+        chemin: &Path,
+        element: &Element,
+        sortes: &[SortePosee],
+        regard: Regard,
+        zone: Size<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let couleurs = cx.theme().colors;
+        let choisi = self
+            .lieu
+            .as_ref()
+            .filter(|(image, _)| image == chemin)
+            .map(|(_, rang)| *rang);
+        let poses: Vec<Pose> = element
+            .lieux
+            .iter()
+            .enumerate()
+            .filter(|(_, lieu)| !self.est_cachee(sujet, &lieu.sorte))
+            .filter_map(|(rang, lieu)| {
+                let [x, y] = lieu.sur_image(element.repere.as_ref())?;
+                let [x, y] = sur_la_zone(regard, [x as f32, y as f32], zone);
+                Some(Pose {
+                    rang,
+                    x,
+                    y,
+                    // Une largeur à peu près : elle ne sert qu'à éviter que deux noms se couvrent.
+                    largeur: lieu.nom.chars().count() as f32 * 6.6 + 16.,
+                })
+            })
+            .collect();
+        let visibles = noms_visibles(&poses, choisi);
+        poses
+            .iter()
+            .flat_map(|&Pose { rang, x, y, .. }| {
+                let ici = Some(rang) == choisi;
+                let nom: SharedString = element.lieux[rang].nom.clone().into();
+                let chemin = chemin.to_path_buf();
+                let teinte = sortes
+                    .iter()
+                    .find(|sorte| sorte.nom == element.lieux[rang].sorte)
+                    .map_or(couleurs.stage.link, |sorte| sorte.couleur);
+                let nom_montre = visibles
+                    .iter()
+                    .find(|(autre, _)| *autre == rang && !nom.is_empty())
+                    .map(|(_, a_droite)| *a_droite);
+                let cote = if ici { POINT + 6. } else { POINT };
+                let rond = div()
+                    .id(("lieu", rang))
+                    .absolute()
+                    .left(px(x - cote / 2.))
+                    .top(px(y - cote / 2.))
+                    .size(px(cote))
+                    .rounded_full()
+                    .bg(teinte)
+                    .border_2()
+                    .border_color(gpui_kit::white())
+                    .shadow_sm()
+                    .cursor_pointer()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .when(nom_montre.is_none() && !nom.is_empty(), |rond| {
+                        rond.tooltip(ui::tooltip(nom.clone()))
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.lieu = Some((chemin.clone(), rang));
+                        cx.notify();
+                    }))
+                    .into_any_element();
+                let plaque = nom_montre.map(|a_droite| {
+                    let bord = POINT / 2. + 4.;
+                    div()
+                        .absolute()
+                        .map(|plaque| {
+                            if a_droite {
+                                plaque.left(px(x + bord))
+                            } else {
+                                plaque.right(zone.width - px(x - bord))
+                            }
+                        })
+                        .top(px(y - 10.))
+                        .h(px(20.))
+                        .px(space::SM)
+                        .flex()
+                        .items_center()
+                        .rounded(radius::CONTROL)
+                        .bg(gpui_kit::black().opacity(0.66))
+                        .text_size(text::SMALL.0)
+                        .line_height(text::SMALL.1)
+                        .text_color(gpui_kit::white())
+                        .whitespace_nowrap()
+                        .child(nom)
+                        .into_any_element()
+                });
+                std::iter::once(rond).chain(plaque)
+            })
+            .collect()
+    }
+
+    /// Les sortes de lieux et leur couleur. Un clic en cache une, un autre la remontre.
+    fn legende(
+        &self,
+        sujet: &str,
+        sortes: &[SortePosee],
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        div()
+            .absolute()
+            .top(space::LG)
+            .right(space::LG)
+            .occlude()
+            .flex()
+            .flex_col()
+            .p(space::XS)
+            .rounded(radius::CARD)
+            .elevated(Elevation::Floating, &couleurs)
+            .children(sortes.iter().map(|sorte| {
+                let cachee = self.est_cachee(sujet, &sorte.nom);
+                let cle = (sujet.to_string(), sorte.nom.clone());
+                div()
+                    .id(SharedString::from(format!("legende.{}", sorte.nom)))
+                    .h(px(26.))
+                    .px(space::MD)
+                    .flex()
+                    .items_center()
+                    .gap(space::MD)
+                    .rounded(radius::CONTROL)
+                    .cursor_pointer()
+                    .hover(|ligne| ligne.bg(couleurs.wash(couleurs.state.plate)))
+                    .tooltip(ui::tooltip(if cachee { "Montrer" } else { "Cacher" }))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(10.))
+                            .rounded_full()
+                            .border_2()
+                            .border_color(sorte.couleur)
+                            .when(!cachee, |rond| rond.bg(sorte.couleur)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .when(cachee, |nom| nom.text_color(couleurs.text_tertiary))
+                            .child(sorte.nom.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_size(text::SMALL.0)
+                            .text_color(couleurs.text_tertiary)
+                            .child(sorte.nombre.to_string()),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.sortes_cachees.remove(&cle) {
+                            this.sortes_cachees.insert(cle.clone());
+                        }
+                        cx.notify();
+                    }))
+            }))
+            .into_any_element()
+    }
+
+    /// Ce qu'on sait du lieu choisi.
+    fn fiche_du_lieu(
+        &self,
+        lieu: &Lieu,
+        sortes: &[SortePosee],
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let nom = lieu.nom.clone();
+        let sorte = sortes
+            .iter()
+            .find(|sorte| sorte.nom == lieu.sorte)
+            .map(|sorte| (sorte.nom.clone(), sorte.couleur));
+        let hauteur = lieu
+            .y
+            .map(|y| format!("Hauteur : {} m", nombre(y)));
+        div()
+            .absolute()
+            .bottom(space::LG)
+            .left(space::LG)
+            .w(px(380.))
+            .occlude()
+            .p(space::XL)
+            .rounded(radius::CARD)
+            .elevated(Elevation::Floating, &couleurs)
+            .flex()
+            .flex_col()
+            .gap(space::SM)
+            .children(sorte.map(|(nom, couleur)| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(space::SM)
+                    .text_size(text::SMALL.0)
+                    .line_height(text::SMALL.1)
+                    .text_color(couleurs.text_secondary)
+                    .child(div().size(px(8.)).rounded_full().bg(couleur))
+                    .child(nom)
+            }))
+            .child(
+                div()
+                    .text_size(text::LEAD.0)
+                    .line_height(text::LEAD.1)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(lieu.nom.clone()),
+            )
+            .children(
+                lieu.texte
+                    .split('\n')
+                    .map(str::trim)
+                    .filter(|ligne| !ligne.is_empty())
+                    .map(|ligne| div().child(ligne.to_string())),
+            )
+            .children(hauteur.map(|hauteur| {
+                div()
+                    .text_size(text::SMALL.0)
+                    .line_height(text::SMALL.1)
+                    .text_color(couleurs.text_secondary)
+                    .child(hauteur)
+            }))
+            .child(
+                div().flex().pt(space::XS).child(
+                    Button::new("lieu.en-parler", "En parler dans ton avis")
+                        .icon(IconName::MessageSquare)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.ajouter_au_brouillon(&format!("{nom} : "), window, cx);
+                        })),
+                ),
+            )
+            .into_any_element()
+    }
+
+    fn commandes_de_zoom(
+        &self,
+        cle: &Path,
+        dimensions: (u32, u32),
+        regard: Regard,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let bouton = |id: &'static str, icone: IconName, nom: &'static str, facteur: f32| {
+            let cle = cle.to_path_buf();
+            IconButton::new(id, icone, nom)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.zoomer(&cle, dimensions, facteur, None, cx);
+                }))
+        };
+        let entier = cle.to_path_buf();
+        div()
+            .absolute()
+            .bottom(space::LG)
+            .right(space::LG)
+            .occlude()
+            .flex()
+            .items_center()
+            .gap(space::HAIR)
+            .p(space::XS)
+            .rounded(radius::CARD)
+            .elevated(Elevation::Floating, &couleurs)
+            .child(bouton("zoom.moins", IconName::Minus, "Éloigner", 1. / 1.4))
+            .child(
+                div()
+                    .w(px(48.))
+                    .flex()
+                    .justify_center()
+                    .text_size(text::SMALL.0)
+                    .line_height(text::SMALL.1)
+                    .text_color(couleurs.text_secondary)
+                    .child(format!("{} %", (regard.echelle * 100.).round())),
+            )
+            .child(bouton("zoom.plus", IconName::Plus, "Approcher", 1.4))
+            .child(
+                IconButton::new("zoom.entier", IconName::Maximize, "Voir l'image entière")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.regards.remove(&entier);
+                        cx.notify();
+                    })),
+            )
+            .into_any_element()
+    }
+
+    /// Les images de la vue, en petit, sous la planche.
+    fn vignettes(
+        &mut self,
+        vue: VueMontree,
+        rang: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let largeur = VIGNETTE.0.as_f32() * window.scale_factor();
+        let genre = vue.genre;
+        let petites: Vec<AnyElement> = vue
+            .elements
+            .iter()
+            .enumerate()
+            .map(|(index, element)| {
+                let image = element.fichier.as_ref().and_then(|fichier| {
+                    match self.image(&vue.depot.chemin(fichier), cx) {
+                        Lecture::Prete(tailles) => Some(tailles.vignette(largeur).clone()),
+                        _ => None,
+                    }
+                });
+                let ici = index == rang;
+                let titre = if element.titre.is_empty() {
+                    format!("{}", index + 1)
+                } else {
+                    element.titre.clone()
+                };
+                div()
+                    .id(("vignette", index))
+                    .flex_none()
+                    .w(VIGNETTE.0)
+                    .flex()
+                    .flex_col()
+                    .gap(space::XS)
+                    .cursor_pointer()
+                    .child(
+                        div()
+                            .w_full()
+                            .h(VIGNETTE.1)
+                            .rounded(radius::CONTROL)
+                            .overflow_hidden()
+                            .bg(couleurs.placeholder())
+                            .border_2()
+                            .border_color(if ici {
+                                couleurs.stage.link
+                            } else {
+                                gpui_kit::transparent_black()
+                            })
+                            .children(
+                                image.map(|image| img(image).size_full().object_fit(ObjectFit::Cover)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .truncate()
+                            .text_size(text::MICRO.0)
+                            .line_height(text::MICRO.1)
+                            .text_color(if ici {
+                                couleurs.text
+                            } else {
+                                couleurs.text_secondary
+                            })
+                            .child(titre),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        window.focus(&this.focus.clone(), cx);
+                        this.choisir_element(genre, index, cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        div()
+            .id("vignettes")
+            .flex_none()
+            .w_full()
+            .flex()
+            .gap(space::MD)
+            .px(space::LG)
+            .py(space::MD)
+            .border_t_1()
+            .border_color(couleurs.hairline())
+            .overflow_x_scroll()
+            .children(petites)
+            .into_any_element()
+    }
+}
+
+/// Un nombre de mètres, à la française, sans décimale inutile.
+fn nombre(valeur: f64) -> String {
+    let arrondi = (valeur * 10.).round() / 10.;
+    if arrondi.fract() == 0. {
+        format!("{arrondi:.0}")
+    } else {
+        format!("{arrondi:.1}").replace('.', ",")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ZONE: Size<Pixels> = size(px(1000.), px(600.));
+
+    #[test]
+    fn une_image_s_ouvre_entiere_et_jamais_gonflee() {
+        let regard = entiere((2000, 500), ZONE);
+        assert!((regard.echelle - 0.48).abs() < 1e-4);
+        assert_eq!(regard.centre, [1000., 250.]);
+        assert_eq!(entiere((100, 100), ZONE).echelle, 1.);
+    }
+
+    #[test]
+    fn zoomer_garde_l_endroit_sous_le_curseur() {
+        let image = (4000, 4000);
+        let regard = Regard {
+            centre: [2000., 2000.],
+            echelle: 0.5,
+        };
+        let sous = point(px(120.), px(-80.));
+        let avant = [
+            regard.centre[0] + 120. / regard.echelle,
+            regard.centre[1] - 80. / regard.echelle,
+        ];
+        let apres = zoomer(regard, 2., sous, image, ZONE);
+        assert_eq!(apres.echelle, 1.);
+        assert!((apres.centre[0] + 120. - avant[0]).abs() < 1e-2);
+        assert!((apres.centre[1] - 80. - avant[1]).abs() < 1e-2);
+    }
+
+    #[test]
+    fn on_ne_perd_pas_l_image() {
+        let image = (4000, 1000);
+        let pousse = Regard {
+            centre: [-9000., 9000.],
+            echelle: 1.,
+        };
+        let regard = borner(pousse, image, ZONE);
+        assert_eq!(regard.centre, [500. - MARGE, 700. + MARGE]);
+        // Plus petite que la zone, elle reste au milieu.
+        let petite = borner(pousse, (300, 200), ZONE);
+        assert_eq!(petite.centre, [150., 100.]);
+        // Et on ne s'éloigne pas plus que l'image entière.
+        let loin = zoomer(regard, 0.001, point(px(0.), px(0.)), image, ZONE);
+        assert_eq!(loin.echelle, entiere(image, ZONE).echelle);
+    }
+
+    #[test]
+    fn un_nom_ne_couvre_ni_un_nom_ni_un_lieu() {
+        let pose = |rang, x, y| Pose {
+            rang,
+            x,
+            y,
+            largeur: 60.,
+        };
+        // Le deuxième est juste à droite du premier, le troisième est seul.
+        let poses = [pose(0, 100., 100.), pose(1, 130., 104.), pose(2, 400., 100.)];
+        assert_eq!(
+            noms_visibles(&poses, None),
+            [(0, false), (1, true), (2, true)],
+            "le premier passe à gauche pour ne pas couvrir le deuxième"
+        );
+        // Entouré, un lieu garde son nom pour plus tard, sauf s'il est choisi.
+        let serres = [pose(0, 100., 100.), pose(1, 130., 100.), pose(2, 70., 100.)];
+        let sans = noms_visibles(&serres, None);
+        assert!(!sans.iter().any(|(rang, _)| *rang == 0));
+        assert_eq!(noms_visibles(&serres, Some(0))[0], (0, true));
+    }
+
+    #[test]
+    fn les_sortes_suivent_l_ordre_du_depot_puis_celui_des_lieux() {
+        let element: Element = serde_json::from_str(
+            r##"{ "sortes": [{"nom": "Combats", "couleur": "#ff0000"}, {"nom": "Vide"}, {"nom": "Gens"}],
+                 "lieux": [{"nom": "a", "sorte": "Coffres"}, {"nom": "b", "sorte": "Gens"},
+                           {"nom": "c", "sorte": "Combats"}, {"nom": "d", "sorte": "Gens"}, {"nom": "e"}] }"##,
+        )
+        .unwrap();
+        let sortes = sortes(&element);
+        let noms: Vec<(&str, usize)> = sortes
+            .iter()
+            .map(|sorte| (sorte.nom.as_str(), sorte.nombre))
+            .collect();
+        assert_eq!(noms, [("Combats", 1), ("Gens", 2), ("Coffres", 1)]);
+        assert_eq!(sortes[0].couleur, Hsla::from(rgb(0xff0000)));
+        assert_ne!(sortes[1].couleur, sortes[2].couleur);
+    }
+
+    #[test]
+    fn une_hauteur_s_ecrit_a_la_francaise() {
+        assert_eq!(nombre(12.), "12");
+        assert_eq!(nombre(-3.46), "-3,5");
+    }
+}

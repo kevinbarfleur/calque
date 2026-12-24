@@ -1,0 +1,24 @@
+{
+  "sujet": "La chanson",
+  "fil": "Sound",
+  "date": "2026-12-19T18:00:00Z",
+  "titre": "Trois notes",
+  "change": "Une boucle de trois secondes, sa page et son film.",
+  "vues": [
+    {
+      "vue": "page",
+      "fichier": "index.html",
+      "titre": "La page"
+    },
+    {
+      "vue": "film",
+      "fichier": "film.mp4",
+      "titre": "Le film"
+    },
+    {
+      "vue": "musique",
+      "fichier": "chanson.wav",
+      "titre": "La boucle"
+    }
+  ]
+}

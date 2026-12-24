@@ -22,9 +22,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GW_OWNER, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
     GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, MSG, PM_NOREMOVE,
-    PeekMessageW, PostMessageW, PostThreadMessageW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE,
-    SWP_NOOWNERZORDER, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow, WM_CLOSE,
-    WM_HOTKEY, WM_QUIT,
+    PeekMessageW, PostMessageW, PostThreadMessageW, SW_HIDE, SW_SHOWNA, SWP_ASYNCWINDOWPOS,
+    SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetForegroundWindow, SetWindowPos,
+    ShowWindowAsync, WM_CLOSE, WM_HOTKEY, WM_QUIT,
 };
 
 /// No console window for the Godot child.
@@ -55,14 +55,18 @@ pub struct Session {
 impl Session {
     /// Starts Godot on `launch`, embedded in the host window `host` (its raw HWND).
     pub fn start(launch: &Launch, host: isize) -> Result<Self, LiveError> {
-        if !launch.godot.is_file() {
-            return Err(LiveError::NoGodot(launch.godot.clone()));
+        if !launch.program.is_file() {
+            return Err(LiveError::NoProgram(launch.program.clone()));
         }
         if let Some(dir) = launch.log.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let log = File::create(&launch.log)?;
-        let child = Command::new(&launch.godot)
+        let mut command = Command::new(&launch.program);
+        if let Some(folder) = launch.program.parent() {
+            command.current_dir(folder);
+        }
+        let child = command
             .args(arguments(launch, host))
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
@@ -134,6 +138,9 @@ impl Session {
 
     /// Keeps Godot's window exactly over `rect`, shown when the session is
     /// visible. Never activates it. Cheap when nothing moved.
+    ///
+    /// Asked, not waited for: a level that loads for several seconds does not
+    /// answer, and the host must not freeze with it.
     pub fn place(&mut self, rect: ScreenRect) {
         let Some(window) = self.window else { return };
         let window = hwnd(window);
@@ -159,13 +166,13 @@ impl Session {
                     rect.y,
                     rect.width,
                     rect.height,
-                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS,
                 )
             };
         }
         let shown = unsafe { IsWindowVisible(window) } != 0;
         if self.visible && !shown {
-            unsafe { ShowWindow(window, SW_SHOWNA) };
+            unsafe { ShowWindowAsync(window, SW_SHOWNA) };
         }
     }
 
@@ -174,7 +181,7 @@ impl Session {
     pub fn set_visible(&mut self, visible: bool) {
         self.visible = visible;
         if let Some(window) = self.window {
-            unsafe { ShowWindow(hwnd(window), if visible { SW_SHOWNA } else { SW_HIDE }) };
+            unsafe { ShowWindowAsync(hwnd(window), if visible { SW_SHOWNA } else { SW_HIDE }) };
         }
     }
 

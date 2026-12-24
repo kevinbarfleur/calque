@@ -1,0 +1,22 @@
+{
+  "sujet": "La cabane",
+  "fil": "Levels",
+  "date": "2026-12-21T09:00:00Z",
+  "titre": "La cabane, à visiter",
+  "change": "Huit colonnes et un sol : de quoi voir si un niveau vit dans la fenêtre.",
+  "vues": [
+    {
+      "vue": "jouer",
+      "programme": "%GODOT%",
+      "projet": "niveau",
+      "arguments": [
+        "--rendering-driver",
+        "opengl3_angle",
+        "--",
+        "--lieu",
+        "cabane"
+      ],
+      "texte": "Un niveau minuscule."
+    }
+  ]
+}

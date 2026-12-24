@@ -1,0 +1,792 @@
+//! La colonne de droite : ce que le dépôt montré apporte, et l'avis de Kévin.
+//!
+//! L'avis s'écrit ici, avec des photos collées ou prises dans la vue. L'envoyer l'enregistre à côté du
+//! sujet, le met dans le presse-papiers et ouvre le fil concerné : il n'y a plus qu'à coller.
+
+use super::entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, HAUTEUR, vide};
+use super::{Brouillon, Fenetre, Message, Montre, Photo};
+use crate::bibliotheque::{Bibliotheque, DepotLu, Etat, Sujet, VueMontree};
+use crate::images::Lecture;
+use crate::retours::{self, Avis, Nouveau, Retour};
+use crate::{images, systeme, temps};
+use gpui_kit::component::input::Paste;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, ClipboardEntry, ClipboardItem, Context, Focusable as _, FontWeight,
+    InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Pixels, SharedString,
+    StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window, div, img, px,
+};
+use jiff::Timestamp;
+use std::io::Write as _;
+use std::sync::Arc;
+use ui::tokens::{radius, space, text};
+use ui::{
+    ActiveTheme as _, Button, ButtonVariant, ControlSize, IconButton, IconName, ListRow, Status,
+    TextField,
+};
+
+const LARGEUR: Pixels = px(348.);
+/// Combien de photos un avis peut porter.
+const PHOTOS_MAX: usize = 8;
+
+/// Ce qui désigne le brouillon d'un dépôt.
+fn cle_du_brouillon(sujet: &Sujet, depot: &DepotLu) -> String {
+    format!("{}/{}", sujet.cle, depot.cle)
+}
+
+impl Fenetre {
+    /// Met dans le champ le brouillon du dépôt montré, et range celui d'avant.
+    pub(super) fn preparer_le_brouillon(
+        &mut self,
+        montre: Option<&Montre>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let cle = montre
+            .and_then(|montre| Some((montre.sujet, montre.vue?)))
+            .map(|(sujet, vue)| cle_du_brouillon(sujet, vue.depot));
+        if cle == self.brouillon_montre {
+            return;
+        }
+        self.ranger_le_brouillon(cx);
+        let texte = cle
+            .as_ref()
+            .and_then(|cle| self.brouillons.get(cle))
+            .map(|brouillon| brouillon.texte.clone())
+            .unwrap_or_default();
+        self.champ
+            .update(cx, |champ, cx| champ.set_value(texte, window, cx));
+        self.brouillon_montre = cle;
+    }
+
+    fn ranger_le_brouillon(&mut self, cx: &mut Context<Self>) {
+        if let Some(cle) = self.brouillon_montre.clone() {
+            let texte = self.champ.read(cx).value().to_string();
+            self.brouillons.entry(cle).or_default().texte = texte;
+        }
+    }
+
+    fn brouillon(&self) -> Option<&Brouillon> {
+        self.brouillons.get(self.brouillon_montre.as_ref()?)
+    }
+
+    /// Ajoute quelques mots à l'avis en cours, et donne le clavier au champ.
+    pub(super) fn ajouter_au_brouillon(
+        &mut self,
+        mots: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        crate::reglages::changer(cx, |reglages| reglages.avis = true);
+        self.champ.update(cx, |champ, cx| {
+            let avant = champ.value().to_string();
+            let separateur = if avant.is_empty() || avant.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            champ.set_value(format!("{avant}{separateur}{mots}"), window, cx);
+        });
+        let champ = self.champ.focus_handle(cx);
+        window.focus(&champ, cx);
+        cx.notify();
+    }
+
+    /// Joint une image à l'avis en cours.
+    fn joindre(&mut self, octets: Vec<u8>, cx: &mut Context<Self>) {
+        let Some(cle) = self.brouillon_montre.clone() else {
+            return;
+        };
+        let deja = self
+            .brouillons
+            .get(&cle)
+            .map_or(0, |brouillon| brouillon.photos.len());
+        if deja >= PHOTOS_MAX {
+            self.message = Some(Message::rate(format!(
+                "Un avis porte {PHOTOS_MAX} photos au plus."
+            )));
+            cx.notify();
+            return;
+        }
+        let travail = cx
+            .background_executor()
+            .spawn(async move { preparer_la_photo(octets) });
+        cx.spawn(async move |this, cx| {
+            let photo = travail.await;
+            let _ = this.update(cx, |this, cx| {
+                match photo {
+                    Ok(photo) => {
+                        this.brouillons.entry(cle).or_default().photos.push(photo);
+                        this.message = None;
+                    }
+                    Err(erreur) => {
+                        this.message = Some(Message::rate(format!(
+                            "La photo n'a pas pu être jointe : {erreur}"
+                        )));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Colle les images du presse-papiers. Rend faux s'il n'y en a pas.
+    fn coller_des_images(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(contenu) = cx.read_from_clipboard() else {
+            return false;
+        };
+        let mut colle = false;
+        for entree in contenu.entries {
+            match entree {
+                ClipboardEntry::Image(image) => {
+                    self.joindre(image.bytes, cx);
+                    colle = true;
+                }
+                ClipboardEntry::ExternalPaths(chemins) => {
+                    for chemin in chemins.paths() {
+                        if let Ok(octets) = std::fs::read(chemin)
+                            && image::guess_format(&octets).is_ok()
+                        {
+                            self.joindre(octets, cx);
+                            colle = true;
+                        }
+                    }
+                }
+                ClipboardEntry::String(_) => {}
+            }
+        }
+        colle
+    }
+
+    /// Photographie la zone du centre, et joint la photo à l'avis.
+    pub(super) fn photographier_la_vue(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let photo = self
+            .zone
+            .get()
+            .and_then(|zone| systeme::sur_ecran(window, zone))
+            .ok_or_else(|| "les photos ne marchent que sous Windows".to_string())
+            .and_then(systeme::photographier);
+        match photo {
+            Ok(png) => {
+                crate::reglages::changer(cx, |reglages| reglages.avis = true);
+                self.joindre(png, cx);
+            }
+            Err(erreur) => {
+                self.message = Some(Message::rate(format!("Pas de photo : {erreur}")));
+                cx.notify();
+            }
+        }
+    }
+
+    /// Enregistre l'avis, le copie, et ouvre le fil.
+    fn envoyer(&mut self, avis: Avis, window: &mut Window, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let Some(Montre {
+            sujet,
+            vue: Some(vue),
+            ..
+        }) = self.montre(&biblio)
+        else {
+            return;
+        };
+        self.ranger_le_brouillon(cx);
+        let brouillon = self.brouillon().cloned().unwrap_or_default();
+        let texte = brouillon.texte.trim().to_string();
+        if avis == Avis::AReprendre && texte.is_empty() && brouillon.photos.is_empty() {
+            self.message = Some(Message::rate("Écris d'abord ton avis."));
+            cx.notify();
+            return;
+        }
+        let fil = vue.depot.depot.fil.clone();
+        let nouveau = Nouveau {
+            depot: vue.depot.cle.clone(),
+            fil: fil.clone(),
+            avis,
+            texte,
+            vue: Some(vue.genre),
+            photos: brouillon
+                .photos
+                .iter()
+                .map(|photo| photo.png.to_vec())
+                .collect(),
+        };
+        let retour = match retours::enregistrer(&sujet.dossier, &nouveau, Timestamp::now()) {
+            Ok(retour) => retour,
+            Err(erreur) => {
+                log::error!("avis non enregistré : {erreur}");
+                self.message = Some(Message::rate(format!(
+                    "Ton avis n'a pas pu être enregistré : {erreur}"
+                )));
+                cx.notify();
+                return;
+            }
+        };
+        log::info!("avis enregistré : {}", retour.dossier.display());
+        let message = retours::en_message(&sujet.nom, &vue.depot.depot.titre, &retour);
+        cx.write_to_clipboard(ClipboardItem::new_string(message));
+        self.message = Some(match biblio.lien_du_fil(&fil) {
+            Some(lien) => {
+                cx.open_url(lien);
+                Message::fait(format!(
+                    "Enregistré et copié. Le fil {fil} s'ouvre : colle avec Ctrl + V, puis envoie."
+                ))
+            }
+            None => Message::fait(format!(
+                "Enregistré et copié. Il n'y a plus qu'à le coller dans le fil {fil}."
+            )),
+        });
+        if let Some(cle) = &self.brouillon_montre {
+            self.brouillons.remove(cle);
+        }
+        self.champ
+            .update(cx, |champ, cx| champ.set_value(String::new(), window, cx));
+        // La liste se range tout de suite, sans attendre la prochaine lecture du dossier.
+        let mut biblio = Bibliotheque::clone(&biblio);
+        if let Some(sujet) = biblio.sujets.iter_mut().find(|autre| autre.cle == sujet.cle) {
+            sujet.retours.insert(0, retour);
+        }
+        self.biblio = Arc::new(biblio);
+        cx.notify();
+    }
+
+    pub(super) fn colonne_avis(
+        &mut self,
+        biblio: &Bibliotheque,
+        montre: &Montre,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let Some(vue) = montre.vue else {
+            return div().into_any_element();
+        };
+        let maintenant = Timestamp::now();
+        let lien = biblio
+            .lien_du_fil(&vue.depot.depot.fil)
+            .map(str::to_string);
+        let quand = temps::long(vue.depot.date, maintenant);
+        div()
+            .w(LARGEUR)
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(couleurs.surface)
+            .border_l_1()
+            .border_color(couleurs.hairline())
+            .child(
+                div()
+                    .h(HAUTEUR)
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .border_b_1()
+                    .border_color(couleurs.hairline())
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .flex()
+                            .flex_col()
+                            .justify_center()
+                            .pl(space::XL)
+                            .deplace()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(vue.depot.depot.fil.clone()),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(text::MICRO.0)
+                                    .line_height(text::MICRO.1)
+                                    .text_color(couleurs.text_secondary)
+                                    .child(quand),
+                            ),
+                    )
+                    .children(lien.map(|lien| {
+                        IconButton::new(
+                            "avis.fil",
+                            IconName::MessageSquare,
+                            format!("Ouvrir le fil {}", vue.depot.depot.fil),
+                        )
+                        .on_click(move |_, _, cx| cx.open_url(&lien))
+                        .dans_l_entete()
+                    }))
+                    .child(vide(space::SM))
+                    .child(BoutonsDeFenetre),
+            )
+            .child(
+                div()
+                    .id("avis")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .px(space::XL)
+                    .py(space::XL)
+                    .flex()
+                    .flex_col()
+                    .gap(space::XXL)
+                    .children(self.version_ancienne(montre, cx))
+                    .child(self.ce_qui_arrive(vue, cx))
+                    .child(self.ton_avis(vue, window, cx))
+                    .children(self.echanges(montre.sujet, maintenant, cx))
+                    .children(self.les_versions(montre.sujet, vue, maintenant, cx)),
+            )
+            .into_any_element()
+    }
+
+    /// Le rappel qu'on regarde une ancienne version.
+    fn version_ancienne(&self, montre: &Montre, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let couleurs = cx.theme().colors;
+        self.versions.get(&montre.sujet.cle)?;
+        let sujet = montre.sujet.cle.clone();
+        let teinte = couleurs.hue(Status::Waiting);
+        Some(
+            div()
+                .p(space::LG)
+                .rounded(radius::CARD)
+                .bg(teinte.tint)
+                .flex()
+                .flex_col()
+                .gap(space::MD)
+                .child("Tu regardes une ancienne version.")
+                .child(
+                    div().flex().child(
+                        Button::new("versions.derniere", "Revenir à la dernière").on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.versions.remove(&sujet);
+                                cx.notify();
+                            }),
+                        ),
+                    ),
+                )
+                .into_any_element(),
+        )
+    }
+
+    /// Le titre du dépôt, ce qui a changé, ce qu'il faut regarder, et ce qui manque.
+    fn ce_qui_arrive(&self, vue: VueMontree, cx: &mut Context<Self>) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let depot = &vue.depot.depot;
+        div()
+            .flex()
+            .flex_col()
+            .gap(space::LG)
+            .when(!depot.titre.is_empty(), |bloc| {
+                bloc.child(
+                    div()
+                        .text_size(text::TITLE.0)
+                        .line_height(text::TITLE.1)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(depot.titre.clone()),
+                )
+            })
+            .when(!depot.change.is_empty(), |bloc| {
+                bloc.child(paragraphe("Ce qui a changé", depot.change.clone(), cx))
+            })
+            .when(!depot.a_regarder.is_empty(), |bloc| {
+                bloc.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(space::XS)
+                        .child(intitule("À regarder", cx))
+                        .children(depot.a_regarder.iter().map(|chose| {
+                            div()
+                                .flex()
+                                .gap(space::MD)
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .text_color(couleurs.text_tertiary)
+                                        .child("•"),
+                                )
+                                .child(div().min_w_0().child(chose.clone()))
+                        })),
+                )
+            })
+            .when(!vue.depot.problemes.is_empty(), |bloc| {
+                bloc.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(space::XS)
+                        .text_size(text::SMALL.0)
+                        .line_height(text::SMALL.1)
+                        .text_color(couleurs.hue(Status::Danger).solid)
+                        .children(vue.depot.problemes.iter().map(|probleme| {
+                            div().child(format!("Dans ce dépôt, {probleme}."))
+                        })),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn ton_avis(
+        &mut self,
+        vue: VueMontree,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let fil = vue.depot.depot.fil.clone();
+        let photos: Vec<Photo> = self
+            .brouillon()
+            .map(|brouillon| brouillon.photos.clone())
+            .unwrap_or_default();
+        let message = self.message.clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap(space::MD)
+            .child(intitule(format!("Ton avis, pour {fil}"), cx))
+            .child(
+                div()
+                    // Ctrl + V avec une image dans le presse-papiers joint l'image ; avec du texte,
+                    // le champ le colle comme d'habitude.
+                    .capture_action(cx.listener(|this, _: &Paste, _, cx| {
+                        if this.coller_des_images(cx) {
+                            cx.stop_propagation();
+                        }
+                    }))
+                    .child(
+                        TextField::multiline("avis.texte", "Ton avis", &self.champ)
+                            .placeholder("Ce qui va, ce qui ne va pas…"),
+                    ),
+            )
+            .when(!photos.is_empty(), |bloc| {
+                bloc.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(space::MD)
+                        .children(photos.iter().enumerate().map(|(rang, photo)| {
+                            self.photo_jointe(rang, photo, cx)
+                        })),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(space::SM)
+                    .child(
+                        Button::new("avis.photo", "Photo de la vue")
+                            .size(ControlSize::Small)
+                            .icon(IconName::Camera)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.photographier_la_vue(window, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("avis.coller", "Coller une image")
+                            .size(ControlSize::Small)
+                            .icon(IconName::ClipboardPaste)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if !this.coller_des_images(cx) {
+                                    this.message = Some(Message::rate(
+                                        "Il n'y a pas d'image dans le presse-papiers.",
+                                    ));
+                                    cx.notify();
+                                }
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(space::SM)
+                    .pt(space::XS)
+                    .child(
+                        Button::new("avis.envoyer", format!("Envoyer à {fil}"))
+                            .variant(ButtonVariant::Primary)
+                            .icon(IconName::Send)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.envoyer(Avis::AReprendre, window, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("avis.bon", "C'est bon")
+                            .icon(IconName::Check)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.envoyer(Avis::Bon, window, cx);
+                            })),
+                    ),
+            )
+            .children(message.map(|message| {
+                div()
+                    .text_size(text::SMALL.0)
+                    .line_height(text::SMALL.1)
+                    .text_color(if message.rate {
+                        couleurs.hue(Status::Danger).solid
+                    } else {
+                        couleurs.hue(Status::Success).solid
+                    })
+                    .child(message.texte)
+            }))
+            .into_any_element()
+    }
+
+    fn photo_jointe(&self, rang: usize, photo: &Photo, cx: &mut Context<Self>) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        div()
+            .id(("photo", rang))
+            .relative()
+            .w(px(96.))
+            .h(px(60.))
+            .rounded(radius::CONTROL)
+            .overflow_hidden()
+            .bg(couleurs.placeholder())
+            .child(
+                img(photo.vignette.clone())
+                    .size_full()
+                    .object_fit(ObjectFit::Cover),
+            )
+            .child(
+                div().absolute().top(px(2.)).right(px(2.)).child(
+                    IconButton::new(
+                        format!("photo.{rang}.retirer"),
+                        IconName::X,
+                        "Retirer cette photo",
+                    )
+                    .size(ControlSize::Small)
+                    .variant(ui::IconButtonVariant::Floating)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(brouillon) = this
+                            .brouillon_montre
+                            .clone()
+                            .and_then(|cle| this.brouillons.get_mut(&cle))
+                            && rang < brouillon.photos.len()
+                        {
+                            brouillon.photos.remove(rang);
+                        }
+                        cx.notify();
+                    })),
+                ),
+            )
+            .into_any_element()
+    }
+
+    /// Les avis déjà donnés sur le sujet.
+    fn echanges(
+        &mut self,
+        sujet: &Sujet,
+        maintenant: Timestamp,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if sujet.retours.is_empty() {
+            return None;
+        }
+        let couleurs = cx.theme().colors;
+        let avis: Vec<AnyElement> = sujet
+            .retours
+            .iter()
+            .take(12)
+            .map(|retour| self.un_avis(retour, maintenant, cx))
+            .collect();
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(space::MD)
+                .child(intitule("Tes avis", cx))
+                .children(avis)
+                .text_color(couleurs.text)
+                .into_any_element(),
+        )
+    }
+
+    fn un_avis(
+        &mut self,
+        retour: &Retour,
+        maintenant: Timestamp,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let quand = retour
+            .quand()
+            .map(|quand| temps::long(quand, maintenant))
+            .unwrap_or_default();
+        let bon = retour.avis == Avis::Bon;
+        let texte = match (bon, retour.texte.is_empty()) {
+            (true, true) => "C'est bon.".to_string(),
+            (true, false) => format!("C'est bon. {}", retour.texte),
+            _ => retour.texte.clone(),
+        };
+        let photos: Vec<AnyElement> = retour
+            .photos
+            .iter()
+            .enumerate()
+            .filter_map(|(rang, nom)| {
+                let chemin = retour.dossier.join(nom);
+                let Lecture::Prete(tailles) = self.image(&chemin, cx) else {
+                    return None;
+                };
+                Some(
+                    div()
+                        .id(SharedString::from(format!("avis.{}.{rang}", retour.cle)))
+                        .w(px(72.))
+                        .h(px(45.))
+                        .rounded(radius::CONTROL)
+                        .overflow_hidden()
+                        .cursor_pointer()
+                        .child(
+                            img(tailles.vignette(160.).clone())
+                                .size_full()
+                                .object_fit(ObjectFit::Cover),
+                        )
+                        .on_click(move |_, _, cx| cx.open_with_system(&chemin))
+                        .into_any_element(),
+                )
+            })
+            .collect();
+        div()
+            .p(space::LG)
+            .rounded(radius::CARD)
+            .bg(couleurs.wash(0.05))
+            .flex()
+            .flex_col()
+            .gap(space::XS)
+            .child(
+                div()
+                    .text_size(text::MICRO.0)
+                    .line_height(text::MICRO.1)
+                    .text_color(couleurs.text_secondary)
+                    .child(format!("Pour {}, {quand}", retour.fil)),
+            )
+            .when(!texte.is_empty(), |bloc| bloc.child(texte))
+            .when(!photos.is_empty(), |bloc| {
+                bloc.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(space::SM)
+                        .pt(space::XS)
+                        .children(photos),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// Les dépôts du sujet, du plus récent au plus ancien.
+    fn les_versions(
+        &self,
+        sujet: &Sujet,
+        vue: VueMontree,
+        maintenant: Timestamp,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if sujet.depots.len() < 2 {
+            return None;
+        }
+        let couleurs = cx.theme().colors;
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(space::XS)
+                .child(intitule("Versions", cx))
+                .children(sujet.depots.iter().enumerate().map(|(rang, depot)| {
+                    let cle = depot.cle.clone();
+                    let sujet_cle = sujet.cle.clone();
+                    let nom = if depot.depot.titre.is_empty() {
+                        depot.depot.fil.clone()
+                    } else {
+                        depot.depot.titre.clone()
+                    };
+                    let genre = depot.depot.vues.first().map(|vue| vue.genre);
+                    let etat = sujet.etat_du_depot(&depot.cle);
+                    ListRow::new(format!("version.{}", depot.cle), nom)
+                        .second_line(
+                            div()
+                                .truncate()
+                                .text_size(text::SMALL.0)
+                                .line_height(text::SMALL.1)
+                                .text_color(couleurs.text_secondary)
+                                .child(format!(
+                                    "{}, {}{}",
+                                    depot.depot.fil,
+                                    temps::long(depot.date, maintenant),
+                                    if etat == Etat::Bon { ", bon" } else { "" }
+                                )),
+                        )
+                        .selected(depot.cle == vue.depot.cle)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            // La dernière version est ce qu'on voit sans rien choisir.
+                            if rang == 0 {
+                                this.versions.remove(&sujet_cle);
+                            } else {
+                                this.versions.insert(sujet_cle.clone(), cle.clone());
+                            }
+                            if let Some(genre) = genre {
+                                this.choisir_vue(genre, cx);
+                            }
+                            cx.notify();
+                        }))
+                }))
+                .into_any_element(),
+        )
+    }
+}
+
+fn intitule(texte: impl Into<SharedString>, cx: &Context<Fenetre>) -> AnyElement {
+    div()
+        .text_size(text::SMALL.0)
+        .line_height(text::SMALL.1)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.theme().colors.text_secondary)
+        .child(texte.into())
+        .into_any_element()
+}
+
+fn paragraphe(
+    titre: &'static str,
+    texte: impl Into<SharedString>,
+    cx: &Context<Fenetre>,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(space::XS)
+        .child(intitule(titre, cx))
+        .child(div().child(texte.into()))
+        .into_any_element()
+}
+
+/// Met une image au format PNG, avec une petite version à montrer dans la colonne.
+fn preparer_la_photo(octets: Vec<u8>) -> Result<Photo, String> {
+    let dossier = std::env::temp_dir();
+    // L'image passe par la même lecture que les autres : mêmes formats, mêmes refus.
+    let mut provisoire = dossier.join(format!("calque-photo-{}", std::process::id()));
+    provisoire.set_extension(format!("{:x}", octets.as_ptr() as usize));
+    std::fs::File::create(&provisoire)
+        .and_then(|mut fichier| fichier.write_all(&octets))
+        .map_err(|erreur| erreur.to_string())?;
+    let lecture = images::lire(&provisoire);
+    let _ = std::fs::remove_file(&provisoire);
+    let tailles = match lecture {
+        Lecture::Prete(tailles) => tailles,
+        Lecture::Ratee(erreur) => return Err(erreur.to_string()),
+        Lecture::EnCours => return Err("lecture inachevée".to_string()),
+    };
+    let png = if image::guess_format(&octets).ok() == Some(image::ImageFormat::Png) {
+        octets
+    } else {
+        let mut png = Vec::new();
+        image::load_from_memory(&octets)
+            .and_then(|image| {
+                image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            })
+            .map_err(|erreur| erreur.to_string())?;
+        png
+    };
+    Ok(Photo {
+        png: Arc::new(png),
+        vignette: tailles.vignette(220.).clone(),
+    })
+}

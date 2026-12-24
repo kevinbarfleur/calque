@@ -1,0 +1,101 @@
+{
+  "sujet": "La cabane",
+  "fil": "World",
+  "date": "2026-12-20T10:00:00Z",
+  "titre": "Le plan de la cabane",
+  "change": "Premier plan, avec son échelle.",
+  "a_regarder": [
+    "La porte entre les deux pièces.",
+    "Le trajet, en rouge."
+  ],
+  "vues": [
+    {
+      "vue": "carte",
+      "elements": [
+        {
+          "titre": "Rez-de-chaussée",
+          "fichier": "plan.png",
+          "repere": {
+            "pixel": [
+              0,
+              0
+            ],
+            "metres": [
+              0,
+              0
+            ],
+            "pas": [
+              0.02,
+              0.02
+            ]
+          },
+          "sortes": [
+            {
+              "nom": "Gens",
+              "couleur": "#1f6f8a"
+            },
+            {
+              "nom": "Coffres",
+              "couleur": "#7a4a22"
+            },
+            {
+              "nom": "Secrets",
+              "couleur": "#7b3fa0"
+            }
+          ],
+          "lieux": [
+            {
+              "nom": "Le poêle",
+              "sorte": "Gens",
+              "x": 5,
+              "y": 0,
+              "z": 5,
+              "texte": "Quelqu'un dort devant.\nIl a marché toute la nuit."
+            },
+            {
+              "nom": "Le coffre",
+              "sorte": "Coffres",
+              "x": 16.5,
+              "y": 0.4,
+              "z": 4,
+              "texte": "Il est vide."
+            },
+            {
+              "nom": "La trappe",
+              "sorte": "Secrets",
+              "x": 10.5,
+              "y": 0,
+              "z": 8.6,
+              "texte": "Le plancher sonne creux."
+            },
+            {
+              "nom": "Le jardin",
+              "sorte": "Gens",
+              "x": 16,
+              "y": -0.5,
+              "z": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vue": "dessins",
+      "elements": [
+        {
+          "titre": "Coupe",
+          "fichier": "coupe.png"
+        },
+        {
+          "titre": "Croquis",
+          "fichier": "croquis.png",
+          "texte": "Un essai, à ne pas garder."
+        }
+      ]
+    },
+    {
+      "vue": "fiche",
+      "fichier": "fiche.md"
+    }
+  ]
+}
