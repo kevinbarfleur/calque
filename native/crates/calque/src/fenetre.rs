@@ -443,12 +443,8 @@ impl Fenetre {
             .genres
             .get(&sujet.cle)
             .and_then(|genre| vues.iter().find(|vue| vue.genre == *genre))
-            // Sans choix, la nouveauté d'abord.
-            .or_else(|| {
-                let recente = vues.iter().map(|vue| vue.depot.date).max()?;
-                vues.iter().find(|vue| vue.depot.date == recente)
-            })
-            .copied();
+            .copied()
+            .or_else(|| bibliotheque::a_ouvrir(&vues));
         let rang = choisie.map_or(0, |vue| {
             self.rangs
                 .get(&(sujet.cle.clone(), vue.genre))

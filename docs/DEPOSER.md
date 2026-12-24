@@ -38,6 +38,8 @@ Pour chaque sorte de vue, Calque montre le dépôt le plus récent qui l'apporte
 
 Chaque vue a une sorte (`vue`), et soit un seul élément écrit directement dedans, soit une liste `elements`. Un élément peut avoir un `titre` et un `texte`.
 
+La première vue de la liste est celle qui s'ouvre quand Kévin choisit le sujet.
+
 ### `jouer` : un niveau, joué dans la fenêtre
 
 ```json

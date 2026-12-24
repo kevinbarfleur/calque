@@ -502,6 +502,7 @@ impl Fenetre {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap(space::SM)
                     .pt(space::XS)
                     .child(

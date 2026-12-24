@@ -232,6 +232,8 @@ pub struct Depot {
     pub change: String,
     pub a_regarder: Vec<String>,
     pub vues: Vec<Vue>,
+    /// La vue écrite en premier : c'est elle qui s'ouvre.
+    pub premiere: Option<Genre>,
     /// Absent quand les fichiers ont été posés directement dans le dossier.
     pub paquet: Option<Paquet>,
 }
@@ -280,6 +282,7 @@ impl Depot {
                 Err(probleme) => problemes.push(probleme),
             }
         }
+        let premiere = vues.first().map(|vue| vue.genre);
         vues.sort_by_key(|vue| vue.genre);
         Ok((
             Self {
@@ -290,6 +293,7 @@ impl Depot {
                 change: brut.change.trim().to_string(),
                 a_regarder: brut.a_regarder,
                 vues,
+                premiere,
                 paquet: brut.paquet,
             },
             problemes,
@@ -364,6 +368,7 @@ mod tests {
         assert_eq!(depot.a_regarder, ["La hauteur de la falaise."]);
         let genres: Vec<Genre> = depot.vues.iter().map(|vue| vue.genre).collect();
         assert_eq!(genres, [Genre::Jouer, Genre::Carte, Genre::Fiche]);
+        assert_eq!(depot.premiere, Some(Genre::Fiche), "la première écrite");
         assert_eq!(depot.vues[0].elements[0].programme, ["niveau.exe"]);
         assert_eq!(
             depot.vues[2].elements[0].fichier.as_deref(),

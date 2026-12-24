@@ -143,8 +143,20 @@ impl Sujet {
 
     /// Le genre qui résume le sujet dans la liste.
     pub fn genre(&self) -> Option<Genre> {
-        self.vues(None).first().map(|vue| vue.genre)
+        a_ouvrir(&self.vues(None)).map(|vue| vue.genre)
     }
+}
+
+/// La vue à ouvrir d'abord : la nouveauté, et dedans ce que le fil a écrit en premier.
+pub fn a_ouvrir<'a>(vues: &[VueMontree<'a>]) -> Option<VueMontree<'a>> {
+    let recent = vues
+        .iter()
+        .map(|vue| vue.depot)
+        .max_by_key(|depot| depot.date)?;
+    vues.iter()
+        .find(|vue| vue.depot.cle == recent.cle && Some(vue.genre) == recent.depot.premiere)
+        .or(vues.first())
+        .copied()
 }
 
 /// Tout ce qui a été lu.
@@ -385,6 +397,11 @@ mod tests {
                 (Genre::Carte, "2026-12-25-0900-world"),
                 (Genre::Fiche, "2026-12-24-2000-world"),
             ]
+        );
+        assert_eq!(
+            sujet.genre(),
+            Some(Genre::Carte),
+            "on ouvre ce qui vient d'arriver"
         );
         // Le sujet comme il était la veille.
         let avant = sujet.vues(Some("2026-12-24-2000-world"));

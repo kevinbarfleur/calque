@@ -11,6 +11,7 @@ Le dossier contient un `depot.json` et ses fichiers. Le format est dans DEPOSER.
 programme (docs/DEPOSER.md dans le dépôt de Calque).
 """
 
+import concurrent.futures
 import datetime
 import json
 import os
@@ -176,6 +177,14 @@ def lire_date(texte):
     return (date if date.tzinfo else date.replace(tzinfo=datetime.timezone.utc)).astimezone(datetime.timezone.utc)
 
 
+def copier(noms, source, cible):
+    """Copie des fichiers, plusieurs à la fois : le dossier partagé répond lentement à chacun."""
+    for dossier in {(cible / nom).parent for nom in noms}:
+        dossier.mkdir(parents=True, exist_ok=True)
+    with concurrent.futures.ThreadPoolExecutor(16) as equipe:
+        list(equipe.map(lambda nom: shutil.copyfile(source / nom, cible / nom), noms))
+
+
 def deposer(dossier):
     depot, erreurs, remarques = verifier(dossier)
     for remarque in remarques:
@@ -193,10 +202,7 @@ def deposer(dossier):
     if not fils.is_file() or depot["fil"] not in json.loads(fils.read_text(encoding="utf-8")):
         print(f"À savoir : le fil « {depot['fil']} » n'est pas dans fils.json. Dis-le à Tools.")
 
-    for fichier in fichiers_de(dossier):
-        if fichier != "depot.json":
-            (cible / fichier).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(dossier / fichier, cible / fichier)
+    copier([nom for nom in fichiers_de(dossier) if nom != "depot.json"], dossier, cible)
     # En dernier : tant qu'il n'est pas là, Calque ne montre pas le dépôt.
     cible.mkdir(parents=True, exist_ok=True)
     (cible / "depot.json").write_text(json.dumps(depot, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -213,24 +219,27 @@ def emballer(depot):
     if envoi.exists():
         shutil.rmtree(envoi)
     envoi.mkdir(parents=True)
-    deplie = 0
-    with tempfile.TemporaryFile() as paquet:
-        with zipfile.ZipFile(paquet, "w", zipfile.ZIP_DEFLATED) as zip_:
-            for nom in fichiers_de(depot):
-                if nom != "depot.json":
-                    serre = pathlib.PurePosixPath(nom).suffix.lower() in SERRES
-                    zip_.write(depot / nom, nom, zipfile.ZIP_STORED if serre else zipfile.ZIP_DEFLATED)
-                    deplie += (depot / nom).stat().st_size
-        octets, morceaux = paquet.seek(0, os.SEEK_END), 0
-        paquet.seek(0)
-        while bloc := paquet.read(MORCEAU):
-            morceaux += 1
-            (envoi / f"paquet.zip.{morceaux:03}").write_bytes(bloc)
     description = json.loads((depot / "depot.json").read_text(encoding="utf-8"))
-    description["paquet"] = {"morceaux": morceaux, "octets": octets, "deplie": deplie}
+    noms = [nom for nom in fichiers_de(depot) if nom != "depot.json"]
+    morceaux = []
+    if noms:
+        with tempfile.TemporaryDirectory() as ici:
+            ici = pathlib.Path(ici)
+            copier(noms, depot, ici / "depot")
+            with zipfile.ZipFile(ici / "paquet.zip", "w") as paquet:
+                for nom in noms:
+                    serre = pathlib.PurePosixPath(nom).suffix.lower() in SERRES
+                    paquet.write(ici / "depot" / nom, nom, zipfile.ZIP_STORED if serre else zipfile.ZIP_DEFLATED)
+                deplie = sum(fichier.file_size for fichier in paquet.infolist())
+            with open(ici / "paquet.zip", "rb") as entier:
+                while bloc := entier.read(MORCEAU):
+                    morceaux.append(envoi / f"paquet.zip.{len(morceaux) + 1:03}")
+                    morceaux[-1].write_bytes(bloc)
+                octets = entier.tell()
+        description["paquet"] = {"morceaux": len(morceaux), "octets": octets, "deplie": deplie}
     (envoi / "depot.json").write_text(json.dumps(description, ensure_ascii=False, indent=1), encoding="utf-8")
     # `depot.json` part en dernier : tant qu'il n'est pas là, Calque ne montre pas le dépôt.
-    return [envoi / f"paquet.zip.{rang:03}" for rang in range(1, morceaux + 1)] + [envoi / "depot.json"]
+    return morceaux + [envoi / "depot.json"]
 
 
 def reste():
