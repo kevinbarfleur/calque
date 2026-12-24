@@ -8,7 +8,6 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 mod apparence;
-mod assemblage;
 mod bibliotheque;
 mod depot;
 mod fenetre;
@@ -16,6 +15,7 @@ mod images;
 mod jeu;
 mod journal;
 mod lien;
+mod paquet;
 mod reglages;
 mod retours;
 mod systeme;

@@ -7,16 +7,34 @@
   "vues": [
     {
       "vue": "jouer",
-      "programme": "%GODOT%",
-      "projet": "niveau",
-      "arguments": [
-        "--rendering-driver",
-        "opengl3_angle",
-        "--",
-        "--lieu",
-        "cabane"
-      ],
-      "texte": "Un niveau minuscule."
+      "elements": [
+        {
+          "titre": "La cabane",
+          "programme": "Cabane.exe",
+          "arguments": [
+            "--rendering-driver",
+            "opengl3_angle",
+            "--",
+            "--lieu",
+            "cabane"
+          ],
+          "texte": "Un niveau minuscule."
+        },
+        {
+          "titre": "Avec Direct3D 12",
+          "programme": "Cabane.exe",
+          "arguments": [
+            "--rendering-method",
+            "forward_plus",
+            "--rendering-driver",
+            "d3d12",
+            "--",
+            "--lieu",
+            "cabane"
+          ],
+          "texte": "Le même niveau, dessiné comme les vrais."
+        }
+      ]
     }
   ]
 }

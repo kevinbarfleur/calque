@@ -14,7 +14,10 @@ C'est une application Windows, en Rust avec GPUI, dans un seul fichier : `Calque
 | `native/crates/live/` | Un programme Godot qui tourne dans la fenêtre. |
 | `native/crates/ui/` | Les boutons, les listes, les couleurs et les polices, repris de Hideout. En anglais, comme là-bas. |
 | `native/shaders/` | Les programmes graphiques déjà compilés, pour fabriquer Calque sans Windows. |
-| `branding/` | L'icône. |
+| `native/webview2/` | De quoi joindre le moteur de pages de Windows, pour montrer une page, un film ou une musique dans la fenêtre. |
+| `godot/calque.gd` | À ajouter à un niveau : la carte montre où est le joueur, et peut l'emmener ailleurs. |
+| `outils/deposer.py` | Vérifie et range ce qu'un fil livre. |
+| `branding/` | L'icône, et ce qui a mené à elle. |
 | `essais/` | Une petite bibliothèque de livrables, un niveau minuscule, et l'essai qui tourne sur la machine de GitHub. |
 | `docs/DEPOSER.md` | Comment un fil dépose un livrable, et où il lit les avis. |
 | `livrables/` | Les livrables eux-mêmes, sur l'ordinateur de Kévin. Jamais dans Git. |

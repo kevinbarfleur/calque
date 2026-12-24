@@ -9,8 +9,8 @@ Calque est l'application où Kévin essaie ce que les fils livrent et donne son 
    ```
    python3 /mnt/project-files/calque/deposer.py <ton dossier>
    ```
-   Le programme vérifie tout, coupe les fichiers de plus de 24 Mo en morceaux, et range le dépôt dans `/mnt/project-files/calque/livrables/<sujet>/<date>-<fil>/`. S'il manque quelque chose, il le dit et ne dépose rien.
-3. **Prévenir le fil Tools**, avec le chemin qu'il affiche. Tools le copie sur l'ordinateur de Kévin. Calque le montre dans les deux secondes, sans redémarrer.
+   Le programme vérifie tout, puis range le dépôt dans `/mnt/project-files/calque/livrables/<sujet>/<date>-<fil>/`. S'il manque quelque chose, il le dit et ne dépose rien.
+3. **Prévenir le fil Tools**, avec le chemin qu'il affiche. Tools l'envoie sur l'ordinateur de Kévin, quel que soit le nombre de fichiers. Calque le montre dans les deux secondes, sans redémarrer.
 
 Dans ta réponse à Kévin, une ligne suffit : « La nouvelle Aubépine est dans Calque. »
 
@@ -56,7 +56,7 @@ Calque lance `programme --wid <fenêtre> --windowed --resolution <L>x<H> --print
 - Échap rend la souris au lieu de quitter ; un clic la reprend. Maj + Échap appartient à Calque.
 - Pas d'écran de chargement figé : si l'ouverture dure plus de deux secondes, montrer que ça avance.
 
-**Pour que la carte et le niveau se parlent**, ajoute [`calque.gd`](../godot/calque.gd) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et Kévin peut s'y faire emmener d'un clic. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes.
+**Pour que la carte et le niveau se parlent**, ajoute `calque.gd` (à côté de ce guide dans `/mnt/project-files/calque/`, ou dans [`godot/`](../godot/calque.gd)) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et le bouton « Y aller » de chaque lieu l'y emmène. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes.
 
 ### `carte` : des plans vus de haut
 
@@ -69,10 +69,10 @@ Calque lance `programme --wid <fenêtre> --windowed --resolution <L>x<H> --print
     "lieux": [ { "nom": "Le puits", "sorte": "Combats", "x": 100, "y": 25, "z": -72, "texte": "Ce qu'on y voit.\nPourquoi c'est là." } ] } ] }
 ```
 
-- Un élément par étage, du plus haut au plus bas.
+- Un élément par étage, dans l'ordre des hauteurs. Mets `"en_premier": true` sur celui à montrer à l'ouverture ; sinon, c'est le premier.
 - `repere` donne l'échelle : la position en mètres (`x`, `z`) d'un pixel connu, et ce que vaut un pixel vers la droite, puis vers le bas. Avec lui, on change d'étage sans perdre l'endroit qu'on regarde.
 - `hauteurs` : entre quelles hauteurs se trouve l'étage. Calque ouvre la carte à l'étage où est le joueur.
-- `lieux` : en mètres (`x`, `y` la hauteur, `z`), ou en pixels de l'image (`"pixel": [40, 50]`). La première ligne du texte se lit en premier, les suivantes en plus petit.
+- `lieux` : en mètres (`x`, `y` la hauteur, `z`), ou en pixels de l'image (`"pixel": [40, 50]`). « Y aller » a besoin des mètres. La première ligne du texte se lit en premier, les suivantes en plus petit.
 - `sortes` : la légende, dans l'ordre voulu. Un clic cache ou montre une sorte. Sans couleur, Calque en choisit une.
 - Donne une image sans les noms : c'est Calque qui les écrit.
 

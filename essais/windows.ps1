@@ -6,7 +6,6 @@ Ne jamais le lancer sur l'ordinateur de Kévin : il prend la souris et le clavie
 #>
 param(
     [Parameter(Mandatory)] [string] $Programme,
-    [Parameter(Mandatory)] [string] $Godot,
     [string] $Sortie = 'sortie'
 )
 $ErrorActionPreference = 'Stop'
@@ -15,11 +14,17 @@ if (-not $env:GITHUB_ACTIONS) { throw "Cet essai prend la souris et le clavier :
 New-Item -ItemType Directory -Force $Sortie | Out-Null
 $Sortie = (Resolve-Path $Sortie).Path
 $Programme = (Resolve-Path $Programme).Path
-$env:GODOT = (Resolve-Path $Godot).Path
 $env:CALQUE_PROFIL = Join-Path $Sortie 'profil'
 $livrables = Join-Path $Sortie 'livrables'
-Copy-Item -Recurse "$PSScriptRoot\livrables" $livrables
-Copy-Item -Recurse "$PSScriptRoot\niveau" "$livrables\cabane\2026-12-21-0900-levels\niveau"
+# Les livrables arrivent en paquets, comme ceux que les fils envoient. Celui du niveau, plus gros que ce
+# que le chemin accepte d'un coup, est en plusieurs morceaux.
+$env:CALQUE_LIVRABLES = Join-Path $Sortie 'fils\livrables'
+Copy-Item -Recurse "$PSScriptRoot\livrables" (New-Item -ItemType Directory (Split-Path $env:CALQUE_LIVRABLES))
+$env:PYTHONUTF8 = 1
+python "$PSScriptRoot\..\outils\deposer.py" --reste | Out-Null
+Copy-Item -Recurse (Join-Path $Sortie 'fils\envois') $livrables
+Copy-Item "$PSScriptRoot\livrables\fils.json" $livrables
+$paquets = @(Get-ChildItem -Recurse $livrables -Filter 'paquet.zip.*').Count
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @'
@@ -131,6 +136,7 @@ $fenetre = Attendre { [Win]::Fenetres($calque.Id) | Where-Object { [Win]::IsWind
 Verifier "la fenêtre s'ouvre" ([bool]$fenetre) ("en {0:0.0} s" -f ((Get-Date) - $avant).TotalSeconds)
 if (-not $fenetre) { Photo 'rien'; Get-Content "$env:CALQUE_PROFIL\journal.txt" -ErrorAction SilentlyContinue | Out-Host; exit 1 }
 [Win]::SetForegroundWindow($fenetre) | Out-Null
+Verifier 'les paquets se rangent' ([bool](Attendre { -not (Get-ChildItem -Recurse $livrables -Filter 'paquet.zip.*') } 30)) ("{0} morceaux, {1:0.0} s après le lancement" -f $paquets, ((Get-Date) - $avant).TotalSeconds)
 Start-Sleep 3
 Photo 'carte'
 Noms 'noms.txt'
@@ -172,7 +178,7 @@ Cliquer 'Carte'
 Cliquer 'Le coffre'; Start-Sleep 1; Photo 'lieu'
 $debut = Get-Date
 Cliquer 'Y aller'
-$jeu = Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object Name -like 'Godot*' | Select-Object -First 1 } 15
+$jeu = Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object Name -eq 'Cabane.exe' | Select-Object -First 1 } 15
 Verifier 'le niveau se lance' ([bool]$jeu) $(if ($jeu) { $jeu.CommandLine })
 if ($jeu) {
     $vue = Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } 60
@@ -242,6 +248,20 @@ if ($retour) {
 $colle = [System.Windows.Forms.Clipboard]::GetText()
 Verifier 'le message est prêt à coller' ($colle -like 'Les colonnes sont trop hautes.*Depuis Calque*') "`n$colle"
 
+# --- Le même niveau, dessiné comme les vrais. La machine de GitHub n'a pas de carte graphique : c'est lent,
+# et un échec ici ne dit rien de l'ordinateur de Kévin.
+if ($jeu) {
+    Cliquer 'Jouer' 'RadioButton'; Cliquer 'Avec Direct3D 12'; Start-Sleep 1; Photo 'choisir-direct3d'
+    Cliquer 'Jouer' 'Button'
+    $jeu2 = Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object { $_.Name -eq 'Cabane.exe' -and $_.ProcessId -ne $jeu.ProcessId } | Select-Object -First 1 } 15
+    if ($jeu2) {
+        $vue2 = Attendre { [Win]::Fenetres($jeu2.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } 40
+        Start-Sleep 6; Photo 'direct3d'
+        Dire "pour information : Direct3D 12, fenêtre $([bool]$vue2)"
+        $jeu = $jeu2
+    } else { Dire 'pour information : le niveau en Direct3D 12 ne s''est pas lancé' }
+}
+
 # --- L'arrêt : le niveau ne survit pas à Calque
 if ($jeu) {
     $calque.CloseMainWindow() | Out-Null
@@ -252,6 +272,6 @@ if ($jeu) {
 if (-not $calque.HasExited) { $calque.Kill() }
 Verifier 'Calque retient sa fenêtre' (Test-Path "$env:CALQUE_PROFIL\reglages.json")
 Copy-Item "$env:CALQUE_PROFIL\*" $Sortie -ErrorAction SilentlyContinue
-Remove-Item -Recurse -Force $livrables, $env:CALQUE_PROFIL -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force $livrables, (Join-Path $Sortie 'fils'), $env:CALQUE_PROFIL -ErrorAction SilentlyContinue
 Dire "$rates essai(s) raté(s)"
 exit $rates

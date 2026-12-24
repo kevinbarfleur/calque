@@ -212,14 +212,14 @@ pub struct Vue {
     pub elements: Vec<Element>,
 }
 
-/// Un fichier trop gros pour voyager d'un seul tenant : ses morceaux s'appellent
-/// `<fichier>.001`, `<fichier>.002`…
+/// Le paquet dans lequel les fichiers du dépôt sont arrivés : un zip coupé en morceaux,
+/// `paquet.zip.001`, `paquet.zip.002`…
 #[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct GrosFichier {
-    pub fichier: String,
+pub struct Paquet {
     pub morceaux: u32,
+    /// La taille du zip, puis celle de ce qu'il contient.
     pub octets: u64,
-    pub sha256: String,
+    pub deplie: u64,
 }
 
 /// Un dépôt, comme son fichier le décrit.
@@ -232,7 +232,8 @@ pub struct Depot {
     pub change: String,
     pub a_regarder: Vec<String>,
     pub vues: Vec<Vue>,
-    pub gros_fichiers: Vec<GrosFichier>,
+    /// Absent quand les fichiers ont été posés directement dans le dossier.
+    pub paquet: Option<Paquet>,
 }
 
 #[derive(Deserialize)]
@@ -250,7 +251,7 @@ struct DepotBrut {
     #[serde(default)]
     vues: Vec<serde_json::Value>,
     #[serde(default)]
-    gros_fichiers: Vec<GrosFichier>,
+    paquet: Option<Paquet>,
 }
 
 #[derive(Deserialize)]
@@ -289,7 +290,7 @@ impl Depot {
                 change: brut.change.trim().to_string(),
                 a_regarder: brut.a_regarder,
                 vues,
-                gros_fichiers: brut.gros_fichiers,
+                paquet: brut.paquet,
             },
             problemes,
         ))

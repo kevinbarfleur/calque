@@ -28,9 +28,6 @@ impl Fenetre {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if let Some(attente) = self.en_route(vue) {
-            return self.a_ouvrir(vue, element, Some(attente), cx);
-        }
         let present = element
             .fichier
             .as_ref()

@@ -1,11 +1,11 @@
 //! Les autres vues : le niveau jouable, la fiche, le programme. Et ce que le centre dit quand il n'a
 //! rien à montrer. Les pages, les films et la musique sont dans `pages`.
 
-use super::{Fenetre, Montre, Recollage};
-use crate::assemblage;
+use super::{Depliage, Fenetre, Montre};
 use crate::bibliotheque::{Bibliotheque, VueMontree};
 use crate::depot::{Element, Genre};
 use crate::images::Lecture;
+use crate::paquet;
 use crate::systeme;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -14,6 +14,7 @@ use gpui_kit::{
     StyledImage as _, Window, canvas, div, img, px,
 };
 use live::{Keyboard, State};
+use std::sync::atomic::Ordering;
 use ui::markdown::ChatMarkdown;
 use ui::tokens::{radius, space, text};
 use ui::{
@@ -42,6 +43,9 @@ impl Fenetre {
                 .map(SharedString::from);
             return self.note("Ce dépôt ne contient rien à montrer.", problemes, cx);
         };
+        if let Some((titre, detail)) = self.en_route(vue) {
+            return self.note(titre, Some(detail), cx);
+        }
         if vue.genre.est_une_image() {
             return self.vue_planche(montre, vue, window, cx);
         }
@@ -198,39 +202,32 @@ impl Fenetre {
             .into_any_element()
     }
 
-    /// Où en sont les gros fichiers du dépôt, tant qu'ils ne sont pas tous là.
-    pub(super) fn en_route(&self, vue: VueMontree) -> Option<SharedString> {
-        for gros in &vue.depot.depot.gros_fichiers {
-            match self.recollages.get(&vue.depot.dossier.join(&gros.fichier)) {
-                Some(Recollage::Rate(erreur)) => return Some(erreur.clone()),
-                Some(recollage) => {
-                    let part = recollage.pour_cent().unwrap_or(0);
-                    return Some(format!("Tout est arrivé. Calque le prépare : {part} %.").into());
-                }
-                None => {}
+    /// Où en est le paquet du dépôt, tant que ses fichiers ne sont pas tous à leur place.
+    fn en_route(&self, vue: VueMontree) -> Option<(&'static str, SharedString)> {
+        const ARRIVE: &str = "Ce livrable est arrivé, Calque le range";
+        let paquet = vue.depot.depot.paquet.as_ref()?;
+        Some(match self.depliages.get(&vue.depot.dossier) {
+            Some(Depliage::Rate(erreur)) => ("Ce livrable n'a pas pu être rangé", erreur.clone()),
+            Some(Depliage::EnCours { fait, total }) => {
+                let part = fait.load(Ordering::Relaxed) * 100 / (*total).max(1);
+                (ARRIVE, format!("{} %", part.min(100)).into())
             }
-            if let assemblage::Etat::EnRoute { arrives } =
-                assemblage::etat(&vue.depot.dossier, gros)
-            {
-                return Some(
-                    format!(
-                        "C'est encore en route : {arrives} morceaux arrivés sur {}.",
-                        gros.morceaux
-                    )
-                    .into(),
-                );
-            }
-        }
-        None
+            None => match paquet::etat(&vue.depot.dossier, paquet) {
+                paquet::Etat::Deplie => return None,
+                paquet::Etat::ADeplier => (ARRIVE, SharedString::default()),
+                paquet::Etat::EnRoute { arrives } => (
+                    "Ce livrable est encore en route",
+                    format!("{arrives} morceaux arrivés sur {}.", paquet.morceaux).into(),
+                ),
+            },
+        })
     }
 
     /// Pourquoi l'élément ne peut pas être lancé, s'il ne peut pas l'être.
     fn empechement(&self, vue: VueMontree, element: &Element) -> Option<SharedString> {
-        self.en_route(vue).or_else(|| {
-            systeme::trouver_programme(&vue.depot.dossier, &element.programme)
-                .is_none()
-                .then(|| "Le programme n'est pas encore sur cet ordinateur.".into())
-        })
+        systeme::trouver_programme(&vue.depot.dossier, &element.programme)
+            .is_none()
+            .then(|| "Le programme n'est pas encore sur cet ordinateur.".into())
     }
 
     /// L'image montrée derrière le bouton « Jouer ».

@@ -22,11 +22,11 @@ log = "0.4"
 raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Les gros fichiers arrivent en morceaux : leur empreinte dit s'ils sont entiers.
-sha2 = "0.10"
 smallvec = "1"
 # Les boutons, les listes, les couleurs et les polices, repris de Hideout.
 ui = { path = "../ui" }
+# Un dépôt arrive en un seul paquet.
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
 # Le moteur de pages de Windows, pour montrer une page, un film ou une musique.

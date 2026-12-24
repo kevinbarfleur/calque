@@ -3,8 +3,8 @@
 
     python3 deposer.py <dossier>            vérifie le dossier et le range parmi les livrables
     python3 deposer.py --verifier <dossier> vérifie seulement
-    python3 deposer.py --reste              ce qui n'est pas encore sur l'ordinateur de Kévin,
-                                            prêt à donner à device_commit_files
+    python3 deposer.py --reste              prépare ce qui n'est pas encore sur l'ordinateur de
+                                            Kévin, prêt à donner à device_commit_files
     python3 deposer.py --fait <dépôt>…      ces dépôts y sont
 
 Le dossier contient un `depot.json` et ses fichiers. Le format est dans DEPOSER.md, à côté de ce
@@ -12,16 +12,19 @@ programme (docs/DEPOSER.md dans le dépôt de Calque).
 """
 
 import datetime
-import hashlib
 import json
 import os
 import pathlib
 import re
 import shutil
 import sys
+import tempfile
 import unicodedata
+import zipfile
 
 LIVRABLES = pathlib.Path(os.environ.get("CALQUE_LIVRABLES", "/mnt/project-files/calque/livrables"))
+# Les paquets prêts à partir, à côté des livrables.
+ENVOIS = LIVRABLES.with_name("envois")
 SUR_LE_PC = "C:\\Users\\kbarf\\Documents\\GitHub\\calque\\livrables"
 VUES = ("jouer", "carte", "dessins", "fiche", "page", "film", "musique", "programme")
 IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
@@ -33,6 +36,8 @@ SORTES = {
     "film": (".mp4", ".webm"),
     "musique": (".mp3", ".ogg", ".wav", ".m4a", ".flac"),
 }
+# Déjà compressés : les compresser encore ne ferait que perdre du temps.
+SERRES = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp3", ".ogg", ".m4a", ".flac", ".mp4", ".webm", ".zip", ".woff2")
 # Le chemin vers l'ordinateur de Kévin refuse les fichiers de plus de 25 Mo.
 MORCEAU = 24_000_000
 # Ce qu'un seul envoi accepte.
@@ -171,29 +176,6 @@ def lire_date(texte):
     return (date if date.tzinfo else date.replace(tzinfo=datetime.timezone.utc)).astimezone(datetime.timezone.utc)
 
 
-def empreinte(chemin):
-    somme = hashlib.sha256()
-    with open(chemin, "rb") as entree:
-        while bloc := entree.read(1 << 20):
-            somme.update(bloc)
-    return somme.hexdigest()
-
-
-def copier(source, cible):
-    """Copie un fichier, ou ses morceaux s'il est gros. Rend sa ligne dans `gros_fichiers`."""
-    cible.parent.mkdir(parents=True, exist_ok=True)
-    octets = source.stat().st_size
-    if octets <= MORCEAU:
-        shutil.copyfile(source, cible)
-        return None
-    morceaux = 0
-    with open(source, "rb") as entree:
-        while bloc := entree.read(MORCEAU):
-            morceaux += 1
-            cible.with_name(f"{cible.name}.{morceaux:03}").write_bytes(bloc)
-    return {"morceaux": morceaux, "octets": octets, "sha256": empreinte(source)}
-
-
 def deposer(dossier):
     depot, erreurs, remarques = verifier(dossier)
     for remarque in remarques:
@@ -211,13 +193,10 @@ def deposer(dossier):
     if not fils.is_file() or depot["fil"] not in json.loads(fils.read_text(encoding="utf-8")):
         print(f"À savoir : le fil « {depot['fil']} » n'est pas dans fils.json. Dis-le à Tools.")
 
-    gros = []
     for fichier in fichiers_de(dossier):
         if fichier != "depot.json":
-            coupe = copier(dossier / fichier, cible / fichier)
-            if coupe:
-                gros.append({"fichier": fichier, **coupe})
-    depot["gros_fichiers"] = gros
+            (cible / fichier).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(dossier / fichier, cible / fichier)
     # En dernier : tant qu'il n'est pas là, Calque ne montre pas le dépôt.
     cible.mkdir(parents=True, exist_ok=True)
     (cible / "depot.json").write_text(json.dumps(depot, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -227,22 +206,47 @@ def deposer(dossier):
     print("Préviens le fil Tools avec ce chemin : il le copie sur l'ordinateur de Kévin.")
 
 
+def emballer(depot):
+    """Met un dépôt en paquet : un zip coupé en morceaux, et sa description à part. Calque le déplie
+    en arrivant. Un livrable de cinq cents fichiers voyage ainsi en deux ou trois."""
+    envoi = ENVOIS / depot.relative_to(LIVRABLES)
+    if envoi.exists():
+        shutil.rmtree(envoi)
+    envoi.mkdir(parents=True)
+    deplie = 0
+    with tempfile.TemporaryFile() as paquet:
+        with zipfile.ZipFile(paquet, "w", zipfile.ZIP_DEFLATED) as zip_:
+            for nom in fichiers_de(depot):
+                if nom != "depot.json":
+                    serre = pathlib.PurePosixPath(nom).suffix.lower() in SERRES
+                    zip_.write(depot / nom, nom, zipfile.ZIP_STORED if serre else zipfile.ZIP_DEFLATED)
+                    deplie += (depot / nom).stat().st_size
+        octets, morceaux = paquet.seek(0, os.SEEK_END), 0
+        paquet.seek(0)
+        while bloc := paquet.read(MORCEAU):
+            morceaux += 1
+            (envoi / f"paquet.zip.{morceaux:03}").write_bytes(bloc)
+    description = json.loads((depot / "depot.json").read_text(encoding="utf-8"))
+    description["paquet"] = {"morceaux": morceaux, "octets": octets, "deplie": deplie}
+    (envoi / "depot.json").write_text(json.dumps(description, ensure_ascii=False, indent=1), encoding="utf-8")
+    # `depot.json` part en dernier : tant qu'il n'est pas là, Calque ne montre pas le dépôt.
+    return [envoi / f"paquet.zip.{rang:03}" for rang in range(1, morceaux + 1)] + [envoi / "depot.json"]
+
+
 def reste():
-    """Les dépôts pas encore copiés, en envois prêts à faire. `depot.json` part toujours en dernier."""
+    """Les dépôts pas encore copiés, en envois prêts à faire."""
     envois, total = [[]], 0
     fils = LIVRABLES / "fils.json"
-    a_envoyer = [fils] if fils.is_file() else []
+    a_envoyer = [(fils, fils.name)] if fils.is_file() else []
     for fichier in sorted(LIVRABLES.glob("*/*/depot.json")):
-        depot = fichier.parent
-        if not (depot / MARQUE).exists():
-            a_envoyer += [depot / f for f in fichiers_de(depot) if f != "depot.json"] + [fichier]
-    for chemin in a_envoyer:
+        if not (fichier.parent / MARQUE).exists():
+            a_envoyer += [(c, c.relative_to(ENVOIS).as_posix()) for c in emballer(fichier.parent)]
+    for chemin, nom in a_envoyer:
         octets = chemin.stat().st_size
         if len(envois[-1]) == FICHIERS_PAR_ENVOI or (envois[-1] and total + octets > OCTETS_PAR_ENVOI):
             envois.append([])
             total = 0
-        relatif = chemin.relative_to(LIVRABLES).as_posix().replace("/", "\\")
-        envois[-1].append({"stagedPath": str(chemin), "devicePath": f"{SUR_LE_PC}\\{relatif}"})
+        envois[-1].append({"stagedPath": str(chemin), "devicePath": SUR_LE_PC + "\\" + nom.replace("/", "\\")})
         total += octets
     for rang, envoi in enumerate(envois, 1):
         print(f"# envoi {rang} sur {len(envois)} : {len(envoi)} fichiers")
@@ -254,9 +258,10 @@ def main():
     if mots == ["--reste"]:
         reste()
     elif len(mots) > 1 and mots[0] == "--fait":
-        for depot in mots[1:]:
+        for depot in map(pathlib.Path, mots[1:]):
             maintenant = datetime.datetime.now(datetime.timezone.utc)
-            (pathlib.Path(depot) / MARQUE).write_text(maintenant.isoformat(), encoding="utf-8")
+            (depot / MARQUE).write_text(maintenant.isoformat(), encoding="utf-8")
+            shutil.rmtree(ENVOIS / depot.resolve().relative_to(LIVRABLES.resolve()), ignore_errors=True)
     elif len(mots) == 2 and mots[0] == "--verifier":
         _, erreurs, remarques = verifier(pathlib.Path(mots[1]))
         for remarque in remarques:

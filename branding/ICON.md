@@ -7,7 +7,7 @@ Validated by the person on 20 December 2026, without the motion stroke.
 
 Calque is where agents make the places of a game in layers (stages, versions), and where the person looks, compares and judges.
 The person asked for a succession of tracing sheets, in blacks and dark greys on a light theme and inverted on a dark one.
-The first version (geometric sheets with a registration cross at their core, `icon-studies/geometric/`) was rejected: the centred cross read as a rifle sight, and the drawing was not beautiful.
+The first version (geometric sheets with a registration cross at their core) was rejected: the centred cross read as a rifle sight, and the drawing was not beautiful.
 The reference given for the expected quality is Hideout's icon, the Drawn expression of Between frames in Kevin's icon collection: a hand-drawn line, few large shapes, a value progression that ends on the lightest shape, and one gesture.
 
 ## The drawing
@@ -24,7 +24,7 @@ Its generator (`icon/drawing.mjs`) was rewritten for Calque from what Hideout's 
 
 `icon/make.mjs` draws both themes and writes `icon.svg` (light theme) and `icon-dark-theme.svg` (dark theme); never edit those two by hand.
 The drawing is deterministic: each sheet has a seed, and the same seed gives the same hand.
-The desktop crate's `build.rs` compiles both into the executable; the application shows the one of Windows' taskbar theme (`theme_icon.rs`).
+The application's `build.rs` compiles both into the executable, which shows the one of Windows' taskbar theme (`choisir_l_icone`, in `native/crates/calque/src/systeme.rs`).
 
 ## Palette
 
@@ -33,7 +33,9 @@ Light theme: tile `#E8E8E9`; sheets `#B4B6B8`, `#76797C`, `#2A2B2E`, darkening t
 Dark theme: tile `#202124`; sheets `#5A5C60`, `#9A9C9F`, `#F3F3F0`, lightening toward the newest; outlines `#111214`.
 The newer sheets are drawn at 84 % opacity.
 
-## Studies (`icon-studies/drawn/`)
+## Studies
+
+The boards themselves are in the history: `git ls-tree -r a121f9a --name-only branding`.
 
 - Round 1: a succession of sheets against a tracing sheet laid over a shape. The second read only as two overlapping squares.
 - Round 2: the hand made livelier (offset fill, overshooting strokes) and three layouts; beside Hideout, the plain stack stayed static, close to the generic layers symbol.
@@ -42,7 +44,7 @@ The newer sheets are drawn at 84 % opacity.
 - Round 5: the chosen layout without the stroke, with it, and with an onion-skin echo of the newest sheet (a doubled outline that blurs the image).
   The agent first installed the version with the stroke; the person chose the one without it, the first rows of that board.
 
-## Observed at real sizes (`icon-studies/drawn/chosen.png`)
+## Observed at real sizes
 
 - 256 to 48 px: three sheets, the value progression, the newest turned.
 - 32 and 24 px (taskbar): three stepped sheets, the newest the most contrasted.

@@ -17,11 +17,11 @@ mod vues;
 
 use crate::Demandes;
 use crate::apparence;
-use crate::assemblage;
 use crate::bibliotheque::{self, Bibliotheque, Sujet, VueMontree};
 use crate::depot::Genre;
 use crate::images::{self, Images, Lecture};
 use crate::jeu::{Cible, Jeu};
+use crate::paquet;
 use crate::reglages::{self, Cadre};
 use crate::systeme;
 use crate::web::Web;
@@ -40,7 +40,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
 use std::time::Duration;
 use ui::tokens::{space, text};
 use ui::{ActiveTheme as _, IconButton, IconName, Segment, Segmented};
@@ -88,8 +88,8 @@ struct Photo {
     vignette: Arc<gpui_kit::RenderImage>,
 }
 
-/// Un gros fichier en train d'être recollé, ou qui n'a pas pu l'être.
-enum Recollage {
+/// Un paquet en train d'être déplié, ou qui n'a pas pu l'être.
+enum Depliage {
     EnCours { fait: Arc<AtomicU64>, total: u64 },
     Rate(SharedString),
 }
@@ -133,7 +133,8 @@ pub struct Fenetre {
     web: Option<Web>,
     /// Un lancement demandé en ligne de commande, tant qu'il n'a pas eu lieu.
     a_jouer: bool,
-    recollages: HashMap<PathBuf, Recollage>,
+    /// Les paquets qu'on déplie, par dossier de dépôt.
+    depliages: HashMap<PathBuf, Depliage>,
 }
 
 /// Un avis pas encore envoyé.
@@ -296,7 +297,7 @@ impl Fenetre {
             erreur_du_jeu: None,
             web: None,
             a_jouer: demandes.jouer,
-            recollages: HashMap::new(),
+            depliages: HashMap::new(),
         };
         log::info!("livrables : {}", this.racine.display());
         this.relire(window, cx);
@@ -361,59 +362,61 @@ impl Fenetre {
                 .min_by_key(|sujet| sujet.etat())
                 .map(|sujet| sujet.cle.clone());
         }
-        self.recoller(cx);
+        self.deplier(cx);
         if std::mem::take(&mut self.a_jouer) {
             self.jouer(window, cx);
         }
         cx.notify();
     }
 
-    /// Recolle les gros fichiers dont tous les morceaux sont arrivés.
-    fn recoller(&mut self, cx: &mut Context<Self>) {
+    /// Déplie les paquets arrivés en entier.
+    fn deplier(&mut self, cx: &mut Context<Self>) {
         let biblio = self.biblio.clone();
         for depot in biblio.sujets.iter().flat_map(|sujet| &sujet.depots) {
-            for gros in &depot.depot.gros_fichiers {
-                let entier = depot.dossier.join(&gros.fichier);
-                if !bibliotheque::reste_dans_le_depot(&gros.fichier)
-                    || self.recollages.contains_key(&entier)
-                    || assemblage::etat(&depot.dossier, gros) != assemblage::Etat::ARecoller
-                {
-                    continue;
-                }
-                let fait = Arc::new(AtomicU64::new(0));
-                self.recollages.insert(
-                    entier.clone(),
-                    Recollage::EnCours {
-                        fait: fait.clone(),
-                        total: gros.octets,
-                    },
-                );
-                let (dossier, gros) = (depot.dossier.clone(), gros.clone());
-                let travail = cx
-                    .background_executor()
-                    .spawn(async move { assemblage::recoller(&dossier, &gros, &fait) });
-                cx.spawn(async move |this, cx| {
-                    let resultat = travail.await;
-                    let _ = this.update(cx, |this, cx| {
-                        match resultat {
-                            Ok(()) => {
-                                log::info!("recollé : {}", entier.display());
-                                this.recollages.remove(&entier);
-                            }
-                            Err(erreur) => {
-                                log::error!("{erreur}");
-                                this.recollages
-                                    .insert(entier, Recollage::Rate(erreur.into()));
-                            }
-                        }
-                        cx.notify();
-                    });
-                })
-                .detach();
+            let Some(paquet) = &depot.depot.paquet else {
+                continue;
+            };
+            if self.depliages.contains_key(&depot.dossier)
+                || paquet::etat(&depot.dossier, paquet) != paquet::Etat::ADeplier
+            {
+                continue;
             }
+            let fait = Arc::new(AtomicU64::new(0));
+            self.depliages.insert(
+                depot.dossier.clone(),
+                Depliage::EnCours {
+                    fait: fait.clone(),
+                    total: paquet.deplie,
+                },
+            );
+            let (dossier, paquet) = (depot.dossier.clone(), paquet.clone());
+            cx.spawn(async move |this, cx| {
+                let resultat = cx
+                    .background_executor()
+                    .spawn({
+                        let dossier = dossier.clone();
+                        async move { paquet::deplier(&dossier, &paquet, &fait) }
+                    })
+                    .await;
+                let _ = this.update(cx, |this, cx| {
+                    match resultat {
+                        Ok(()) => {
+                            log::info!("déplié : {}", dossier.display());
+                            this.depliages.remove(&dossier);
+                        }
+                        Err(erreur) => {
+                            log::error!("{} : {erreur}", dossier.display());
+                            this.depliages
+                                .insert(dossier, Depliage::Rate(erreur.into()));
+                        }
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
         }
-        if self.recollages.values().any(Recollage::en_cours) {
-            // L'avancement se montre pendant que les morceaux se recollent.
+        if self.depliages.values().any(Depliage::en_cours) {
+            // L'avancement se montre pendant que les paquets se déplient.
             cx.spawn(async move |this, cx| {
                 loop {
                     cx.background_executor()
@@ -421,7 +424,7 @@ impl Fenetre {
                         .await;
                     let encore = this.update(cx, |this, cx| {
                         cx.notify();
-                        this.recollages.values().any(Recollage::en_cours)
+                        this.depliages.values().any(Depliage::en_cours)
                     });
                     if !matches!(encore, Ok(true)) {
                         break;
@@ -597,19 +600,9 @@ impl Fenetre {
     }
 }
 
-impl Recollage {
+impl Depliage {
     fn en_cours(&self) -> bool {
         matches!(self, Self::EnCours { .. })
-    }
-
-    /// La part faite, de 0 à 100.
-    fn pour_cent(&self) -> Option<u64> {
-        match self {
-            Self::EnCours { fait, total } => {
-                Some(fait.load(Ordering::Relaxed) * 100 / (*total).max(1))
-            }
-            Self::Rate(_) => None,
-        }
     }
 }
 

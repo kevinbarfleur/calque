@@ -7,3 +7,6 @@
 # Les images que Godot prépare en ouvrant le niveau d'essai.
 /essais/niveau/.godot/
 *.uid
+# Le niveau d’essai, exporté par la machine de GitHub.
+/essais/livrables/**/*.exe
+/essais/livrables/**/*.pck
