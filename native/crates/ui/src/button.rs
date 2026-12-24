@@ -334,6 +334,7 @@ impl RenderOnce for Button {
             .text_color(foreground)
             .text_size(font_size)
             .font_weight(FontWeight::MEDIUM)
+            .accessibility_label(self.label.clone())
             .disabled(self.disabled)
             .track_focus(&focus_handle)
             .when(live, |control| {

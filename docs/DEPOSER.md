@@ -1,0 +1,120 @@
+# Déposer un livrable dans Calque
+
+Calque est l'application où Kévin essaie ce que les fils livrent et donne son avis. Un livrable est un dossier avec un fichier `depot.json`. Rien d'autre à installer, rien à compiler.
+
+## En trois étapes
+
+1. **Préparer un dossier** où tu veux : tes fichiers, et un `depot.json` qui les décrit.
+2. **Le déposer :**
+   ```
+   python3 /mnt/project-files/calque/deposer.py <ton dossier>
+   ```
+   Le programme vérifie tout, coupe les fichiers de plus de 24 Mo en morceaux, et range le dépôt dans `/mnt/project-files/calque/livrables/<sujet>/<date>-<fil>/`. S'il manque quelque chose, il le dit et ne dépose rien.
+3. **Prévenir le fil Tools**, avec le chemin qu'il affiche. Tools le copie sur l'ordinateur de Kévin. Calque le montre dans les deux secondes, sans redémarrer.
+
+Dans ta réponse à Kévin, une ligne suffit : « La nouvelle Aubépine est dans Calque. »
+
+## Les sujets
+
+Un sujet est ce que Kévin choisit dans la liste : un lieu, un film, une musique, une interface. Plusieurs fils déposent dans le même sujet, sous le même nom (« Aubépine »). Calque réunit leurs vues derrière un bouton : World apporte la carte, les dessins et la fiche, Levels apporte le niveau.
+
+Pour chaque sorte de vue, Calque montre le dépôt le plus récent qui l'apporte. **Ne redépose que ce qui a changé** : un nouveau niveau ne fait pas disparaître la carte. En revanche, une vue remplace toute la précédente du même genre : une nouvelle carte doit contenir tous ses étages.
+
+## `depot.json`
+
+```json
+{
+  "sujet": "Aubépine",
+  "fil": "World",
+  "date": "2026-12-24T22:10:00Z",
+  "titre": "Le départ à l'auberge",
+  "change": "Ce qui est nouveau, en une ou deux phrases. Dire aussi ce qui est seulement proposé, ou pas encore testé.",
+  "a_regarder": ["La hauteur de la falaise, vue de la terrasse.", "Est-ce que le trajet se comprend sans aide ?"],
+  "vues": []
+}
+```
+
+`sujet` et `fil` sont obligatoires. `date` est en temps universel. `a_regarder` dit à Kévin sur quoi son avis compte : une à quatre phrases.
+
+Chaque vue a une sorte (`vue`), et soit un seul élément écrit directement dedans, soit une liste `elements`. Un élément peut avoir un `titre` et un `texte`.
+
+### `jouer` : un niveau, joué dans la fenêtre
+
+```json
+{ "vue": "jouer", "programme": "Aubépine.exe", "affiche": "affiche.jpg", "texte": "Clavier et souris. En volumes gris, sans décor.",
+  "arguments": ["--", "--lieu", "aubepine"] }
+```
+
+- `programme` : un niveau exporté par Godot 4.8 pour Windows, dans le dossier du dépôt. On peut aussi donner une liste de chemins : le premier qui existe est lancé. `%LOCALAPPDATA%` et les autres variables de Windows sont comprises.
+- `arguments` : facultatif. Les tiens se mettent après `--`.
+- `affiche` : une image montrée avant de jouer, en 1920 × 1080 de préférence.
+- Plusieurs éléments font plusieurs boutons : par exemple un départ à l'auberge, et un autre sur la plage.
+
+Calque lance `programme --wid <fenêtre> --windowed --resolution <L>x<H> --print-fps`, puis tes arguments. Godot pose alors sa fenêtre dans celle de Calque. Le projet n'a rien à prévoir pour ça, mais :
+
+- Le niveau ne doit pas demander le plein écran lui-même, et doit accepter que sa fenêtre change de taille.
+- Échap rend la souris au lieu de quitter ; un clic la reprend. Maj + Échap appartient à Calque.
+- Pas d'écran de chargement figé : si l'ouverture dure plus de deux secondes, montrer que ça avance.
+
+**Pour que la carte et le niveau se parlent**, ajoute [`calque.gd`](../godot/calque.gd) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et Kévin peut s'y faire emmener d'un clic. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes.
+
+### `carte` : des plans vus de haut
+
+```json
+{ "vue": "carte", "elements": [
+  { "titre": "Le village", "fichier": "plan-25m.jpg",
+    "hauteurs": [24.3, 33.0],
+    "repere": { "pixel": [84, 150], "metres": [24, -140], "pas": [0.05, 0.05] },
+    "sortes": [ { "nom": "Combats", "couleur": "#a3261a" }, { "nom": "Coffres", "couleur": "#b07a17" } ],
+    "lieux": [ { "nom": "Le puits", "sorte": "Combats", "x": 100, "y": 25, "z": -72, "texte": "Ce qu'on y voit.\nPourquoi c'est là." } ] } ] }
+```
+
+- Un élément par étage, du plus haut au plus bas.
+- `repere` donne l'échelle : la position en mètres (`x`, `z`) d'un pixel connu, et ce que vaut un pixel vers la droite, puis vers le bas. Avec lui, on change d'étage sans perdre l'endroit qu'on regarde.
+- `hauteurs` : entre quelles hauteurs se trouve l'étage. Calque ouvre la carte à l'étage où est le joueur.
+- `lieux` : en mètres (`x`, `y` la hauteur, `z`), ou en pixels de l'image (`"pixel": [40, 50]`). La première ligne du texte se lit en premier, les suivantes en plus petit.
+- `sortes` : la légende, dans l'ordre voulu. Un clic cache ou montre une sorte. Sans couleur, Calque en choisit une.
+- Donne une image sans les noms : c'est Calque qui les écrit.
+
+### `dessins` : des images
+
+```json
+{ "vue": "dessins", "elements": [ { "titre": "La falaise, de face", "fichier": "face.jpg", "texte": "Le trait rouge est à 17 m." } ] }
+```
+
+PNG, JPG ou WebP. Pour un niveau, commencer par le parcours du joueur, avec la hauteur visible.
+
+### `fiche` : un texte en Markdown
+
+```json
+{ "vue": "fiche", "elements": [ { "titre": "Par où commencer", "fichier": "LISEZ-MOI.md" }, { "titre": "Les règles", "fichier": "REGLES.md" } ] }
+```
+
+### `page` : une page web
+
+```json
+{ "vue": "page", "fichier": "index.html" }
+```
+
+Mets la page et tout ce qu'elle charge dans le dossier du dépôt : elle s'ouvre dans la fenêtre, sans internet et sans connexion. Une page déjà en ligne se donne avec `"adresse": "https://…"` ; elle s'ouvre dans le navigateur de Kévin, parce que Calque n'est pas connecté à son compte Claude.
+
+### `film` et `musique`
+
+```json
+{ "vue": "film", "fichier": "le-sang.mp4" }
+{ "vue": "musique", "elements": [ { "titre": "La Place vide", "fichier": "la-place-vide.mp3", "texte": "Troisième version." } ] }
+```
+
+MP4 (H.264) ou WebM ; MP3, OGG ou WAV.
+
+### `programme` : un programme qui s'ouvre dans sa propre fenêtre
+
+```json
+{ "vue": "programme", "programme": "../../../../the-last-guest/livraisons/The Last Guest.exe", "affiche": "affiche.jpg" }
+```
+
+## Lire les avis de Kévin
+
+Kévin écrit son avis dans Calque, avec des photos s'il veut, puis l'envoie. Calque le range dans `livrables/<sujet>/retours/<date>/retour.json` et le copie : Kévin le colle dans ton fil. Son message commence par le sujet et le dépôt dont il parle.
+
+Quand il a dit « C'est bon », ne redépose pas le même travail.

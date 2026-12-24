@@ -15,6 +15,8 @@ pub struct Launch {
     pub audible: bool,
     /// Where the game's output goes; its frame rate is read from it.
     pub log: PathBuf,
+    /// Where the level finds Calque to say where the player is (`godot/calque.gd`).
+    pub link: Option<u16>,
     /// The rest of the command line, as the deposit wrote it: the engine's
     /// arguments, then `--`, then the game's own.
     pub extra: Vec<String>,
@@ -42,6 +44,13 @@ pub fn arguments(launch: &Launch, host: isize) -> Vec<String> {
         args.extend(["--audio-driver".to_string(), "Dummy".to_string()]);
     }
     args.extend(launch.extra.iter().cloned());
+    if let Some(port) = launch.link {
+        // The level's own arguments come after `--`, once.
+        if !launch.extra.iter().any(|arg| arg == "--") {
+            args.push("--".to_string());
+        }
+        args.extend(["--calque".to_string(), port.to_string()]);
+    }
     args
 }
 
@@ -56,6 +65,7 @@ mod tests {
             size: (1452, 869),
             audible: true,
             log: PathBuf::from(r"C:\tmp\jeu.log"),
+            link: None,
             extra: vec!["--".into(), "--lieu".into(), "aubepine".into()],
         }
     }
@@ -96,6 +106,22 @@ mod tests {
         let end = args.iter().position(|arg| arg == "--").unwrap();
         assert!(driver < end, "the engine reads nothing after `--`");
         assert!(!arguments(&launch(), 7).iter().any(|arg| arg == "Dummy"));
+    }
+
+    #[test]
+    fn the_link_is_the_level_s_own_argument() {
+        let mut linked = launch();
+        linked.link = Some(50123);
+        assert!(arguments(&linked, 7).ends_with(&[
+            "--".into(),
+            "--lieu".into(),
+            "aubepine".into(),
+            "--calque".into(),
+            "50123".into()
+        ]));
+        linked.extra.clear();
+        let args = arguments(&linked, 7);
+        assert!(args.ends_with(&["--".into(), "--calque".into(), "50123".into()]));
     }
 
     #[test]

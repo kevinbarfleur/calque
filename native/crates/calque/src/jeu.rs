@@ -4,6 +4,7 @@
 //! Calque dessine ne peut donc la couvrir : les boutons se rangent autour, jamais dessus. Quand on
 //! passe à la carte ou aux dessins, elle se cache, et le niveau continue de tourner.
 
+use crate::lien::{Lien, Position};
 use live::{Fps, Handover, Keyboard, Launch, ScreenRect, Session, State};
 use std::path::PathBuf;
 
@@ -21,6 +22,9 @@ pub struct Jeu {
     pub cadence: Option<Fps>,
     pub clavier: Keyboard,
     session: Session,
+    /// Ce que la carte sait du joueur. `None` si la porte n'a pas pu s'ouvrir : le niveau se joue
+    /// quand même.
+    lien: Option<Lien>,
     /// Maj+Échap rend la main à Calque tant que le niveau tourne.
     _maj_echap: Option<Handover>,
 }
@@ -35,12 +39,16 @@ impl Jeu {
         fenetre: isize,
         muet: bool,
     ) -> Result<Self, String> {
+        let lien = Lien::ouvrir()
+            .inspect_err(|erreur| log::warn!("pas de lien avec le niveau : {erreur}"))
+            .ok();
         let lancement = Launch {
             program: programme,
             project: projet,
             size: taille,
             audible: !muet,
             log: journal(),
+            link: lien.as_ref().map(Lien::port),
             extra: arguments,
         };
         let session = Session::start(&lancement, fenetre).map_err(|erreur| erreur.to_string())?;
@@ -56,6 +64,7 @@ impl Jeu {
             cadence: None,
             clavier: Keyboard::Host,
             session,
+            lien,
             _maj_echap: Handover::start(fenetre, || {}),
         })
     }
@@ -81,6 +90,7 @@ impl Jeu {
     pub fn poser(&mut self, zone: ScreenRect) {
         if !self.session.is_visible() {
             self.session.set_visible(true);
+            self.dire_si_montre(true);
         }
         self.session.place(zone);
     }
@@ -92,6 +102,30 @@ impl Jeu {
     pub fn cacher(&mut self) {
         if self.session.is_visible() {
             self.session.set_visible(false);
+            self.dire_si_montre(false);
+        }
+    }
+
+    fn dire_si_montre(&self, oui: bool) {
+        if let Some(lien) = &self.lien {
+            lien.montrer(oui);
+        }
+    }
+
+    /// Où est le joueur, si le niveau sait le dire.
+    pub fn position(&self) -> Option<Position> {
+        self.lien.as_ref()?.position()
+    }
+
+    /// Le niveau sait emmener le joueur quelque part.
+    pub fn sait_aller(&self) -> bool {
+        self.lien.as_ref().is_some_and(Lien::est_branche)
+    }
+
+    /// Emmène le joueur à cet endroit, tout de suite ou dès que le niveau est prêt.
+    pub fn aller(&self, ou: [f64; 3]) {
+        if let Some(lien) = &self.lien {
+            lien.aller(ou);
         }
     }
 

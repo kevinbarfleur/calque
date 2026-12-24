@@ -7,6 +7,10 @@ config/name="Niveau d'essai"
 run/main_scene="res://niveau.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
+[autoload]
+
+Calque="*res://calque.gd"
+
 [display]
 
 window/size/mode=3

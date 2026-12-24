@@ -1,5 +1,5 @@
-//! Les autres vues : le niveau jouable, la fiche, la page, le film, la musique, le programme. Et ce que
-//! le centre dit quand il n'a rien à montrer.
+//! Les autres vues : le niveau jouable, la fiche, le programme. Et ce que le centre dit quand il n'a
+//! rien à montrer. Les pages, les films et la musique sont dans `pages`.
 
 use super::{Fenetre, Montre, Recollage};
 use crate::assemblage;
@@ -50,7 +50,7 @@ impl Fenetre {
             Genre::Jouer => self.vue_jouer(montre, vue, element, window, cx),
             Genre::Fiche => self.vue_fiche(vue, element, cx),
             Genre::Programme => self.vue_programme(vue, element, window, cx),
-            _ => self.vue_a_ouvrir(vue, element, cx),
+            _ => self.vue_page(vue, element, window, cx),
         };
         let choix = (vue.elements.len() > 1).then(|| self.choix(vue, montre.rang, cx));
         div()
@@ -201,14 +201,14 @@ impl Fenetre {
             .into_any_element()
     }
 
-    /// Pourquoi l'élément ne peut pas être lancé, s'il ne peut pas l'être.
-    fn empechement(&self, vue: VueMontree, element: &Element) -> Option<SharedString> {
+    /// Où en sont les gros fichiers du dépôt, tant qu'ils ne sont pas tous là.
+    pub(super) fn en_route(&self, vue: VueMontree) -> Option<SharedString> {
         for gros in &vue.depot.depot.gros_fichiers {
             match self.recollages.get(&vue.depot.dossier.join(&gros.fichier)) {
                 Some(Recollage::Rate(erreur)) => return Some(erreur.clone()),
                 Some(recollage) => {
                     let part = recollage.pour_cent().unwrap_or(0);
-                    return Some(format!("Le niveau se prépare : {part} %.").into());
+                    return Some(format!("Tout est arrivé. Calque le prépare : {part} %.").into());
                 }
                 None => {}
             }
@@ -217,16 +217,23 @@ impl Fenetre {
             {
                 return Some(
                     format!(
-                        "Le niveau est encore en route : {arrives} morceaux arrivés sur {}.",
+                        "C'est encore en route : {arrives} morceaux arrivés sur {}.",
                         gros.morceaux
                     )
                     .into(),
                 );
             }
         }
-        systeme::trouver_programme(&vue.depot.dossier, &element.programme)
-            .is_none()
-            .then(|| "Le programme n'est pas encore sur cet ordinateur.".into())
+        None
+    }
+
+    /// Pourquoi l'élément ne peut pas être lancé, s'il ne peut pas l'être.
+    fn empechement(&self, vue: VueMontree, element: &Element) -> Option<SharedString> {
+        self.en_route(vue).or_else(|| {
+            systeme::trouver_programme(&vue.depot.dossier, &element.programme)
+                .is_none()
+                .then(|| "Le programme n'est pas encore sur cet ordinateur.".into())
+        })
     }
 
     /// L'image montrée derrière le bouton « Jouer ».
@@ -446,52 +453,8 @@ impl Fenetre {
         )
     }
 
-    /// Une page, un film ou une musique : ouverts par le programme habituel de l'ordinateur.
-    fn vue_a_ouvrir(
-        &mut self,
-        vue: VueMontree,
-        element: &Element,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let chemin = element.fichier.as_ref().map(|nom| vue.depot.chemin(nom));
-        let adresse = element.adresse.clone();
-        let present = adresse.is_some() || chemin.as_ref().is_some_and(|chemin| chemin.is_file());
-        let (verbe, sous) = match vue.genre {
-            Genre::Page => ("Ouvrir la page", "Elle s'ouvre dans ton navigateur."),
-            Genre::Film => ("Voir le film", "Il s'ouvre dans ton lecteur de films."),
-            _ => ("Écouter", "Elle s'ouvre dans ton lecteur de musique."),
-        };
-        let sous = if present {
-            sous
-        } else {
-            "Le fichier n'est pas encore sur cet ordinateur."
-        };
-        self.a_lancer(
-            vue.genre,
-            element,
-            None,
-            Button::new("ouvrir", verbe)
-                .variant(ButtonVariant::Primary)
-                .size(ControlSize::Large)
-                .icon(IconName::ExternalLink)
-                .disabled(!present)
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    match (&adresse, &chemin) {
-                        // Une adresse en ligne ne peut être qu'une page web.
-                        (Some(adresse), _) if adresse.starts_with("https://") => {
-                            cx.open_url(adresse);
-                        }
-                        (_, Some(chemin)) => cx.open_with_system(chemin),
-                        _ => {}
-                    }
-                })),
-            sous.into(),
-            cx,
-        )
-    }
-
     /// Une carte au centre, avec un seul bouton.
-    fn a_lancer(
+    pub(super) fn a_lancer(
         &self,
         genre: Genre,
         element: &Element,

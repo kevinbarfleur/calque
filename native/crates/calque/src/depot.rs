@@ -121,6 +121,19 @@ impl Repere {
             self.pixel[1] + (z - self.metres[1]) / self.pas[1],
         ])
     }
+
+    /// L'endroit du niveau que montre un pixel : x, z.
+    pub fn vers_metres(&self, [colonne, ligne]: [f64; 2]) -> [f64; 2] {
+        [
+            self.metres[0] + (colonne - self.pixel[0]) * self.pas[0],
+            self.metres[1] + (ligne - self.pixel[1]) * self.pas[1],
+        ]
+    }
+
+    /// L'échelle peut servir : aucun pas n'est nul.
+    pub fn est_bon(&self) -> bool {
+        self.pas.iter().all(|pas| pas.is_finite() && *pas != 0.)
+    }
 }
 
 /// Un lieu posé sur un plan, en mètres du niveau ou en pixels de l'image.
@@ -145,6 +158,16 @@ impl Lieu {
         self.pixel
             .or_else(|| repere?.vers_pixel(self.x?, self.z?))
     }
+
+    /// Où il est dans le niveau : x, y, z. Sans hauteur, il est au sol de son étage.
+    pub fn dans_le_niveau(&self, etage: &Element) -> Option<[f64; 3]> {
+        let [x, z] = match (self.x, self.z) {
+            (Some(x), Some(z)) => [x, z],
+            _ => etage.repere.as_ref()?.vers_metres(self.pixel?),
+        };
+        let y = self.y.or_else(|| etage.hauteurs.map(|[bas, _]| bas))?;
+        Some([x, y, z])
+    }
 }
 
 /// Une sorte de lieux et sa couleur, `#rrggbb`. Sans couleur, Calque en choisit une.
@@ -166,6 +189,10 @@ pub struct Element {
     /// Une adresse en ligne, pour une page.
     pub adresse: Option<String>,
     pub repere: Option<Repere>,
+    /// Entre quelles hauteurs se trouve cet étage, en mètres.
+    pub hauteurs: Option<[f64; 2]>,
+    /// L'élément montré à l'ouverture. Sinon, c'est le premier de la liste.
+    pub en_premier: bool,
     pub lieux: Vec<Lieu>,
     /// Les sortes de lieux, dans l'ordre de la légende. Facultatif.
     pub sortes: Vec<Sorte>,
@@ -354,6 +381,22 @@ mod tests {
         assert!((cuisine[0] - 140.).abs() < 1e-6 && (cuisine[1] - 220.).abs() < 1e-6);
         assert_eq!(plan.lieux[1].sur_image(None), Some([40., 50.]));
         assert_eq!(plan.lieux[0].sur_image(None), None, "sans échelle, des mètres ne se posent pas");
+        assert_eq!(repere.vers_metres(cuisine), [12., -4.]);
+    }
+
+    #[test]
+    fn un_lieu_se_retrouve_dans_le_niveau() {
+        let etage: Element = serde_json::from_str(
+            r#"{ "hauteurs": [24.3, 33],
+                 "repere": { "pixel": [100, 200], "metres": [10, -5], "pas": [0.05, 0.05] },
+                 "lieux": [ { "nom": "a", "x": 1, "y": 25, "z": 2 }, { "nom": "b", "pixel": [140, 220] },
+                            { "nom": "c" } ] }"#,
+        )
+        .unwrap();
+        let ou = |rang: usize| etage.lieux[rang].dans_le_niveau(&etage);
+        assert_eq!(ou(0), Some([1., 25., 2.]));
+        assert_eq!(ou(1), Some([12., 24.3, -4.]));
+        assert_eq!(ou(2), None);
     }
 
     #[test]

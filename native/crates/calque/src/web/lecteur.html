@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Lecteur de Calque</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { display: grid; place-items: center; font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  video { width: 100vw; height: 100vh; object-fit: contain; background: #000; outline: none; }
+  .musique { width: min(640px, 84vw); }
+  h1 { margin: 0 0 6px; font-size: 22px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+  p { margin: 0 0 22px; opacity: .72; white-space: pre-line; }
+  audio { width: 100%; }
+  .rate { max-width: 460px; text-align: center; }
+</style>
+<body></body>
+<script>
+  // Ce que Calque demande est dans l'adresse, après le dièse.
+  const demande = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  document.documentElement.style.colorScheme = demande.sombre ? "dark" : "light";
+  document.body.style.background = demande.film ? "#000" : demande.fond;
+  document.body.style.color = demande.film ? "#fff" : demande.encre;
+  const ajouter = (dans, balise, texte) => {
+    const noeud = dans.appendChild(document.createElement(balise));
+    if (texte) noeud.textContent = texte;
+    return noeud;
+  };
+  let cadre = document.body;
+  if (!demande.film) {
+    cadre = ajouter(document.body, "div");
+    cadre.className = "musique";
+    ajouter(cadre, "h1", demande.titre || "Musique");
+    if (demande.texte) ajouter(cadre, "p", demande.texte);
+  }
+  const lecteur = ajouter(cadre, demande.film ? "video" : "audio");
+  lecteur.controls = true;
+  lecteur.preload = "auto";
+  lecteur.src = demande.source;
+  lecteur.addEventListener("error", () => {
+    document.body.replaceChildren();
+    ajouter(document.body, "p", "Ce fichier ne peut pas être lu ici.").className = "rate";
+  });
+  // La barre d'espace marche sans avoir à cliquer d'abord.
+  addEventListener("keydown", (touche) => {
+    if (touche.code === "Space" && document.activeElement !== lecteur) {
+      touche.preventDefault();
+      lecteur.paused ? lecteur.play() : lecteur.pause();
+    }
+  });
+</script>
+</html>

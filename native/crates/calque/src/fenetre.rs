@@ -5,11 +5,13 @@
 //! toujours du dépôt de la vue montrée : l'avis part au fil qui l'a faite.
 //!
 //! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `avis`, `planche`
-//! (les images), `vues` (le reste), `entete` (le haut de la fenêtre).
+//! (les images), `pages` (les pages, les films, la musique), `vues` (le reste), `entete` (le haut de
+//! la fenêtre).
 
 mod avis;
 mod entete;
 mod liste;
+mod pages;
 mod planche;
 mod vues;
 
@@ -22,6 +24,7 @@ use crate::images::{self, Images, Lecture};
 use crate::jeu::{Cible, Jeu};
 use crate::reglages::{self, Cadre};
 use crate::systeme;
+use crate::web::Web;
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -126,6 +129,8 @@ pub struct Fenetre {
 
     jeu: Option<Jeu>,
     erreur_du_jeu: Option<(Cible, SharedString)>,
+    /// Le moteur de pages, dès qu'une page, un film ou une musique a été montré.
+    web: Option<Web>,
     /// Un lancement demandé en ligne de commande, tant qu'il n'a pas eu lieu.
     a_jouer: bool,
     recollages: HashMap<PathBuf, Recollage>,
@@ -251,6 +256,7 @@ impl Fenetre {
         window.focus(&focus, cx);
         cx.observe_window_bounds(window, |this, window, cx| {
             this.replacer_le_jeu(window);
+            this.replacer_la_page(window);
             retenir_la_place(window, cx);
         })
         .detach();
@@ -287,6 +293,7 @@ impl Fenetre {
             message: None,
             jeu: None,
             erreur_du_jeu: None,
+            web: None,
             a_jouer: demandes.jouer,
             recollages: HashMap::new(),
         };
@@ -440,6 +447,7 @@ impl Fenetre {
             self.rangs
                 .get(&(sujet.cle.clone(), vue.genre))
                 .copied()
+                .or_else(|| vue.elements.iter().position(|element| element.en_premier))
                 .unwrap_or(0)
                 .min(vue.elements.len().saturating_sub(1))
         });
@@ -462,6 +470,15 @@ impl Fenetre {
 
     fn choisir_vue(&mut self, genre: Genre, cx: &mut Context<Self>) {
         if let Some(sujet) = self.ouvert.clone() {
+            let biblio = self.biblio.clone();
+            // En quittant le niveau pour la carte, on se retrouve où l'on était.
+            if genre == Genre::Carte
+                && let Some(montre) = self.montre(&biblio)
+                && montre.vue.is_some_and(|vue| vue.genre == Genre::Jouer)
+                && let Some(carte) = montre.vues.iter().find(|vue| vue.genre == genre)
+            {
+                self.suivre_le_joueur(&sujet, *carte);
+            }
             self.genres.insert(sujet, genre);
             self.message = None;
             cx.notify();
@@ -709,6 +726,39 @@ impl Fenetre {
         .detach();
     }
 
+    /// La carte peut emmener le joueur : son niveau tourne et sait le faire, ou il peut être lancé.
+    fn peut_y_aller(&self, montre: &Montre) -> bool {
+        match &self.jeu {
+            Some(jeu) if jeu.cible.sujet == montre.sujet.cle => jeu.sait_aller(),
+            _ => montre
+                .vues
+                .iter()
+                .find(|vue| vue.genre == Genre::Jouer)
+                .is_some_and(|vue| {
+                    vue.elements.iter().any(|element| {
+                        systeme::trouver_programme(&vue.depot.dossier, &element.programme).is_some()
+                    })
+                }),
+        }
+    }
+
+    /// Passe au niveau, à cet endroit. Le lance s'il ne tourne pas.
+    fn y_aller(&mut self, ou: [f64; 3], window: &mut Window, cx: &mut Context<Self>) {
+        let Some(sujet) = self.ouvert.clone() else {
+            return;
+        };
+        self.choisir_vue(Genre::Jouer, cx);
+        if self.jeu.as_ref().is_none_or(|jeu| jeu.cible.sujet != sujet) {
+            self.jouer(window, cx);
+        }
+        if let Some(jeu) = &self.jeu {
+            jeu.aller(ou);
+            if !self.muet {
+                jeu.donner_la_main();
+            }
+        }
+    }
+
     fn arreter_le_jeu(&mut self, cx: &mut Context<Self>) {
         if let Some(jeu) = self.jeu.take() {
             jeu.arreter();
@@ -769,6 +819,13 @@ impl Render for Fenetre {
             && cible.as_ref() != Some(&jeu.cible)
         {
             jeu.cacher();
+        }
+        // Une page ne reste que sous sa vue.
+        let page = montre.as_ref().and_then(|montre| montre.vue).is_some_and(|vue| {
+            matches!(vue.genre, Genre::Page | Genre::Film | Genre::Musique)
+        });
+        if let Some(web) = self.web.as_mut().filter(|_| !page) {
+            web.cacher();
         }
         let couleurs = cx.theme().colors;
         let (liste, avis) = {

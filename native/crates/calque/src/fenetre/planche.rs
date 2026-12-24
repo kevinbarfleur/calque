@@ -6,15 +6,17 @@
 
 use super::{Fenetre, Montre};
 use crate::bibliotheque::VueMontree;
-use crate::depot::{Element, Genre, Lieu};
+use crate::depot::{Element, Genre, Lieu, Repere};
 use crate::images::{Lecture, Tailles};
+use crate::lien::Position;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Bounds, Context, Corners, FontWeight, Hsla, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit, ParentElement as _, Pixels, Point,
-    Rgba, ScrollEvent, SharedString, Size, StatefulInteractiveElement as _, Styled as _,
-    StyledImage as _, Window, canvas, div, img, point, px, rgb, size,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit, ParentElement as _, PathBuilder,
+    Pixels, Point, Rgba, ScrollEvent, SharedString, Size, StatefulInteractiveElement as _,
+    Styled as _, StyledImage as _, Window, canvas, div, img, point, px, rgb, size,
 };
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use ui::tokens::{radius, space, text};
@@ -32,7 +34,8 @@ const TEINTES: [u32; 8] = [
 ];
 
 /// Comment une image est regardée : le pixel au centre de la zone, et ce que vaut un pixel de
-/// l'image en pixels de la fenêtre.
+/// l'image en pixels de la fenêtre. Sur une carte à l'échelle, on le garde en mètres : voir
+/// [`Support`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Regard {
     pub centre: [f32; 2],
@@ -41,7 +44,7 @@ pub struct Regard {
 
 /// Un déplacement en cours : où il a commencé, et ce qu'on regardait alors.
 pub struct Glisse {
-    cle: PathBuf,
+    support: Support,
     depart: Point<Pixels>,
     regard: Regard,
 }
@@ -149,17 +152,65 @@ fn sortes(element: &Element) -> Vec<SortePosee> {
     sortes
 }
 
-/// Ce qui désigne le regard d'une image. Les étages d'une carte ont le même quand leurs images ont la
-/// même taille : on change d'étage sans bouger.
-fn cle_du_regard(
-    vue: VueMontree,
-    chemin: &Path,
-    (largeur, hauteur): (u32, u32),
-) -> PathBuf {
-    if vue.genre == Genre::Carte {
-        vue.depot.dossier.join(format!("{largeur}x{hauteur}"))
-    } else {
-        chemin.to_path_buf()
+/// Une image et son échelle : de quoi garder un regard d'un étage à l'autre.
+///
+/// Les étages d'une carte partagent le même regard, tenu en mètres : on change d'étage sans perdre
+/// l'endroit qu'on regarde, même si leurs images n'ont ni la même taille ni la même échelle. Une
+/// image sans échelle a son regard à elle, tenu en pixels.
+#[derive(Clone, Debug)]
+pub(super) struct Support {
+    cle: PathBuf,
+    image: (u32, u32),
+    repere: Option<Repere>,
+}
+
+impl Support {
+    fn new(vue: VueMontree, chemin: &Path, element: &Element, image: (u32, u32)) -> Self {
+        let repere = element
+            .repere
+            .filter(|repere| vue.genre == Genre::Carte && repere.est_bon());
+        Self {
+            cle: if repere.is_some() {
+                vue.depot.dossier.join("en metres")
+            } else {
+                chemin.to_path_buf()
+            },
+            image,
+            repere,
+        }
+    }
+
+    /// Le regard gardé, en pixels de cette image. `None` si on la regarde entière.
+    fn regard(&self, gardes: &HashMap<PathBuf, Regard>, zone: Size<Pixels>) -> Option<Regard> {
+        let garde = *gardes.get(&self.cle)?;
+        let regard = match &self.repere {
+            None => garde,
+            Some(repere) => {
+                let [x, z] = garde.centre.map(f64::from);
+                let [colonne, ligne] = repere.vers_pixel(x, z)?;
+                Regard {
+                    centre: [colonne as f32, ligne as f32],
+                    // Un étage plus petit se montre au moins entier.
+                    echelle: (garde.echelle * repere.pas[0].abs() as f32)
+                        .max(entiere(self.image, zone).echelle),
+                }
+            }
+        };
+        Some(borner(regard, self.image, zone))
+    }
+
+    fn garder(&self, gardes: &mut HashMap<PathBuf, Regard>, regard: Regard) {
+        let garde = match &self.repere {
+            None => regard,
+            Some(repere) => {
+                let [x, z] = repere.vers_metres(regard.centre.map(f64::from));
+                Regard {
+                    centre: [x as f32, z as f32],
+                    echelle: regard.echelle / repere.pas[0].abs() as f32,
+                }
+            }
+        };
+        gardes.insert(self.cle.clone(), garde);
     }
 }
 
@@ -270,17 +321,17 @@ impl Fenetre {
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let dimensions = (tailles.largeur, tailles.hauteur);
-        let cle = cle_du_regard(vue, chemin, dimensions);
+        let support = Support::new(vue, chemin, element, dimensions);
         let zone = self.zone.clone();
         let place = self.zone.get();
-        let regard = place.map(|place| {
-            self.regards
-                .get(&cle)
-                .map_or_else(|| entiere(dimensions, place.size), |regard| {
-                    borner(*regard, dimensions, place.size)
-                })
-        });
-        let garde = self.regards.get(&cle).copied();
+        let regard = place.map(|place| self.regard(&support, place.size));
+        let gardes: HashMap<PathBuf, Regard> = self
+            .regards
+            .get_key_value(&support.cle)
+            .map(|(cle, regard)| (cle.clone(), *regard))
+            .into_iter()
+            .collect();
+        let a_peindre = support.clone();
         let tailles = tailles.clone();
         let toile = canvas(
             move |place, window, _| {
@@ -290,10 +341,9 @@ impl Fenetre {
                 }
             },
             move |place, (), window, _| {
-                let regard = garde.map_or_else(
-                    || entiere(dimensions, place.size),
-                    |regard| borner(regard, dimensions, place.size),
-                );
+                let regard = a_peindre
+                    .regard(&gardes, place.size)
+                    .unwrap_or_else(|| entiere(dimensions, place.size));
                 let coin = sur_la_zone(regard, [0., 0.], place.size);
                 let ou = Bounds {
                     origin: place.origin + point(px(coin[0]), px(coin[1])),
@@ -327,10 +377,19 @@ impl Fenetre {
             .filter(|(image, _)| image == chemin)
             .and_then(|(_, rang)| element.lieux.get(*rang).cloned());
         let legende = (sortes.len() > 1).then(|| self.legende(sujet, &sortes, cx));
-        let commandes = regard.map(|regard| self.commandes_de_zoom(&cle, dimensions, regard, cx));
-        let glisse = self.glisse.as_ref().is_some_and(|glisse| glisse.cle == cle);
-        let pour_presser = cle.clone();
-        let pour_zoomer = cle;
+        let commandes = regard.map(|regard| self.commandes_de_zoom(&support, regard, cx));
+        let joueur = match (place, regard) {
+            (Some(place), Some(regard)) => self
+                .joueur_sur(montre, element)
+                .and_then(|position| self.marque_du_joueur(position, &support, regard, place.size)),
+            _ => None,
+        };
+        let glisse = self
+            .glisse
+            .as_ref()
+            .is_some_and(|glisse| glisse.support.cle == support.cle);
+        let pour_presser = support.clone();
+        let pour_zoomer = support;
         let titre = (!element.titre.is_empty() || !element.texte.is_empty()).then(|| {
             div()
                 .absolute()
@@ -385,7 +444,6 @@ impl Fenetre {
                         .as_f32();
                     this.zoomer(
                         &pour_zoomer,
-                        dimensions,
                         (pixels * 0.0035).exp(),
                         Some(evenement.position),
                         cx,
@@ -399,24 +457,19 @@ impl Fenetre {
                     window.focus(&this.focus.clone(), cx);
                     this.lieu = None;
                     if evenement.click_count == 2 {
-                        this.regards.remove(&pour_presser);
+                        this.regards.remove(&pour_presser.cle);
                         this.glisse = None;
                     } else if let Some(place) = this.zone.get() {
-                        let regard = this
-                            .regards
-                            .get(&pour_presser)
-                            .copied()
-                            .unwrap_or_else(|| entiere(dimensions, place.size));
                         this.glisse = Some(Glisse {
-                            cle: pour_presser.clone(),
+                            support: pour_presser.clone(),
                             depart: evenement.position,
-                            regard,
+                            regard: this.regard(&pour_presser, place.size),
                         });
                     }
                     cx.notify();
                 }),
             )
-            .on_mouse_move(cx.listener(move |this, evenement: &MouseMoveEvent, _, cx| {
+            .on_mouse_move(cx.listener(|this, evenement: &MouseMoveEvent, _, cx| {
                 let Some(glisse) = &this.glisse else { return };
                 if evenement.pressed_button != Some(MouseButton::Left) {
                     this.glisse = None;
@@ -432,10 +485,8 @@ impl Fenetre {
                     ],
                     echelle: glisse.regard.echelle,
                 };
-                this.regards.insert(
-                    glisse.cle.clone(),
-                    borner(regard, dimensions, place.size),
-                );
+                let regard = borner(regard, glisse.support.image, place.size);
+                glisse.support.garder(&mut this.regards, regard);
                 cx.notify();
             }))
             .on_mouse_up(
@@ -446,33 +497,111 @@ impl Fenetre {
                 }),
             )
             .children(lieux)
+            .children(joueur)
             .children(titre)
             .children(legende)
-            .children(choisi.map(|lieu| self.fiche_du_lieu(&lieu, &sortes, cx)))
+            .children(choisi.map(|lieu| self.fiche_du_lieu(montre, element, &lieu, &sortes, cx)))
             .children(commandes)
             .into_any_element()
     }
 
+    /// Comment l'image est regardée en ce moment.
+    fn regard(&self, support: &Support, zone: Size<Pixels>) -> Regard {
+        support
+            .regard(&self.regards, zone)
+            .unwrap_or_else(|| entiere(support.image, zone))
+    }
+
     fn zoomer(
         &mut self,
-        cle: &Path,
-        dimensions: (u32, u32),
+        support: &Support,
         facteur: f32,
         sous: Option<Point<Pixels>>,
         cx: &mut Context<Self>,
     ) {
         let Some(place) = self.zone.get() else { return };
-        let regard = self
-            .regards
-            .get(cle)
-            .copied()
-            .unwrap_or_else(|| entiere(dimensions, place.size));
+        let regard = self.regard(support, place.size);
         let sous = sous.map_or(point(px(0.), px(0.)), |sous| sous - place.center());
-        self.regards.insert(
-            cle.to_path_buf(),
-            zoomer(regard, facteur, sous, dimensions, place.size),
-        );
+        let regard = zoomer(regard, facteur, sous, support.image, place.size);
+        support.garder(&mut self.regards, regard);
         cx.notify();
+    }
+
+    /// Le niveau du sujet ouvert, s'il tourne et s'il sait où est le joueur.
+    fn joueur(&self, sujet: &str) -> Option<Position> {
+        self.jeu
+            .as_ref()
+            .filter(|jeu| jeu.cible.sujet == sujet)?
+            .position()
+    }
+
+    /// Le joueur, s'il est à l'étage montré.
+    fn joueur_sur(&self, montre: &Montre, etage: &Element) -> Option<Position> {
+        self.joueur(&montre.sujet.cle)
+            .filter(|joueur| est_a_l_etage(joueur, etage))
+    }
+
+    /// Montre la carte là où est le joueur : son étage, et lui au milieu si on regardait de près.
+    pub(super) fn suivre_le_joueur(&mut self, sujet: &str, vue: VueMontree) {
+        let Some(joueur) = self.joueur(sujet) else {
+            return;
+        };
+        let Some(rang) = vue
+            .elements
+            .iter()
+            .position(|etage| est_a_l_etage(&joueur, etage))
+        else {
+            return;
+        };
+        self.rangs.insert((sujet.to_string(), vue.genre), rang);
+        if let Some(regard) = self.regards.get_mut(&vue.depot.dossier.join("en metres")) {
+            regard.centre = [joueur.x as f32, joueur.z as f32];
+        }
+    }
+
+    /// Un rond bleu là où est le joueur, avec une pointe dans la direction de son regard.
+    fn marque_du_joueur(
+        &self,
+        joueur: Position,
+        support: &Support,
+        regard: Regard,
+        zone: Size<Pixels>,
+    ) -> Option<AnyElement> {
+        const COTE: f32 = 56.;
+        let bleu: Hsla = rgb(0x1f7ae0).into();
+        let pixel = support.repere.as_ref()?.vers_pixel(joueur.x, joueur.z)?;
+        let [x, y] = sur_la_zone(regard, pixel.map(|cote| cote as f32), zone);
+        let cap = (joueur.cap as f32).to_radians();
+        Some(
+            canvas(
+                |_, _, _| {},
+                move |place, (), window, _| {
+                    let centre = place.center();
+                    // Un cap de zéro regarde vers le haut de la carte.
+                    let vers = |angle: f32, loin: f32| {
+                        centre + point(px(angle.sin() * loin), px(-angle.cos() * loin))
+                    };
+                    let mut regard = PathBuilder::fill();
+                    regard.move_to(centre);
+                    for pas in 0..=8 {
+                        regard.line_to(vers(cap + (pas as f32 / 8. - 0.5) * 1.1, COTE / 2.));
+                    }
+                    regard.close();
+                    if let Ok(regard) = regard.build() {
+                        window.paint_path(regard, bleu.opacity(0.35));
+                    }
+                    for (rayon, couleur) in [(10., gpui_kit::white()), (7.5, bleu)] {
+                        let rond = Bounds::centered_at(centre, size(px(2. * rayon), px(2. * rayon)));
+                        window.paint_quad(gpui_kit::fill(rond, couleur).corner_radii(px(rayon)));
+                    }
+                },
+            )
+            .absolute()
+            .left(px(x - COTE / 2.))
+            .top(px(y - COTE / 2.))
+            .size(px(COTE))
+            .into_any_element(),
+        )
     }
 
     fn est_cachee(&self, sujet: &str, sorte: &str) -> bool {
@@ -650,12 +779,22 @@ impl Fenetre {
     /// Ce qu'on sait du lieu choisi.
     fn fiche_du_lieu(
         &self,
+        montre: &Montre,
+        etage: &Element,
         lieu: &Lieu,
         sortes: &[SortePosee],
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let nom = lieu.nom.clone();
+        let y_aller = lieu
+            .dans_le_niveau(etage)
+            .filter(|_| self.peut_y_aller(montre))
+            .map(|ou| {
+                Button::new("lieu.y-aller", "Y aller")
+                    .icon(IconName::Navigation)
+                    .on_click(cx.listener(move |this, _, window, cx| this.y_aller(ou, window, cx)))
+            });
         let sorte = sortes
             .iter()
             .find(|sorte| sorte.nom == lieu.sorte)
@@ -708,33 +847,37 @@ impl Fenetre {
                     .child(hauteur)
             }))
             .child(
-                div().flex().pt(space::XS).child(
-                    Button::new("lieu.en-parler", "En parler dans ton avis")
-                        .icon(IconName::MessageSquare)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.ajouter_au_brouillon(&format!("{nom} : "), window, cx);
-                        })),
-                ),
+                div()
+                    .flex()
+                    .gap(space::SM)
+                    .pt(space::XS)
+                    .children(y_aller)
+                    .child(
+                        Button::new("lieu.en-parler", "En parler dans ton avis")
+                            .icon(IconName::MessageSquare)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.ajouter_au_brouillon(&format!("{nom} : "), window, cx);
+                            })),
+                    ),
             )
             .into_any_element()
     }
 
     fn commandes_de_zoom(
         &self,
-        cle: &Path,
-        dimensions: (u32, u32),
+        support: &Support,
         regard: Regard,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let bouton = |id: &'static str, icone: IconName, nom: &'static str, facteur: f32| {
-            let cle = cle.to_path_buf();
+            let support = support.clone();
             IconButton::new(id, icone, nom)
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.zoomer(&cle, dimensions, facteur, None, cx);
+                    this.zoomer(&support, facteur, None, cx);
                 }))
         };
-        let entier = cle.to_path_buf();
+        let entier = support.cle.clone();
         div()
             .absolute()
             .bottom(space::LG)
@@ -857,6 +1000,16 @@ impl Fenetre {
     }
 }
 
+/// Le joueur est à cet étage : à sa hauteur, et sur son plan.
+fn est_a_l_etage(joueur: &Position, etage: &Element) -> bool {
+    // Un saut ou une marche ne changent pas d'étage.
+    const JEU: f64 = 0.3;
+    etage.repere.is_some()
+        && etage
+            .hauteurs
+            .is_none_or(|[bas, haut]| joueur.y >= bas - JEU && joueur.y < haut)
+}
+
 /// Un nombre de mètres, à la française, sans décimale inutile.
 fn nombre(valeur: f64) -> String {
     let arrondi = (valeur * 10.).round() / 10.;
@@ -914,6 +1067,50 @@ mod tests {
         // Et on ne s'éloigne pas plus que l'image entière.
         let loin = zoomer(regard, 0.001, point(px(0.), px(0.)), image, ZONE);
         assert_eq!(loin.echelle, entiere(image, ZONE).echelle);
+    }
+
+    #[test]
+    fn changer_d_etage_garde_l_endroit_et_l_echelle() {
+        let support = |image, pixel, metres, pas| Support {
+            cle: "carte".into(),
+            image,
+            repere: Some(Repere {
+                pixel,
+                metres,
+                pas: [pas, pas],
+            }),
+        };
+        // Deux plans du même lieu : l'un à 5 cm le pixel, l'autre à 2,5 cm, avec un autre coin.
+        let village = support((2600, 3100), [84., 150.], [24., -140.], 0.05);
+        let etage = support((1768, 1300), [84., 150.], [46., -42.], 0.025);
+        let mut gardes = HashMap::new();
+        assert_eq!(village.regard(&gardes, ZONE), None, "au début, on voit tout");
+        let regard = Regard {
+            centre: village.repere.unwrap().vers_pixel(62., -30.).unwrap().map(|c| c as f32),
+            echelle: 2.,
+        };
+        village.garder(&mut gardes, regard);
+        let garde = village.regard(&gardes, ZONE).unwrap();
+        assert!((garde.centre[0] - regard.centre[0]).abs() < 0.01 && (garde.echelle - 2.).abs() < 1e-4);
+        let la_haut = etage.regard(&gardes, ZONE).unwrap();
+        let ici = etage.repere.unwrap().vers_metres(la_haut.centre.map(f64::from));
+        assert!((ici[0] - 62.).abs() < 0.01 && (ici[1] + 30.).abs() < 0.01, "{ici:?}");
+        assert!((la_haut.echelle - 1.).abs() < 1e-4, "un mètre garde la même taille à l'écran");
+        // Un étage plus petit que ce qu'on regardait se montre entier.
+        village.garder(&mut gardes, Regard { centre: [1300., 1550.], echelle: 0.2 });
+        let petit = etage.regard(&gardes, ZONE).unwrap();
+        assert_eq!(petit, entiere((1768, 1300), ZONE));
+    }
+
+    #[test]
+    fn le_joueur_est_a_son_etage() {
+        let etage: Element = serde_json::from_str(
+            r#"{ "hauteurs": [24.3, 33], "repere": { "pixel": [0, 0], "metres": [0, 0], "pas": [1, 1] } }"#,
+        )
+        .unwrap();
+        let a = |y| Position { x: 0., y, z: 0., cap: 0. };
+        assert!(est_a_l_etage(&a(25.), &etage) && est_a_l_etage(&a(24.1), &etage));
+        assert!(!est_a_l_etage(&a(12.), &etage) && !est_a_l_etage(&a(33.2), &etage));
     }
 
     #[test]

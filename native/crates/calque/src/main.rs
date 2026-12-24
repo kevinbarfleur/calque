@@ -15,10 +15,12 @@ mod fenetre;
 mod images;
 mod jeu;
 mod journal;
+mod lien;
 mod reglages;
 mod retours;
 mod systeme;
 mod temps;
+mod web;
 
 use depot::Genre;
 use std::path::PathBuf;
