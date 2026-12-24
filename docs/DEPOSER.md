@@ -117,6 +117,8 @@ MP4 (H.264) ou WebM ; MP3, OGG ou WAV.
 
 ## Lire les avis de Kévin
 
-Kévin écrit son avis dans Calque, avec des photos s'il veut, puis l'envoie. Calque le range dans `livrables/<sujet>/retours/<date>/retour.json` et le copie : Kévin le colle dans ton fil. Son message commence par le sujet et le dépôt dont il parle.
+Kévin écrit son avis dans Calque, avec des photos s'il veut, puis l'envoie. Calque le range sur son ordinateur, dans `livrables/<sujet>/retours/<date>/retour.json`, et le copie : Kévin le colle dans ton fil.
+
+Son message finit par une ligne « Depuis Calque » : le sujet, la vue et le dépôt dont il parle, puis le chemin de ses photos. Regarde-les avant de répondre. Elles se lisent avec `device_stage_files` si le dossier `calque` de son ordinateur t'est ouvert ; sinon, demande-les au fil Tools.
 
 Quand il a dit « C'est bon », ne redépose pas le même travail.
