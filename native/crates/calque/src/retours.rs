@@ -143,10 +143,7 @@ pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String 
             " Une photo : {}",
             retour.dossier.join(&retour.photos[0]).display()
         )),
-        n => message.push_str(&format!(
-            " {n} photos dans {}",
-            retour.dossier.display()
-        )),
+        n => message.push_str(&format!(" {n} photos dans {}", retour.dossier.display())),
     }
     message.push(')');
     message
@@ -171,9 +168,12 @@ mod tests {
     fn un_avis_s_ecrit_puis_se_relit() {
         let dossier = tempfile::tempdir().unwrap();
         let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
-        let ecrit =
-            enregistrer(dossier.path(), &nouveau(" Trop bas. ", Avis::AReprendre, 2), quand)
-                .unwrap();
+        let ecrit = enregistrer(
+            dossier.path(),
+            &nouveau(" Trop bas. ", Avis::AReprendre, 2),
+            quand,
+        )
+        .unwrap();
         assert_eq!(ecrit.cle, "2026-12-24-223015");
         assert_eq!(ecrit.photos, ["photo-1.png", "photo-2.png"]);
         assert!(ecrit.dossier.join("photo-2.png").is_file());
@@ -181,7 +181,11 @@ mod tests {
         assert_eq!(relu, ecrit);
         assert_eq!(relu.texte, "Trop bas.");
         // Un second avis dans la même seconde garde sa place.
-        let second = enregistrer(dossier.path(), &nouveau("Et trop loin.", Avis::Bon, 0), quand);
+        let second = enregistrer(
+            dossier.path(),
+            &nouveau("Et trop loin.", Avis::Bon, 0),
+            quand,
+        );
         assert_eq!(second.unwrap().cle, "2026-12-24-223015-01");
     }
 
@@ -197,8 +201,12 @@ mod tests {
     fn le_message_dit_de_quoi_il_parle() {
         let dossier = tempfile::tempdir().unwrap();
         let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
-        let retour =
-            enregistrer(dossier.path(), &nouveau("Trop bas.", Avis::AReprendre, 1), quand).unwrap();
+        let retour = enregistrer(
+            dossier.path(),
+            &nouveau("Trop bas.", Avis::AReprendre, 1),
+            quand,
+        )
+        .unwrap();
         let message = en_message("Aubépine", "Le plan", &retour);
         assert!(message.starts_with("Trop bas.\n\n(Depuis Calque : Aubépine, Carte, « Le plan »"));
         assert!(message.contains("dépôt 2026-12-24-2000-world."));

@@ -9,6 +9,7 @@ use crate::bibliotheque::VueMontree;
 use crate::depot::{Element, Genre, Lieu, Repere};
 use crate::images::{Lecture, Tailles};
 use crate::lien::Position;
+use gpui_kit::accesskit::Role;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Bounds, Context, Corners, FontWeight, Hsla, InteractiveElement as _, IntoElement,
@@ -237,9 +238,8 @@ fn noms_visibles(poses: &[Pose], choisi: Option<usize>) -> Vec<(usize, bool)> {
         };
         [gauche, pose.y - MOITIE, droite, pose.y + MOITIE]
     };
-    let se_couvrent = |a: &[f32; 4], b: &[f32; 4]| {
-        a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
-    };
+    let se_couvrent =
+        |a: &[f32; 4], b: &[f32; 4]| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     let ronds: Vec<(usize, [f32; 4])> = poses
         .iter()
         .map(|pose| {
@@ -377,7 +377,8 @@ impl Fenetre {
             .filter(|(image, _)| image == chemin)
             .and_then(|(_, rang)| element.lieux.get(*rang).cloned());
         let legende = (sortes.len() > 1).then(|| self.legende(sujet, &sortes, cx));
-        let commandes = regard.map(|regard| self.commandes_de_zoom(&support, regard, cx));
+        let commandes =
+            regard.map(|regard| self.commandes_de_zoom(montre, vue, &support, regard, cx));
         let joueur = match (place, regard) {
             (Some(place), Some(regard)) => self
                 .joueur_sur(montre, element)
@@ -437,11 +438,7 @@ impl Fenetre {
             .child(toile)
             .on_scroll(
                 cx.listener(move |this, evenement: &ScrollEvent, window, cx| {
-                    let pixels = evenement
-                        .delta
-                        .pixel_delta(window.line_height())
-                        .y
-                        .as_f32();
+                    let pixels = evenement.delta.pixel_delta(window.line_height()).y.as_f32();
                     this.zoomer(
                         &pour_zoomer,
                         (pixels * 0.0035).exp(),
@@ -546,11 +543,10 @@ impl Fenetre {
         let Some(joueur) = self.joueur(sujet) else {
             return;
         };
-        let Some(rang) = vue
-            .elements
-            .iter()
-            .position(|etage| est_a_l_etage(&joueur, etage))
-        else {
+        let taille = |etage: &Element| {
+            image::image_dimensions(vue.depot.chemin(etage.fichier.as_ref()?)).ok()
+        };
+        let Some(rang) = etage_du_joueur(&joueur, vue.elements, taille) else {
             return;
         };
         self.rangs.insert((sujet.to_string(), vue.genre), rang);
@@ -572,35 +568,41 @@ impl Fenetre {
         let pixel = support.repere.as_ref()?.vers_pixel(joueur.x, joueur.z)?;
         let [x, y] = sur_la_zone(regard, pixel.map(|cote| cote as f32), zone);
         let cap = (joueur.cap as f32).to_radians();
+        let marque = canvas(
+            |_, _, _| {},
+            move |place, (), window, _| {
+                let centre = place.center();
+                // Un cap de zéro regarde vers le haut de la carte.
+                let vers = |angle: f32, loin: f32| {
+                    centre + point(px(angle.sin() * loin), px(-angle.cos() * loin))
+                };
+                let mut regard = PathBuilder::fill();
+                regard.move_to(centre);
+                for pas in 0..=8 {
+                    regard.line_to(vers(cap + (pas as f32 / 8. - 0.5) * 1.1, COTE / 2.));
+                }
+                regard.close();
+                if let Ok(regard) = regard.build() {
+                    window.paint_path(regard, bleu.opacity(0.35));
+                }
+                for (rayon, couleur) in [(10., gpui_kit::white()), (7.5, bleu)] {
+                    let rond = Bounds::centered_at(centre, size(px(2. * rayon), px(2. * rayon)));
+                    window.paint_quad(gpui_kit::fill(rond, couleur).corner_radii(px(rayon)));
+                }
+            },
+        )
+        .size_full();
         Some(
-            canvas(
-                |_, _, _| {},
-                move |place, (), window, _| {
-                    let centre = place.center();
-                    // Un cap de zéro regarde vers le haut de la carte.
-                    let vers = |angle: f32, loin: f32| {
-                        centre + point(px(angle.sin() * loin), px(-angle.cos() * loin))
-                    };
-                    let mut regard = PathBuilder::fill();
-                    regard.move_to(centre);
-                    for pas in 0..=8 {
-                        regard.line_to(vers(cap + (pas as f32 / 8. - 0.5) * 1.1, COTE / 2.));
-                    }
-                    regard.close();
-                    if let Ok(regard) = regard.build() {
-                        window.paint_path(regard, bleu.opacity(0.35));
-                    }
-                    for (rayon, couleur) in [(10., gpui_kit::white()), (7.5, bleu)] {
-                        let rond = Bounds::centered_at(centre, size(px(2. * rayon), px(2. * rayon)));
-                        window.paint_quad(gpui_kit::fill(rond, couleur).corner_radii(px(rayon)));
-                    }
-                },
-            )
-            .absolute()
-            .left(px(x - COTE / 2.))
-            .top(px(y - COTE / 2.))
-            .size(px(COTE))
-            .into_any_element(),
+            div()
+                .id("joueur")
+                .role(Role::Image)
+                .aria_label("Tu es ici")
+                .absolute()
+                .left(px(x - COTE / 2.))
+                .top(px(y - COTE / 2.))
+                .size(px(COTE))
+                .child(marque)
+                .into_any_element(),
         )
     }
 
@@ -664,6 +666,8 @@ impl Fenetre {
                 let cote = if ici { POINT + 6. } else { POINT };
                 let rond = div()
                     .id(("lieu", rang))
+                    .role(Role::Button)
+                    .aria_label(nom.clone())
                     .absolute()
                     .left(px(x - cote / 2.))
                     .top(px(y - cote / 2.))
@@ -714,12 +718,7 @@ impl Fenetre {
     }
 
     /// Les sortes de lieux et leur couleur. Un clic en cache une, un autre la remontre.
-    fn legende(
-        &self,
-        sujet: &str,
-        sortes: &[SortePosee],
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn legende(&self, sujet: &str, sortes: &[SortePosee], cx: &mut Context<Self>) -> AnyElement {
         let couleurs = cx.theme().colors;
         div()
             .absolute()
@@ -792,16 +791,14 @@ impl Fenetre {
             .filter(|_| self.peut_y_aller(montre))
             .map(|ou| {
                 Button::new("lieu.y-aller", "Y aller")
-                    .icon(IconName::Navigation)
+                    .icon(IconName::Footprints)
                     .on_click(cx.listener(move |this, _, window, cx| this.y_aller(ou, window, cx)))
             });
         let sorte = sortes
             .iter()
             .find(|sorte| sorte.nom == lieu.sorte)
             .map(|sorte| (sorte.nom.clone(), sorte.couleur));
-        let hauteur = lieu
-            .y
-            .map(|y| format!("Hauteur : {} m", nombre(y)));
+        let hauteur = lieu.y.map(|y| format!("Hauteur : {} m", nombre(y)));
         div()
             .absolute()
             .bottom(space::LG)
@@ -865,6 +862,8 @@ impl Fenetre {
 
     fn commandes_de_zoom(
         &self,
+        montre: &Montre,
+        vue: VueMontree,
         support: &Support,
         regard: Regard,
         cx: &mut Context<Self>,
@@ -872,12 +871,25 @@ impl Fenetre {
         let couleurs = cx.theme().colors;
         let bouton = |id: &'static str, icone: IconName, nom: &'static str, facteur: f32| {
             let support = support.clone();
-            IconButton::new(id, icone, nom)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.zoomer(&support, facteur, None, cx);
-                }))
+            IconButton::new(id, icone, nom).on_click(cx.listener(move |this, _, _, cx| {
+                this.zoomer(&support, facteur, None, cx);
+            }))
         };
         let entier = support.cle.clone();
+        // Où est le joueur se demande : la carte ne bouge pas toute seule sous la souris.
+        let ou_suis_je = (vue.genre == Genre::Carte && self.joueur(&montre.sujet.cle).is_some())
+            .then(|| {
+                IconButton::new("zoom.joueur", IconName::LocateFixed, "Montrer où je suis")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let biblio = this.biblio.clone();
+                        if let Some(montre) = this.montre(&biblio)
+                            && let Some(carte) = montre.vue
+                        {
+                            this.suivre_le_joueur(&montre.sujet.cle, carte);
+                            cx.notify();
+                        }
+                    }))
+            });
         div()
             .absolute()
             .bottom(space::LG)
@@ -889,6 +901,7 @@ impl Fenetre {
             .p(space::XS)
             .rounded(radius::CARD)
             .elevated(Elevation::Floating, &couleurs)
+            .children(ou_suis_je)
             .child(bouton("zoom.moins", IconName::Minus, "Éloigner", 1. / 1.4))
             .child(
                 div()
@@ -922,68 +935,70 @@ impl Fenetre {
         let couleurs = cx.theme().colors;
         let largeur = VIGNETTE.0.as_f32() * window.scale_factor();
         let genre = vue.genre;
-        let petites: Vec<AnyElement> = vue
-            .elements
-            .iter()
-            .enumerate()
-            .map(|(index, element)| {
-                let image = element.fichier.as_ref().and_then(|fichier| {
-                    match self.image(&vue.depot.chemin(fichier), cx) {
-                        Lecture::Prete(tailles) => Some(tailles.vignette(largeur).clone()),
-                        _ => None,
-                    }
-                });
-                let ici = index == rang;
-                let titre = if element.titre.is_empty() {
-                    format!("{}", index + 1)
-                } else {
-                    element.titre.clone()
-                };
-                div()
-                    .id(("vignette", index))
-                    .flex_none()
-                    .w(VIGNETTE.0)
-                    .flex()
-                    .flex_col()
-                    .gap(space::XS)
-                    .cursor_pointer()
-                    .child(
-                        div()
-                            .w_full()
-                            .h(VIGNETTE.1)
-                            .rounded(radius::CONTROL)
-                            .overflow_hidden()
-                            .bg(couleurs.placeholder())
-                            .border_2()
-                            .border_color(if ici {
-                                couleurs.stage.link
-                            } else {
-                                gpui_kit::transparent_black()
-                            })
-                            .children(
-                                image.map(|image| img(image).size_full().object_fit(ObjectFit::Cover)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .w_full()
-                            .truncate()
-                            .text_size(text::MICRO.0)
-                            .line_height(text::MICRO.1)
-                            .text_color(if ici {
-                                couleurs.text
-                            } else {
-                                couleurs.text_secondary
-                            })
-                            .child(titre),
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.focus.clone(), cx);
-                        this.choisir_element(genre, index, cx);
-                    }))
-                    .into_any_element()
-            })
-            .collect();
+        let petites: Vec<AnyElement> =
+            vue.elements
+                .iter()
+                .enumerate()
+                .map(|(index, element)| {
+                    let image = element.fichier.as_ref().and_then(|fichier| {
+                        match self.image(&vue.depot.chemin(fichier), cx) {
+                            Lecture::Prete(tailles) => Some(tailles.vignette(largeur).clone()),
+                            _ => None,
+                        }
+                    });
+                    let ici = index == rang;
+                    let titre = if element.titre.is_empty() {
+                        format!("{}", index + 1)
+                    } else {
+                        element.titre.clone()
+                    };
+                    div()
+                        .id(("vignette", index))
+                        .role(Role::Button)
+                        .aria_label(titre.clone())
+                        .flex_none()
+                        .w(VIGNETTE.0)
+                        .flex()
+                        .flex_col()
+                        .gap(space::XS)
+                        .cursor_pointer()
+                        .child(
+                            div()
+                                .w_full()
+                                .h(VIGNETTE.1)
+                                .rounded(radius::CONTROL)
+                                .overflow_hidden()
+                                .bg(couleurs.placeholder())
+                                .border_2()
+                                .border_color(if ici {
+                                    couleurs.stage.link
+                                } else {
+                                    gpui_kit::transparent_black()
+                                })
+                                .children(image.map(|image| {
+                                    img(image).size_full().object_fit(ObjectFit::Cover)
+                                })),
+                        )
+                        .child(
+                            div()
+                                .w_full()
+                                .truncate()
+                                .text_size(text::MICRO.0)
+                                .line_height(text::MICRO.1)
+                                .text_color(if ici {
+                                    couleurs.text
+                                } else {
+                                    couleurs.text_secondary
+                                })
+                                .child(titre),
+                        )
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            window.focus(&this.focus.clone(), cx);
+                            this.choisir_element(genre, index, cx);
+                        }))
+                        .into_any_element()
+                })
+                .collect();
         div()
             .id("vignettes")
             .flex_none()
@@ -998,6 +1013,52 @@ impl Fenetre {
             .children(petites)
             .into_any_element()
     }
+}
+
+/// L'étage où est le joueur, parmi ceux dont les hauteurs et l'image le contiennent.
+///
+/// Une rue en haut du village est aussi haute que le grenier de l'auberge : entre deux étages, c'est
+/// celui dont un lieu est le plus proche, puis le plus mince.
+fn etage_du_joueur(
+    joueur: &Position,
+    etages: &[Element],
+    taille: impl Fn(&Element) -> Option<(u32, u32)>,
+) -> Option<usize> {
+    let sur_l_image = |etage: &Element| {
+        let pixel = etage.repere.as_ref()?.vers_pixel(joueur.x, joueur.z)?;
+        let (largeur, hauteur) = taille(etage)?;
+        Some(
+            (0. ..=f64::from(largeur)).contains(&pixel[0])
+                && (0. ..=f64::from(hauteur)).contains(&pixel[1]),
+        )
+    };
+    let plus_proche = |etage: &Element| {
+        etage
+            .lieux
+            .iter()
+            .filter_map(|lieu| lieu.dans_le_niveau(etage))
+            .map(|[x, y, z]| {
+                (x - joueur.x).powi(2) + (y - joueur.y).powi(2) + (z - joueur.z).powi(2)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    let epaisseur = |etage: &Element| {
+        etage
+            .hauteurs
+            .map_or(f64::INFINITY, |[bas, haut]| haut - bas)
+    };
+    etages
+        .iter()
+        .enumerate()
+        .filter(|(_, etage)| est_a_l_etage(joueur, etage))
+        // Une image encore en route ne dit pas sa taille : on lui laisse sa chance.
+        .filter(|(_, etage)| sur_l_image(etage).unwrap_or(true))
+        .min_by(|(_, un), (_, autre)| {
+            plus_proche(un)
+                .total_cmp(&plus_proche(autre))
+                .then(epaisseur(un).total_cmp(&epaisseur(autre)))
+        })
+        .map(|(rang, _)| rang)
 }
 
 /// Le joueur est à cet étage : à sa hauteur, et sur son plan.
@@ -1084,20 +1145,46 @@ mod tests {
         let village = support((2600, 3100), [84., 150.], [24., -140.], 0.05);
         let etage = support((1768, 1300), [84., 150.], [46., -42.], 0.025);
         let mut gardes = HashMap::new();
-        assert_eq!(village.regard(&gardes, ZONE), None, "au début, on voit tout");
+        assert_eq!(
+            village.regard(&gardes, ZONE),
+            None,
+            "au début, on voit tout"
+        );
         let regard = Regard {
-            centre: village.repere.unwrap().vers_pixel(62., -30.).unwrap().map(|c| c as f32),
+            centre: village
+                .repere
+                .unwrap()
+                .vers_pixel(62., -30.)
+                .unwrap()
+                .map(|c| c as f32),
             echelle: 2.,
         };
         village.garder(&mut gardes, regard);
         let garde = village.regard(&gardes, ZONE).unwrap();
-        assert!((garde.centre[0] - regard.centre[0]).abs() < 0.01 && (garde.echelle - 2.).abs() < 1e-4);
+        assert!(
+            (garde.centre[0] - regard.centre[0]).abs() < 0.01 && (garde.echelle - 2.).abs() < 1e-4
+        );
         let la_haut = etage.regard(&gardes, ZONE).unwrap();
-        let ici = etage.repere.unwrap().vers_metres(la_haut.centre.map(f64::from));
-        assert!((ici[0] - 62.).abs() < 0.01 && (ici[1] + 30.).abs() < 0.01, "{ici:?}");
-        assert!((la_haut.echelle - 1.).abs() < 1e-4, "un mètre garde la même taille à l'écran");
+        let ici = etage
+            .repere
+            .unwrap()
+            .vers_metres(la_haut.centre.map(f64::from));
+        assert!(
+            (ici[0] - 62.).abs() < 0.01 && (ici[1] + 30.).abs() < 0.01,
+            "{ici:?}"
+        );
+        assert!(
+            (la_haut.echelle - 1.).abs() < 1e-4,
+            "un mètre garde la même taille à l'écran"
+        );
         // Un étage plus petit que ce qu'on regardait se montre entier.
-        village.garder(&mut gardes, Regard { centre: [1300., 1550.], echelle: 0.2 });
+        village.garder(
+            &mut gardes,
+            Regard {
+                centre: [1300., 1550.],
+                echelle: 0.2,
+            },
+        );
         let petit = etage.regard(&gardes, ZONE).unwrap();
         assert_eq!(petit, entiere((1768, 1300), ZONE));
     }
@@ -1108,9 +1195,41 @@ mod tests {
             r#"{ "hauteurs": [24.3, 33], "repere": { "pixel": [0, 0], "metres": [0, 0], "pas": [1, 1] } }"#,
         )
         .unwrap();
-        let a = |y| Position { x: 0., y, z: 0., cap: 0. };
+        let a = |y| Position {
+            x: 0.,
+            y,
+            z: 0.,
+            cap: 0.,
+        };
         assert!(est_a_l_etage(&a(25.), &etage) && est_a_l_etage(&a(24.1), &etage));
         assert!(!est_a_l_etage(&a(12.), &etage) && !est_a_l_etage(&a(33.2), &etage));
+    }
+
+    #[test]
+    fn entre_deux_etages_on_prend_celui_du_lieu_le_plus_proche() {
+        let etages: Vec<Element> = serde_json::from_str(
+            r#"[
+                { "hauteurs": [24, 33], "repere": { "pixel": [0, 0], "metres": [0, 0], "pas": [1, 1] },
+                  "lieux": [ { "nom": "la route", "x": 90, "y": 31.7, "z": 40 } ] },
+                { "hauteurs": [31, 38], "repere": { "pixel": [0, 0], "metres": [40, 10], "pas": [1, 1] },
+                  "lieux": [ { "nom": "le grenier", "x": 57, "y": 31.3, "z": 28 } ] }
+            ]"#,
+        )
+        .unwrap();
+        let a = |x, y, z| Position { x, y, z, cap: 0. };
+        let ou = |joueur| etage_du_joueur(&joueur, &etages, |_| Some((100, 60)));
+        assert_eq!(
+            ou(a(84., 32., 34.)),
+            Some(0),
+            "sur la route, pas sur les toits"
+        );
+        assert_eq!(ou(a(58., 31.3, 29.)), Some(1), "dans le grenier");
+        assert_eq!(
+            ou(a(10., 31.3, 29.)),
+            Some(0),
+            "le plan des toits ne va pas si loin"
+        );
+        assert_eq!(ou(a(10., 60., 29.)), None);
     }
 
     #[test]
@@ -1122,7 +1241,11 @@ mod tests {
             largeur: 60.,
         };
         // Le deuxième est juste à droite du premier, le troisième est seul.
-        let poses = [pose(0, 100., 100.), pose(1, 130., 104.), pose(2, 400., 100.)];
+        let poses = [
+            pose(0, 100., 100.),
+            pose(1, 130., 104.),
+            pose(2, 400., 100.),
+        ];
         assert_eq!(
             noms_visibles(&poses, None),
             [(0, false), (1, true), (2, true)],

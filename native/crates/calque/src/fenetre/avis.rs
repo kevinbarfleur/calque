@@ -243,7 +243,11 @@ impl Fenetre {
             .update(cx, |champ, cx| champ.set_value(String::new(), window, cx));
         // La liste se range tout de suite, sans attendre la prochaine lecture du dossier.
         let mut biblio = Bibliotheque::clone(&biblio);
-        if let Some(sujet) = biblio.sujets.iter_mut().find(|autre| autre.cle == sujet.cle) {
+        if let Some(sujet) = biblio
+            .sujets
+            .iter_mut()
+            .find(|autre| autre.cle == sujet.cle)
+        {
             sujet.retours.insert(0, retour);
         }
         self.biblio = Arc::new(biblio);
@@ -262,9 +266,7 @@ impl Fenetre {
             return div().into_any_element();
         };
         let maintenant = Timestamp::now();
-        let lien = biblio
-            .lien_du_fil(&vue.depot.depot.fil)
-            .map(str::to_string);
+        let lien = biblio.lien_du_fil(&vue.depot.depot.fil).map(str::to_string);
         let quand = temps::long(vue.depot.date, maintenant);
         div()
             .w(LARGEUR)
@@ -355,16 +357,14 @@ impl Fenetre {
                 .flex_col()
                 .gap(space::MD)
                 .child("Tu regardes une ancienne version.")
-                .child(
-                    div().flex().child(
-                        Button::new("versions.derniere", "Revenir à la dernière").on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.versions.remove(&sujet);
-                                cx.notify();
-                            }),
-                        ),
+                .child(div().flex().child(
+                    Button::new("versions.derniere", "Revenir à la dernière").on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.versions.remove(&sujet);
+                            cx.notify();
+                        }),
                     ),
-                )
+                ))
                 .into_any_element(),
         )
     }
@@ -419,9 +419,12 @@ impl Fenetre {
                         .text_size(text::SMALL.0)
                         .line_height(text::SMALL.1)
                         .text_color(couleurs.hue(Status::Danger).solid)
-                        .children(vue.depot.problemes.iter().map(|probleme| {
-                            div().child(format!("Dans ce dépôt, {probleme}."))
-                        })),
+                        .children(
+                            vue.depot
+                                .problemes
+                                .iter()
+                                .map(|probleme| div().child(format!("Dans ce dépôt, {probleme}."))),
+                        ),
                 )
             })
             .into_any_element()
@@ -461,13 +464,12 @@ impl Fenetre {
             )
             .when(!photos.is_empty(), |bloc| {
                 bloc.child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(space::MD)
-                        .children(photos.iter().enumerate().map(|(rang, photo)| {
-                            self.photo_jointe(rang, photo, cx)
-                        })),
+                    div().flex().flex_wrap().gap(space::MD).children(
+                        photos
+                            .iter()
+                            .enumerate()
+                            .map(|(rang, photo)| self.photo_jointe(rang, photo, cx)),
+                    ),
                 )
             })
             .child(

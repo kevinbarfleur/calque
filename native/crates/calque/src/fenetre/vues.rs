@@ -113,13 +113,10 @@ impl Fenetre {
         let affiche = self.affiche(vue, element, window, cx);
         // La taille de la zone sert à lancer le niveau à la bonne taille.
         let zone = self.zone.clone();
-        let mesure = canvas(
-            move |place, _, _| zone.set(Some(place)),
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .inset_0()
-        .size_full();
+        let mesure = canvas(move |place, _, _| zone.set(Some(place)), |_, (), _, _| {})
+            .absolute()
+            .inset_0()
+            .size_full();
         let titre = if element.titre.is_empty() {
             montre.sujet.nom.clone()
         } else {
@@ -271,6 +268,10 @@ impl Fenetre {
         let demarre = jeu.etat == State::Starting;
         let etat: SharedString = match (&jeu.etat, jeu.clavier) {
             (State::Starting, _) => "Le niveau s'ouvre…".into(),
+            _ if jeu.est_sourd() => {
+                "Ce niveau ne sait pas t'emmener à un endroit du plan : il commence à son départ."
+                    .into()
+            }
             (_, Keyboard::Game) => "Tu joues. Maj + Échap te rend la souris.".into(),
             _ => "En pause pour toi : clique dans le niveau pour jouer.".into(),
         };
@@ -584,7 +585,10 @@ impl Fenetre {
         } else {
             (
                 "Où sont les livrables ?",
-                format!("Le dossier {} n'existe pas sur cet ordinateur.", self.racine.display()),
+                format!(
+                    "Le dossier {} n'existe pas sur cet ordinateur.",
+                    self.racine.display()
+                ),
             )
         };
         let problemes = biblio.problemes.join("\n");

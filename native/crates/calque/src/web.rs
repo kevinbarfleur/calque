@@ -41,6 +41,7 @@ pub struct Teintes {
     pub sombre: bool,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Etat {
     Ouverture,
@@ -113,7 +114,8 @@ impl Web {
                 Ok(adresse) => (adresse, None),
                 Err(erreur) => {
                     self.contenu = Some((contenu.clone(), teintes));
-                    self.moteur.rater(format!("le lecteur ne s'est pas écrit : {erreur}"));
+                    self.moteur
+                        .rater(format!("le lecteur ne s'est pas écrit : {erreur}"));
                     return;
                 }
             }
@@ -172,13 +174,23 @@ fn nom_d_hote(dossier: &std::path::Path) -> String {
             .unwrap_or_default()
             .to_lowercase()
             .chars()
-            .map(|lettre| if lettre.is_ascii_alphanumeric() { lettre } else { '-' })
+            .map(|lettre| {
+                if lettre.is_ascii_alphanumeric() {
+                    lettre
+                } else {
+                    '-'
+                }
+            })
             .take(60)
             .collect::<String>()
             .trim_matches('-')
             .to_string()
     };
-    let parties = [nom(Some(dossier)), nom(dossier.parent()), "example".to_string()];
+    let parties = [
+        nom(Some(dossier)),
+        nom(dossier.parent()),
+        "example".to_string(),
+    ];
     let parties: Vec<String> = parties.into_iter().filter(|nom| !nom.is_empty()).collect();
     parties.join(".")
 }
@@ -199,11 +211,7 @@ fn chemin_d_adresse(chemin: &str) -> String {
 
 /// Écrit la page du lecteur à côté des réglages, et rend son adresse. Elle lit le film directement
 /// sur le disque : on peut avancer dedans sans attendre.
-fn ouvrir_le_lecteur(
-    contenu: &Contenu,
-    teintes: Teintes,
-    fois: u32,
-) -> std::io::Result<String> {
+fn ouvrir_le_lecteur(contenu: &Contenu, teintes: Teintes, fois: u32) -> std::io::Result<String> {
     const LECTEUR: &str = include_str!("web/lecteur.html");
     let dossier = crate::reglages::dossier().join("web");
     std::fs::create_dir_all(&dossier)?;
@@ -230,8 +238,15 @@ fn ouvrir_le_lecteur(
 /// L'adresse d'un fichier de l'ordinateur.
 fn adresse_du_disque(chemin: &str) -> String {
     // Un disque du réseau s'écrit déjà `\\serveur\partage`.
-    let debut = if chemin.starts_with(r"\\") { "file:" } else { "file:///" };
-    format!("{debut}{}", chemin_d_adresse(chemin.trim_start_matches('/')))
+    let debut = if chemin.starts_with(r"\\") {
+        "file:"
+    } else {
+        "file:///"
+    };
+    format!(
+        "{debut}{}",
+        chemin_d_adresse(chemin.trim_start_matches('/'))
+    )
 }
 
 #[cfg(test)]
@@ -249,10 +264,19 @@ mod tests {
 
     #[test]
     fn un_nom_de_fichier_devient_une_adresse() {
-        assert_eq!(chemin_d_adresse("son/La Place vide.mp3"), "son/La%20Place%20vide.mp3");
+        assert_eq!(
+            chemin_d_adresse("son/La Place vide.mp3"),
+            "son/La%20Place%20vide.mp3"
+        );
         assert_eq!(chemin_d_adresse("été#1.html"), "%C3%A9t%C3%A9%231.html");
-        assert_eq!(adresse_du_disque(r"C:\Users\k\a b.mp4"), "file:///C:/Users/k/a%20b.mp4");
+        assert_eq!(
+            adresse_du_disque(r"C:\Users\k\a b.mp4"),
+            "file:///C:/Users/k/a%20b.mp4"
+        );
         assert_eq!(adresse_du_disque("/tmp/a.mp4"), "file:///tmp/a.mp4");
-        assert_eq!(adresse_du_disque(r"\\nas\films\a.mp4"), "file://nas/films/a.mp4");
+        assert_eq!(
+            adresse_du_disque(r"\\nas\films\a.mp4"),
+            "file://nas/films/a.mp4"
+        );
     }
 }

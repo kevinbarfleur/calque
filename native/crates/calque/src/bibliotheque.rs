@@ -416,7 +416,11 @@ mod tests {
         let etat = || lire(dossier.path()).sujet("aubepine").unwrap().etat();
         assert_eq!(etat(), Etat::AVoir);
         avis("2026-12-24-2000-world", Avis::Bon);
-        assert_eq!(etat(), Etat::AVoir, "le niveau de Levels n'a pas encore été vu");
+        assert_eq!(
+            etat(),
+            Etat::AVoir,
+            "le niveau de Levels n'a pas encore été vu"
+        );
         avis("2026-12-24-2130-levels", Avis::AReprendre);
         assert_eq!(etat(), Etat::ChezLeFil);
         avis("2026-12-24-2130-levels", Avis::Bon);
@@ -442,8 +446,11 @@ mod tests {
         );
         deposer(dossier.path(), "abime", "2026-12-24-2000-world", "{");
         std::fs::create_dir_all(dossier.path().join("vide")).unwrap();
-        std::fs::write(dossier.path().join("fils.json"), r#"{"World":"https://exemple.fr"}"#)
-            .unwrap();
+        std::fs::write(
+            dossier.path().join("fils.json"),
+            r#"{"World":"https://exemple.fr"}"#,
+        )
+        .unwrap();
         let biblio = lire(dossier.path());
         assert_eq!(biblio.sujets.len(), 1);
         assert_eq!(biblio.lien_du_fil("World"), Some("https://exemple.fr"));
@@ -451,7 +458,10 @@ mod tests {
         assert!(biblio.problemes[0].starts_with("abime/2026-12-24-2000-world"));
         assert_eq!(
             biblio.sujets[0].depots[0].problemes,
-            ["« ../secret.md » sort du dossier du dépôt", "il manque « sang.mp4 »"]
+            [
+                "« ../secret.md » sort du dossier du dépôt",
+                "il manque « sang.mp4 »"
+            ]
         );
     }
 
@@ -460,7 +470,14 @@ mod tests {
         for bon in ["plan.png", "images/plan.png", "images\\plan.png", "./a.md"] {
             assert!(reste_dans_le_depot(bon), "{bon}");
         }
-        for mauvais in ["../a", "a/../../b", "..\\a", "C:\\a", "/etc/passwd", "\\\\serveur\\a"] {
+        for mauvais in [
+            "../a",
+            "a/../../b",
+            "..\\a",
+            "C:\\a",
+            "/etc/passwd",
+            "\\\\serveur\\a",
+        ] {
             assert!(!reste_dans_le_depot(mauvais), "{mauvais}");
         }
     }
@@ -472,10 +489,16 @@ mod tests {
         let avant = empreinte(dossier.path());
         assert_eq!(avant, empreinte(dossier.path()));
         std::fs::write(
-            dossier.path().join("aubepine/2026-12-24-2130-levels/niveau.exe"),
+            dossier
+                .path()
+                .join("aubepine/2026-12-24-2130-levels/niveau.exe"),
             "x",
         )
         .unwrap();
-        assert_ne!(avant, empreinte(dossier.path()), "un fichier qui arrive se voit");
+        assert_ne!(
+            avant,
+            empreinte(dossier.path()),
+            "un fichier qui arrive se voit"
+        );
     }
 }

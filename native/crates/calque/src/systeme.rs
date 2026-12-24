@@ -50,9 +50,7 @@ pub fn sur_ecran(_: &Window, _: Bounds<Pixels>) -> Option<ScreenRect> {
 #[cfg(windows)]
 pub fn choisir_l_icone(window: &Window) {
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows_sys::Win32::System::Registry::{
-        HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW,
-    };
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetSystemMetrics, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_SHARED, LoadImageW, PostMessageW,
         SM_CXICON, SM_CXSMICON, WM_SETICON,
@@ -264,6 +262,9 @@ mod tests {
         let premier = dossier.path().join("niveau.exe");
         std::fs::write(&premier, "").unwrap();
         assert_eq!(trouver_programme(dossier.path(), &candidats), Some(premier));
-        assert_eq!(trouver_programme(dossier.path(), &["rien.exe".to_string()]), None);
+        assert_eq!(
+            trouver_programme(dossier.path(), &["rien.exe".to_string()]),
+            None
+        );
     }
 }

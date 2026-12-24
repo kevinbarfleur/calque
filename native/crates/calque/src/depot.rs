@@ -15,9 +15,7 @@ use ui::IconName;
 pub const FICHIER: &str = "depot.json";
 
 /// Les sortes de vues, dans l'ordre du bouton en haut de la fenêtre.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Genre {
     /// Un niveau, joué dans la fenêtre.
@@ -155,8 +153,7 @@ pub struct Lieu {
 impl Lieu {
     /// Où il se pose sur l'image.
     pub fn sur_image(&self, repere: Option<&Repere>) -> Option<[f64; 2]> {
-        self.pixel
-            .or_else(|| repere?.vers_pixel(self.x?, self.z?))
+        self.pixel.or_else(|| repere?.vers_pixel(self.x?, self.z?))
     }
 
     /// Où il est dans le niveau : x, y, z. Sans hauteur, il est au sol de son étage.
@@ -367,8 +364,15 @@ mod tests {
         let genres: Vec<Genre> = depot.vues.iter().map(|vue| vue.genre).collect();
         assert_eq!(genres, [Genre::Jouer, Genre::Carte, Genre::Fiche]);
         assert_eq!(depot.vues[0].elements[0].programme, ["niveau.exe"]);
-        assert_eq!(depot.vues[2].elements[0].fichier.as_deref(), Some("fiche.md"));
-        assert_eq!(problemes.len(), 1, "une vue inconnue n'empêche pas de lire les autres");
+        assert_eq!(
+            depot.vues[2].elements[0].fichier.as_deref(),
+            Some("fiche.md")
+        );
+        assert_eq!(
+            problemes.len(),
+            1,
+            "une vue inconnue n'empêche pas de lire les autres"
+        );
         assert!(problemes[0].contains("hologramme"));
     }
 
@@ -380,7 +384,11 @@ mod tests {
         let cuisine = plan.lieux[0].sur_image(Some(&repere)).unwrap();
         assert!((cuisine[0] - 140.).abs() < 1e-6 && (cuisine[1] - 220.).abs() < 1e-6);
         assert_eq!(plan.lieux[1].sur_image(None), Some([40., 50.]));
-        assert_eq!(plan.lieux[0].sur_image(None), None, "sans échelle, des mètres ne se posent pas");
+        assert_eq!(
+            plan.lieux[0].sur_image(None),
+            None,
+            "sans échelle, des mètres ne se posent pas"
+        );
         assert_eq!(repere.vers_metres(cuisine), [12., -4.]);
     }
 
@@ -402,7 +410,11 @@ mod tests {
     #[test]
     fn un_fichier_abime_dit_pourquoi() {
         assert!(Depot::lire("{").unwrap_err().contains("depot.json"));
-        assert!(Depot::lire(r#"{"fil":"World"}"#).unwrap_err().contains("sujet"));
+        assert!(
+            Depot::lire(r#"{"fil":"World"}"#)
+                .unwrap_err()
+                .contains("sujet")
+        );
         let (depot, problemes) =
             Depot::lire(r#"{"sujet":"A","fil":"B","vues":[{"vue":"dessins","elements":[]}]}"#)
                 .unwrap();

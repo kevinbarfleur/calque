@@ -3,9 +3,9 @@
   "fil": "World",
   "date": "2026-12-20T10:00:00Z",
   "titre": "Le plan de la cabane",
-  "change": "Premier plan, avec son échelle.",
+  "change": "Le plan suit le niveau : un étage au sol, un sur l'estrade.",
   "a_regarder": [
-    "La porte entre les deux pièces.",
+    "Les huit colonnes, autour du milieu.",
     "Le trajet, en rouge."
   ],
   "vues": [
@@ -13,25 +13,30 @@
       "vue": "carte",
       "elements": [
         {
-          "titre": "Rez-de-chaussée",
-          "fichier": "plan.png",
+          "titre": "Sur l'estrade",
+          "texte": "Trois mètres plus haut",
+          "fichier": "estrade.png",
+          "hauteurs": [
+            2.5,
+            6
+          ],
           "repere": {
             "pixel": [
-              0,
-              0
+              600,
+              400
             ],
             "metres": [
               0,
               0
             ],
             "pas": [
-              0.02,
-              0.02
+              0.04,
+              0.04
             ]
           },
           "sortes": [
             {
-              "nom": "Gens",
+              "nom": "Repères",
               "couleur": "#1f6f8a"
             },
             {
@@ -45,35 +50,76 @@
           ],
           "lieux": [
             {
-              "nom": "Le poêle",
-              "sorte": "Gens",
-              "x": 5,
+              "nom": "Le bout de l'estrade",
+              "sorte": "Repères",
+              "x": 11,
+              "y": 3,
+              "z": -11,
+              "texte": "On voit tout le cercle."
+            }
+          ]
+        },
+        {
+          "titre": "Au sol",
+          "texte": "Le cercle et son trajet",
+          "fichier": "au-sol.png",
+          "en_premier": true,
+          "hauteurs": [
+            -1,
+            2.5
+          ],
+          "repere": {
+            "pixel": [
+              600,
+              400
+            ],
+            "metres": [
+              0,
+              0
+            ],
+            "pas": [
+              0.04,
+              0.04
+            ]
+          },
+          "sortes": [
+            {
+              "nom": "Repères",
+              "couleur": "#1f6f8a"
+            },
+            {
+              "nom": "Coffres",
+              "couleur": "#7a4a22"
+            },
+            {
+              "nom": "Secrets",
+              "couleur": "#7b3fa0"
+            }
+          ],
+          "lieux": [
+            {
+              "nom": "Le milieu du cercle",
+              "sorte": "Repères",
+              "x": 0,
               "y": 0,
-              "z": 5,
-              "texte": "Quelqu'un dort devant.\nIl a marché toute la nuit."
+              "z": 0,
+              "texte": "Les huit colonnes sont à six mètres."
             },
             {
               "nom": "Le coffre",
               "sorte": "Coffres",
-              "x": 16.5,
-              "y": 0.4,
-              "z": 4,
+              "x": -10,
+              "y": 0,
+              "z": 9,
               "texte": "Il est vide."
             },
             {
               "nom": "La trappe",
               "sorte": "Secrets",
-              "x": 10.5,
+              "x": -11,
               "y": 0,
-              "z": 8.6,
-              "texte": "Le plancher sonne creux."
-            },
-            {
-              "nom": "Le jardin",
-              "sorte": "Gens",
-              "x": 16,
-              "y": -0.5,
-              "z": 12
+              "z": -10,
+              "texte": "Le sol sonne creux.\nPersonne n'a encore cherché pourquoi."
             }
           ]
         }

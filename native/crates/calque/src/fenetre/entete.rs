@@ -4,6 +4,7 @@
 //! « déplacer » qu'il trouve. Un bouton dessiné dans une telle zone ne recevrait donc jamais son clic.
 //! Seuls les espaces vides sont marqués, et chaque commande est posée entre eux.
 
+use gpui_kit::accesskit::Role;
 use gpui_kit::component::{ActiveTheme as _, GlobalState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -70,6 +71,15 @@ impl Bouton {
         }
     }
 
+    fn nom(self) -> &'static str {
+        match self {
+            Self::Reduire => "Réduire",
+            Self::Agrandir => "Agrandir",
+            Self::Retablir => "Rétablir",
+            Self::Fermer => "Fermer",
+        }
+    }
+
     fn icone(self) -> IconName {
         match self {
             Self::Reduire => IconName::WindowMinimize,
@@ -116,6 +126,8 @@ fn dessiner(bouton: Bouton, cx: &App) -> impl IntoElement + use<> {
     };
     div()
         .id(bouton.cle())
+        .role(Role::Button)
+        .aria_label(bouton.nom())
         .flex()
         .w(HAUTEUR)
         .h_full()

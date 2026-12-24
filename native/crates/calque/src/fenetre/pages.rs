@@ -81,7 +81,13 @@ impl Fenetre {
             (false, _) => "Ouverture…".into(),
             // Avec plusieurs éléments, leurs boutons disent déjà lequel est montré.
             (true, false) if vue.elements.len() == 1 => element.titre.clone().into(),
-            _ => element.texte.lines().next().unwrap_or_default().to_string().into(),
+            _ => element
+                .texte
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_string()
+                .into(),
         };
         let calque = cx.entity().downgrade();
         let zone = canvas(
@@ -181,6 +187,10 @@ impl Fenetre {
         pourquoi: Option<SharedString>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // La page d'avant ne reste pas sur cette carte.
+        if let Some(web) = &mut self.web {
+            web.cacher();
+        }
         let present = element.adresse.is_some()
             || element
                 .fichier
@@ -189,7 +199,10 @@ impl Fenetre {
         let sous = pourquoi.unwrap_or_else(|| {
             match (present, vue.genre) {
                 (false, _) => "Le fichier n'est pas encore sur cet ordinateur.",
-                (_, Genre::Page) => "Elle est en ligne : elle s'ouvre dans ton navigateur.",
+                (_, Genre::Page) if element.adresse.is_some() => {
+                    "Elle est en ligne : elle s'ouvre dans ton navigateur."
+                }
+                (_, Genre::Page) => "Elle s'ouvre dans ton navigateur.",
                 (_, Genre::Film) => "Il s'ouvre dans ton lecteur de films.",
                 _ => "Elle s'ouvre dans ton lecteur de musique.",
             }

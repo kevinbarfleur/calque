@@ -157,7 +157,9 @@ mod tests {
         // Demandé avant que le niveau ne soit là : il l'apprend en arrivant.
         lien.aller([1., 2., 3.]);
         let mut niveau = TcpStream::connect((Ipv4Addr::LOCALHOST, lien.port())).unwrap();
-        niveau.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        niveau
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
         let mut lecture = BufReader::new(niveau.try_clone().unwrap());
         let mut ligne = String::new();
         lecture.read_line(&mut ligne).unwrap();
@@ -169,13 +171,19 @@ mod tests {
             .unwrap();
         assert!(attendre(|| lien.position().is_some()));
         let position = lien.position().unwrap();
-        assert_eq!((position.x, position.y, position.z, position.cap), (4.5, 25., -30., 90.));
+        assert_eq!(
+            (position.x, position.y, position.z, position.cap),
+            (4.5, 25., -30., 90.)
+        );
 
         lien.montrer(false);
         ligne.clear();
         lecture.read_line(&mut ligne).unwrap();
         assert_eq!(ligne.trim(), r#"{"montre":false}"#);
         drop((niveau, lecture));
-        assert!(attendre(|| !lien.est_branche()), "un niveau parti n'est plus relié");
+        assert!(
+            attendre(|| !lien.est_branche()),
+            "un niveau parti n'est plus relié"
+        );
     }
 }

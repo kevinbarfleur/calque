@@ -22,7 +22,10 @@ pub enum Etat {
 
 pub fn etat(depot: &Path, gros: &GrosFichier) -> Etat {
     let entier = depot.join(&gros.fichier);
-    if entier.metadata().is_ok_and(|infos| infos.len() == gros.octets) {
+    if entier
+        .metadata()
+        .is_ok_and(|infos| infos.len() == gros.octets)
+    {
         return Etat::Entier;
     }
     let arrives = (1..=gros.morceaux)
@@ -127,7 +130,10 @@ mod tests {
         recoller(depot, &gros(BONJOUR), &fait).unwrap();
         assert_eq!(fait.load(Ordering::Relaxed), 7);
         assert_eq!(std::fs::read(depot.join("niveau.pck")).unwrap(), b"bonjour");
-        assert!(!depot.join("niveau.pck.001").exists(), "les morceaux s'en vont");
+        assert!(
+            !depot.join("niveau.pck.001").exists(),
+            "les morceaux s'en vont"
+        );
         assert_eq!(etat(depot, &gros(BONJOUR)), Etat::Entier);
     }
 
@@ -141,6 +147,9 @@ mod tests {
         assert!(erreur.contains("abîmé"));
         assert!(!depot.join("niveau.pck").exists());
         assert!(!depot.join("niveau.pck.partiel").exists());
-        assert!(depot.join("niveau.pck.001").exists(), "les morceaux restent, pour comprendre");
+        assert!(
+            depot.join("niveau.pck.001").exists(),
+            "les morceaux restent, pour comprendre"
+        );
     }
 }

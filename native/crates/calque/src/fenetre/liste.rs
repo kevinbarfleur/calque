@@ -180,7 +180,11 @@ impl Fenetre {
             .py(space::MD)
             .border_t_1()
             .border_color(couleurs.hairline())
-            .child(bouton(Couleurs::Systeme, IconName::Monitor, "Comme Windows"))
+            .child(bouton(
+                Couleurs::Systeme,
+                IconName::Monitor,
+                "Comme Windows",
+            ))
             .child(bouton(Couleurs::Clair, IconName::Sun, "Clair"))
             .child(bouton(Couleurs::Sombre, IconName::Moon, "Sombre"))
             .child(div().flex_1())

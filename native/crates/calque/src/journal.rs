@@ -51,7 +51,10 @@ pub fn commencer(dossier: &Path) {
     }
     let avant = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panne| {
-        log::error!("panne : {panne}\n{}", std::backtrace::Backtrace::force_capture());
+        log::error!(
+            "panne : {panne}\n{}",
+            std::backtrace::Backtrace::force_capture()
+        );
         avant(panne);
     }));
 }

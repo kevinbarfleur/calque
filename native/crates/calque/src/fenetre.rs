@@ -209,7 +209,8 @@ fn place(cadre: Option<Cadre>, cx: &App) -> WindowBounds {
 /// Le dossier des livrables : celui qu'on demande, celui qu'on a choisi, celui à côté du programme,
 /// ou celui du dépôt Calque sur l'ordinateur de Kévin.
 fn trouver_livrables(demande: Option<PathBuf>, choisi: Option<&PathBuf>) -> PathBuf {
-    if let Some(dossier) = demande.or_else(|| std::env::var_os("CALQUE_LIVRABLES").map(Into::into)) {
+    if let Some(dossier) = demande.or_else(|| std::env::var_os("CALQUE_LIVRABLES").map(Into::into))
+    {
         return dossier;
     }
     if let Some(dossier) = choisi.filter(|dossier| dossier.is_dir()) {
@@ -415,7 +416,9 @@ impl Fenetre {
             // L'avancement se montre pendant que les morceaux se recollent.
             cx.spawn(async move |this, cx| {
                 loop {
-                    cx.background_executor().timer(Duration::from_millis(250)).await;
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
+                        .await;
                     let encore = this.update(cx, |this, cx| {
                         cx.notify();
                         this.recollages.values().any(Recollage::en_cours)
@@ -810,6 +813,7 @@ fn retenir_la_place<V: 'static>(window: &mut Window, cx: &mut Context<V>) {
 
 impl Render for Fenetre {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.images.nouveau_dessin();
         let biblio = self.biblio.clone();
         let montre = self.montre(&biblio);
         self.preparer_le_brouillon(montre.as_ref(), window, cx);
@@ -821,9 +825,10 @@ impl Render for Fenetre {
             jeu.cacher();
         }
         // Une page ne reste que sous sa vue.
-        let page = montre.as_ref().and_then(|montre| montre.vue).is_some_and(|vue| {
-            matches!(vue.genre, Genre::Page | Genre::Film | Genre::Musique)
-        });
+        let page = montre
+            .as_ref()
+            .and_then(|montre| montre.vue)
+            .is_some_and(|vue| matches!(vue.genre, Genre::Page | Genre::Film | Genre::Musique));
         if let Some(web) = self.web.as_mut().filter(|_| !page) {
             web.cacher();
         }
@@ -843,7 +848,9 @@ impl Render for Fenetre {
             .text_size(text::BODY.0)
             .line_height(text::BODY.1)
             .text_color(couleurs.text)
-            .when(liste, |fenetre| fenetre.child(self.colonne_liste(&biblio, cx)))
+            .when(liste, |fenetre| {
+                fenetre.child(self.colonne_liste(&biblio, cx))
+            })
             .child(self.centre(&biblio, montre.as_ref(), liste, avis, window, cx))
             .when(avis, |fenetre| {
                 fenetre.children(
@@ -907,11 +914,14 @@ impl Fenetre {
             let genres = genres.clone();
             Segmented::new("vues", "Vue", segments)
                 .selection(choisi)
-                .on_change(cx.listener(move |this, rang: &usize, _, cx| {
-                    if let Some(genre) = genres.get(*rang) {
-                        this.choisir_vue(*genre, cx);
-                    }
-                }).into_change())
+                .on_change(
+                    cx.listener(move |this, rang: &usize, _, cx| {
+                        if let Some(genre) = genres.get(*rang) {
+                            this.choisir_vue(*genre, cx);
+                        }
+                    })
+                    .into_change(),
+                )
         });
         let volet_gauche = IconButton::new(
             "volet.liste",

@@ -30,10 +30,10 @@ use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, Lo
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
-    IDC_ARROW, LoadCursorW, MSG, PostMessageW, PostQuitMessage, RegisterClassW, SW_HIDE,
-    SW_SHOWNA, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetWindowPos,
-    ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_DESTROY, WM_ERASEBKGND, WM_MOVE,
-    WM_SETFOCUS, WM_SIZE, WNDCLASSW, WS_CLIPCHILDREN, WS_POPUP,
+    IDC_ARROW, LoadCursorW, MSG, PostMessageW, PostQuitMessage, RegisterClassW, SW_HIDE, SW_SHOWNA,
+    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetWindowPos, ShowWindow,
+    TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_DESTROY, WM_ERASEBKGND, WM_MOVE, WM_SETFOCUS,
+    WM_SIZE, WNDCLASSW, WS_CLIPCHILDREN, WS_POPUP,
 };
 use windows::core::{BOOL, HRESULT, HSTRING, Interface as _, PCWSTR, PWSTR, Result, s, w};
 
@@ -103,7 +103,8 @@ impl Moteur {
         }
         let fenetre = self.fenetre.load(Ordering::SeqCst);
         if fenetre != 0 {
-            let _ = unsafe { PostMessageW(Some(HWND(fenetre as _)), DES_ORDRES, WPARAM(0), LPARAM(0)) };
+            let _ =
+                unsafe { PostMessageW(Some(HWND(fenetre as _)), DES_ORDRES, WPARAM(0), LPARAM(0)) };
         }
     }
 
@@ -258,8 +259,9 @@ unsafe fn creer_le_moteur(ici: &Rc<Hote>, profil: &Path, debut: std::time::Insta
                 let encore = suite.clone();
                 let controleur = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(
                     move |resultat, controleur| {
-                        let fini = resultat
-                            .and_then(|()| unsafe { encore.installer(controleur.ok_or(E_POINTER)?) });
+                        let fini = resultat.and_then(|()| unsafe {
+                            encore.installer(controleur.ok_or(E_POINTER)?)
+                        });
                         match fini {
                             Ok(()) => log::info!(
                                 "moteur de pages prêt en {} ms",
@@ -389,7 +391,10 @@ impl Hote {
             self.prete.set(false);
             noter(
                 &self.etat,
-                Etat::Rate(format!("la page ne s'est pas chargée (erreur {})", erreur.0)),
+                Etat::Rate(format!(
+                    "la page ne s'est pas chargée (erreur {})",
+                    erreur.0
+                )),
             );
         }
         self.montrer_ou_cacher();

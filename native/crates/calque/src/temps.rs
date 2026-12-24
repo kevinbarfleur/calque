@@ -59,7 +59,10 @@ pub fn court(quand: Timestamp, maintenant: Timestamp) -> String {
 /// Le jour et l'heure, dans le fuseau de l'ordinateur.
 pub fn long(quand: Timestamp, maintenant: Timestamp) -> String {
     let fuseau = TimeZone::system();
-    dire(&quand.to_zoned(fuseau.clone()), &maintenant.to_zoned(fuseau))
+    dire(
+        &quand.to_zoned(fuseau.clone()),
+        &maintenant.to_zoned(fuseau),
+    )
 }
 
 fn dire(quand: &Zoned, maintenant: &Zoned) -> String {
@@ -67,7 +70,10 @@ fn dire(quand: &Zoned, maintenant: &Zoned) -> String {
     if quand.date() == maintenant.date() {
         return format!("aujourd'hui à {heure}");
     }
-    if maintenant.yesterday().is_ok_and(|hier| hier.date() == quand.date()) {
+    if maintenant
+        .yesterday()
+        .is_ok_and(|hier| hier.date() == quand.date())
+    {
         return format!("hier à {heure}");
     }
     let mois = MOIS[(quand.month() - 1).clamp(0, 11) as usize];
@@ -94,10 +100,22 @@ mod tests {
     #[test]
     fn une_date_se_dit_selon_son_age() {
         let maintenant = a("2026-12-24T22:10:00Z");
-        assert_eq!(dire(&a("2026-12-24T08:05:00Z"), &maintenant), "aujourd'hui à 08:05");
-        assert_eq!(dire(&a("2026-12-23T23:59:00Z"), &maintenant), "hier à 23:59");
-        assert_eq!(dire(&a("2026-12-01T10:00:00Z"), &maintenant), "1er déc. à 10:00");
-        assert_eq!(dire(&a("2025-07-14T10:00:00Z"), &maintenant), "14 juil. 2025");
+        assert_eq!(
+            dire(&a("2026-12-24T08:05:00Z"), &maintenant),
+            "aujourd'hui à 08:05"
+        );
+        assert_eq!(
+            dire(&a("2026-12-23T23:59:00Z"), &maintenant),
+            "hier à 23:59"
+        );
+        assert_eq!(
+            dire(&a("2026-12-01T10:00:00Z"), &maintenant),
+            "1er déc. à 10:00"
+        );
+        assert_eq!(
+            dire(&a("2025-07-14T10:00:00Z"), &maintenant),
+            "14 juil. 2025"
+        );
     }
 
     #[test]

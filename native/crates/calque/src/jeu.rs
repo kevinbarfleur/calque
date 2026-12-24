@@ -6,7 +6,12 @@
 
 use crate::lien::{Lien, Position};
 use live::{Fps, Handover, Keyboard, Launch, ScreenRect, Session, State};
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// Le temps qu'un niveau ouvert peut prendre pour se relier à la carte.
+const PATIENCE: Duration = Duration::from_secs(15);
 
 /// Ce qui est lancé : un élément « jouer » d'un dépôt.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +30,8 @@ pub struct Jeu {
     /// Ce que la carte sait du joueur. `None` si la porte n'a pas pu s'ouvrir : le niveau se joue
     /// quand même.
     lien: Option<Lien>,
+    /// Depuis quand le joueur attend d'être emmené quelque part, tant que le niveau n'est pas relié.
+    attente: Cell<Option<Instant>>,
     /// Maj+Échap rend la main à Calque tant que le niveau tourne.
     _maj_echap: Option<Handover>,
 }
@@ -65,6 +72,7 @@ impl Jeu {
             clavier: Keyboard::Host,
             session,
             lien,
+            attente: Cell::new(None),
             _maj_echap: Handover::start(fenetre, || {}),
         })
     }
@@ -126,7 +134,18 @@ impl Jeu {
     pub fn aller(&self, ou: [f64; 3]) {
         if let Some(lien) = &self.lien {
             lien.aller(ou);
+            self.attente.set(Some(Instant::now()));
         }
+    }
+
+    /// On a demandé à être emmené quelque part, et le niveau, déjà ouvert, ne sait pas le faire.
+    pub fn est_sourd(&self) -> bool {
+        self.etat == State::Running
+            && !self.sait_aller()
+            && self
+                .attente
+                .get()
+                .is_some_and(|depuis| depuis.elapsed() > PATIENCE)
     }
 
     /// Donne le clavier et la souris au niveau.
@@ -142,7 +161,7 @@ impl Jeu {
 
     /// Ferme le niveau avant que Calque ne s'en aille.
     pub fn arreter_et_attendre(self) {
-        self.session.close(std::time::Duration::from_secs(2));
+        self.session.close(Duration::from_secs(2));
     }
 }
 

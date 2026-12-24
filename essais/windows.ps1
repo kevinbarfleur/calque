@@ -32,6 +32,7 @@ public static class Win {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int quoi);
     [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint quoi);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
@@ -55,7 +56,7 @@ public static class Win {
 
 $rates = 0
 $bilan = Join-Path $Sortie 'bilan.txt'
-function Dire($texte) { $texte | Tee-Object -Append $bilan }
+function Dire($texte) { Write-Host $texte; Add-Content -Encoding UTF8 $bilan $texte }
 function Verifier($quoi, $vrai, $detail = '') {
     if ($vrai) { Dire "OK    $quoi $detail" } else { $script:rates++; Dire "RATE  $quoi $detail" }
 }
@@ -86,20 +87,36 @@ function Touches([byte[]] $t) {
     foreach ($k in $t) { [Win]::keybd_event($k, 0, 2, [IntPtr]::Zero); Start-Sleep -Milliseconds 20 }
     Start-Sleep -Milliseconds 300
 }
-# Trouve une chose de la fenêtre par son nom, comme le ferait un lecteur d'écran.
-function Trouver($nom, $secondes = 5) {
+# Trouve une chose de la fenêtre par son nom, comme le ferait un lecteur d'écran. Rend son milieu et sa
+# largeur. Le bouton des vues et celui d'une carte peuvent porter le même nom : la sorte les sépare.
+function Trouver($nom, $sorte = '', $secondes = 5) {
     Attendre {
         $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $nom
         $racine = [System.Windows.Automation.AutomationElement]::FromHandle($script:fenetre)
-        $tous = $racine.FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)
-        $tous | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty -and $_.Current.BoundingRectangle.Width -gt 0 } | Select-Object -First 1
+        foreach ($e in $racine.FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)) {
+            $r = $e.Current.BoundingRectangle
+            if ($r.IsEmpty -or $r.Width -le 0) { continue }
+            if ($sorte -and $e.Current.ControlType.ProgrammaticName -ne "ControlType.$sorte") { continue }
+            return [pscustomobject]@{ X = [int]($r.X + $r.Width / 2); Y = [int]($r.Y + $r.Height / 2); Largeur = [int]$r.Width }
+        }
     } $secondes
 }
-function Cliquer($nom) {
-    $e = Trouver $nom
+function Cliquer($nom, $sorte = '') {
+    $e = Trouver $nom $sorte
     if (-not $e) { Verifier "trouver « $nom »" $false; return }
-    $r = $e.Current.BoundingRectangle
-    Cliquer-A ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2))
+    Cliquer-A $e.X $e.Y
+}
+# Tout ce qui a un nom dans la fenêtre, pour chercher pourquoi un essai rate.
+function Noms($fichier) {
+    [System.Windows.Automation.AutomationElement]::FromHandle($script:fenetre).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+        ForEach-Object { $r = $_.Current.BoundingRectangle; "$($_.Current.ControlType.ProgrammaticName) | $($_.Current.Name) | $($r.X),$($r.Y) $($r.Width)x$($r.Height)" } |
+        Set-Content -Encoding UTF8 (Join-Path $Sortie $fichier)
+}
+# La fenêtre du moteur de pages, si elle est montrée.
+function Page { [Win]::Fenetres($script:calque.Id) | Where-Object { [Win]::Classe($_) -eq 'CalquePage' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 }
+function DansLaFenetre($h) {
+    $d = [Win]::Place($h); $c = [Win]::Place($script:fenetre)
+    $d.G -ge $c.G -and $d.D -le $c.D -and $d.H -ge $c.H -and $d.B -le $c.B -and ($d.D - $d.G) -gt 600
 }
 
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Dire "résolution inchangée : $_" }
@@ -116,38 +133,74 @@ if (-not $fenetre) { Photo 'rien'; Get-Content "$env:CALQUE_PROFIL\journal.txt" 
 [Win]::SetForegroundWindow($fenetre) | Out-Null
 Start-Sleep 3
 Photo 'carte'
-$noms = [System.Windows.Automation.AutomationElement]::FromHandle($fenetre).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) | $($_.Current.Name)" }
-$noms | Set-Content (Join-Path $Sortie 'noms.txt')
+Noms 'noms.txt'
 
-# --- La carte : un lieu, le zoom, la légende
+# --- La carte : le zoom, puis un lieu
 $place = [Win]::Place($fenetre)
 $centre = @([int](($place.G + $place.D) / 2 - 40), [int](($place.H + $place.B) / 2))
 [Win]::SetCursorPos($centre[0], $centre[1]) | Out-Null
 Molette 4; Start-Sleep 1; Photo 'zoom'
+Cliquer "Voir l'image entière"; Start-Sleep 1
 
 # --- Les autres vues, au clavier puis à la souris
 Touches 0x11, 0x33; Start-Sleep 1; Photo 'dessins'
 Cliquer 'Fiche'; Start-Sleep 1; Photo 'fiche'
 
-# --- Le niveau
-Cliquer 'Jouer'; Start-Sleep 1; Photo 'avant-de-jouer'
-$boutons = $null
-$e = Attendre {
-    $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), 'Jouer'
-    $t = [System.Windows.Automation.AutomationElement]::FromHandle($script:fenetre).FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)
-    $t | Sort-Object { -$_.Current.BoundingRectangle.Y } | Select-Object -First 1
-} 5
-if ($e) { $r = $e.Current.BoundingRectangle; Cliquer-A ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2)) }
+# --- Une page, un film, une musique : le moteur de pages de Windows, dans la fenêtre
+$cle = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+$moteur = "HKLM:\SOFTWARE\WOW6432Node\$cle", "HKLM:\SOFTWARE\$cle", "HKCU:\Software\$cle" | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Select-Object -First 1
+Dire "moteur de pages de Windows : $(if ($moteur) { $moteur } else { 'absent' })"
+Cliquer 'La chanson'
+$page = Attendre { Page } 30
+Verifier 'la page se montre dans Calque' ([bool]$page)
+Start-Sleep 2; Photo 'page'
+if ($page) {
+    Verifier 'la page appartient à Calque' ([Win]::GetWindow($page, 4) -eq $fenetre)
+    Verifier 'la page tient dans la fenêtre' (DansLaFenetre $page)
+    Cliquer 'Photo pour ton avis'; Start-Sleep 1; Photo 'photo-de-la-page'
+    foreach ($nom in 'Film', 'Musique') {
+        Cliquer $nom; Start-Sleep 3
+        Verifier "« $nom » se montre dans Calque" ([bool](Page))
+        Photo $nom.ToLower()
+    }
+}
+Cliquer 'La cabane'; Start-Sleep 1
+Verifier 'la page se cache quand on la quitte' (-not (Page))
+
+# --- Le niveau, depuis un lieu de la carte
+Cliquer 'Carte'
+Cliquer 'Le coffre'; Start-Sleep 1; Photo 'lieu'
+$debut = Get-Date
+Cliquer 'Y aller'
 $jeu = Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object Name -like 'Godot*' | Select-Object -First 1 } 15
 Verifier 'le niveau se lance' ([bool]$jeu) $(if ($jeu) { $jeu.CommandLine })
 if ($jeu) {
     $vue = Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } 60
-    Verifier 'le niveau a sa fenêtre' ([bool]$vue) ("en {0:0.0} s" -f ((Get-Date) - $avant).TotalSeconds)
+    Verifier 'le niveau a sa fenêtre' ([bool]$vue) ("en {0:0.0} s" -f ((Get-Date) - $debut).TotalSeconds)
     Start-Sleep 8
-    Photo 'niveau'
+    Photo 'niveau'; Noms 'noms-niveau.txt'
     $n = [Win]::Place($vue); $c = [Win]::Place($fenetre)
     Verifier 'le niveau appartient à Calque' ([Win]::GetWindow($vue, 4) -eq $fenetre)
-    Verifier 'le niveau tient dans la fenêtre' ($n.G -ge $c.G -and $n.D -le $c.D -and $n.H -ge $c.H -and $n.B -le $c.B -and ($n.D - $n.G) -gt 600) "niveau $($n.G),$($n.H) $($n.D),$($n.B) dans $($c.G),$($c.H) $($c.D),$($c.B)"
+    Verifier 'le niveau tient dans la fenêtre' (DansLaFenetre $vue) "niveau $($n.G),$($n.H) $($n.D),$($n.B) dans $($c.G),$($c.H) $($c.D),$($c.B)"
+    # La carte montre où l'on est, et change d'étage toute seule.
+    function PresDe($lieu) {
+        $ici = Trouver 'Tu es ici'; $la = Trouver $lieu
+        if (-not $ici -or -not $la) { return "marque : $([bool]$ici), lieu : $([bool]$la)" }
+        [int][Math]::Sqrt([Math]::Pow($ici.X - $la.X, 2) + [Math]::Pow($ici.Y - $la.Y, 2))
+    }
+    Cliquer 'Carte' 'RadioButton'; Start-Sleep 1; Photo 'carte-avec-le-joueur'; Noms 'noms-carte.txt'
+    Verifier 'la carte cache le niveau' (-not [Win]::IsWindowVisible($vue))
+    $ecart = PresDe 'Le coffre'
+    Verifier 'le joueur est arrivé au coffre' ($ecart -is [int] -and $ecart -le 30) "à $ecart pixels"
+    Cliquer "Sur l'estrade"; Start-Sleep 1
+    Cliquer "Le bout de l'estrade"; Start-Sleep 1; Photo 'lieu-en-haut'
+    Cliquer 'Y aller'; Start-Sleep 3; Photo 'niveau-en-haut'
+    Verifier 'y aller remontre le même niveau' ([Win]::IsWindowVisible($vue))
+    Cliquer 'Carte' 'RadioButton'; Start-Sleep 1; Photo 'carte-en-haut'
+    $ecart = PresDe "Le bout de l'estrade"
+    Verifier "la carte s'ouvre à l'étage du joueur" ($ecart -is [int] -and $ecart -le 30) "à $ecart pixels"
+    Cliquer 'Jouer' 'RadioButton'; Start-Sleep 1; Photo 'retour-au-niveau'
+    Verifier 'revenir remontre le niveau' ([Win]::IsWindowVisible($vue))
     # Le clavier va au niveau quand on clique dedans, et revient avec Maj + Échap.
     Cliquer-A ([int](($n.G + $n.D) / 2)) ([int](($n.H + $n.B) / 2))
     Verifier 'un clic donne le clavier au niveau' ([Win]::GetForegroundWindow() -eq $vue)
@@ -155,7 +208,7 @@ if ($jeu) {
     Photo 'on-joue'
     Touches 0x10, 0x1B; Start-Sleep 1
     Verifier 'Maj + Échap rend le clavier à Calque' ([Win]::GetForegroundWindow() -eq $fenetre)
-    # Déplacer la fenêtre emmène le niveau.
+    # Déplacer la fenêtre emmène le niveau, l'agrandir aussi.
     $x = $c.G + 400; $y = $c.H + 20
     [Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 100
     [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
@@ -164,17 +217,16 @@ if ($jeu) {
     $n2 = [Win]::Place($vue); $c2 = [Win]::Place($fenetre)
     Verifier 'le niveau suit la fenêtre' (($c2.G -ne $c.G) -and [Math]::Abs(($n2.G - $c2.G) - ($n.G - $c.G)) -le 1 -and [Math]::Abs(($n2.H - $c2.H) - ($n.H - $c.H)) -le 1) "fenêtre bougée de $($c2.G - $c.G),$($c2.H - $c.H), niveau de $($n2.G - $n.G),$($n2.H - $n.H)"
     Photo 'deplace'
-    # Passer à la carte cache le niveau, revenir le remontre, sans le relancer.
-    Cliquer 'Carte'; Start-Sleep 1; Photo 'carte-pendant-le-niveau'
-    Verifier 'la carte cache le niveau' (-not [Win]::IsWindowVisible($vue))
-    Cliquer 'Jouer'; Start-Sleep 1; Photo 'retour-au-niveau'
-    Verifier 'revenir remontre le même niveau' ([Win]::IsWindowVisible($vue))
+    [Win]::ShowWindow($fenetre, 3) | Out-Null; Start-Sleep 2; Photo 'agrandi'
+    $n3 = [Win]::Place($vue)
+    Verifier 'le niveau grandit avec la fenêtre' (($n3.D - $n3.G) -gt ($n2.D - $n2.G) -and (DansLaFenetre $vue)) "de $($n2.D - $n2.G) à $($n3.D - $n3.G) pixels de large"
+    [Win]::ShowWindow($fenetre, 9) | Out-Null; Start-Sleep 1
     # Une photo du niveau, jointe à l'avis.
     Cliquer 'Photo pour ton avis'; Start-Sleep 1; Photo 'photo-jointe'
 }
 
 # --- L'avis
-Cliquer 'Ton avis'
+Cliquer 'Ton avis' 'Edit'
 [System.Windows.Forms.SendKeys]::SendWait('Les colonnes sont trop hautes.')
 Start-Sleep 1; Photo 'avis-ecrit'
 Cliquer 'Envoyer à Levels'; Start-Sleep 1; Photo 'avis-envoye'

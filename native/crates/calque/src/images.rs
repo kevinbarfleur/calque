@@ -14,14 +14,16 @@ use std::sync::Arc;
 const PLUS_PETIT_COTE: u32 = 200;
 /// Au-delà, une image est réduite dès la lecture : aucun écran ne la montrerait entière.
 const PLUS_GRAND_COTE: u32 = 16_384;
-/// Combien d'images restent prêtes.
-const GARDEES: usize = 40;
+/// La mémoire que peuvent garder les images qu'on ne regarde plus.
+const RESERVE: usize = 600 << 20;
 
 /// Une image et ses versions réduites, de la plus grande à la plus petite.
 pub struct Tailles {
     pub largeur: u32,
     pub hauteur: u32,
     niveaux: Vec<Arc<RenderImage>>,
+    /// Ce qu'elle occupe en mémoire, en octets.
+    poids: usize,
 }
 
 impl Tailles {
@@ -56,37 +58,60 @@ pub enum Lecture {
 #[derive(Default)]
 pub struct Images {
     lues: HashMap<PathBuf, Lecture>,
-    /// De la moins récemment demandée à la plus récente.
-    ordre: Vec<PathBuf>,
+    /// De la moins récemment demandée à la plus récente, avec le dessin de la fenêtre qui l'a
+    /// demandée.
+    ordre: Vec<(PathBuf, u64)>,
+    dessin: u64,
 }
 
 impl Images {
+    /// La fenêtre se redessine : ce qu'elle demande à partir de maintenant est ce qu'on regarde.
+    pub fn nouveau_dessin(&mut self) {
+        self.dessin += 1;
+    }
+
     /// Ce qu'on sait d'une image. `None` : il faut la lire, et elle est notée comme en cours.
     pub fn demander(&mut self, chemin: &Path) -> Option<Lecture> {
-        if let Some(rang) = self.ordre.iter().position(|autre| autre == chemin) {
-            let chemin = self.ordre.remove(rang);
-            self.ordre.push(chemin);
+        if let Some(rang) = self.ordre.iter().position(|(autre, _)| autre == chemin) {
+            let (chemin, _) = self.ordre.remove(rang);
+            self.ordre.push((chemin, self.dessin));
         }
         if let Some(lecture) = self.lues.get(chemin) {
             return Some(lecture.clone());
         }
         self.lues.insert(chemin.to_path_buf(), Lecture::EnCours);
-        self.ordre.push(chemin.to_path_buf());
+        self.ordre.push((chemin.to_path_buf(), self.dessin));
         None
     }
 
-    /// Range une image lue, et rend la mémoire des plus anciennes.
+    /// Range une image lue, et rend la mémoire des plus anciennes. Jamais celle d'une image qu'on
+    /// regarde : elle serait relue aussitôt, sans fin.
     pub fn ranger(&mut self, chemin: &Path, lecture: Lecture, cx: &mut App) {
         self.lues.insert(chemin.to_path_buf(), lecture);
-        while self.ordre.len() > GARDEES {
-            let ancienne = self.ordre.remove(0);
+        while self.poids() > RESERVE
+            && self
+                .ordre
+                .first()
+                .is_some_and(|(_, dessin)| *dessin < self.dessin)
+        {
+            let (ancienne, _) = self.ordre.remove(0);
             self.oublier(&ancienne, None, cx);
         }
     }
 
+    fn poids(&self) -> usize {
+        self.lues
+            .values()
+            .map(|lecture| match lecture {
+                Lecture::Prete(tailles) => tailles.poids,
+                _ => 0,
+            })
+            .sum()
+    }
+
     /// Oublie tout : la bibliothèque a changé, un fichier de même nom a pu être remplacé.
     pub fn vider(&mut self, mut window: Option<&mut Window>, cx: &mut App) {
-        for chemin in std::mem::take(&mut self.ordre) {
+        for (chemin, _) in std::mem::take(&mut self.ordre) {
             self.oublier(&chemin, window.as_deref_mut(), cx);
         }
         self.lues.clear();
@@ -132,7 +157,9 @@ fn decoder(chemin: &Path) -> Result<Tailles, String> {
         pixel.swap(0, 2);
     }
     let mut niveaux = Vec::new();
+    let mut poids = 0;
     loop {
+        poids += pixels.as_raw().len();
         let petite = pixels.width().max(pixels.height()) <= PLUS_PETIT_COTE
             || pixels.width() < 2
             || pixels.height() < 2;
@@ -149,6 +176,7 @@ fn decoder(chemin: &Path) -> Result<Tailles, String> {
         largeur,
         hauteur,
         niveaux,
+        poids,
     })
 }
 
@@ -197,7 +225,11 @@ mod tests {
     #[test]
     fn une_moitie_garde_la_moyenne() {
         let image = image::RgbaImage::from_fn(5, 4, |x, _| {
-            image::Rgba(if x % 2 == 0 { [0, 0, 0, 255] } else { [200, 100, 50, 255] })
+            image::Rgba(if x % 2 == 0 {
+                [0, 0, 0, 255]
+            } else {
+                [200, 100, 50, 255]
+            })
         });
         let petite = moitie(&image);
         assert_eq!(petite.dimensions(), (2, 2));
@@ -217,8 +249,13 @@ mod tests {
         assert_eq!((tailles.largeur, tailles.hauteur), (900, 300));
         // 900, 450, 225, 112.
         assert_eq!(tailles.niveaux.len(), 4);
+        let pixels = 900 * 300 + 450 * 150 + 225 * 75 + 112 * 37;
+        assert_eq!(tailles.poids, 4 * pixels);
         std::fs::write(&chemin, "pas une image").unwrap();
         assert!(matches!(lire(&chemin), Lecture::Ratee(_)));
-        assert!(matches!(lire(&dossier.path().join("absente.png")), Lecture::Ratee(_)));
+        assert!(matches!(
+            lire(&dossier.path().join("absente.png")),
+            Lecture::Ratee(_)
+        ));
     }
 }
