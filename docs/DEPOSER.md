@@ -55,10 +55,11 @@ La première vue de la liste est celle qui s'ouvre quand Kévin choisit le sujet
 Calque lance `programme --wid <fenêtre> --windowed --resolution <L>x<H> --print-fps`, puis tes arguments. Godot pose alors sa fenêtre dans celle de Calque. Le projet n'a rien à prévoir pour ça, mais :
 
 - Le niveau ne doit pas demander le plein écran lui-même, et doit accepter que sa fenêtre change de taille.
-- Échap rend la souris au lieu de quitter ; un clic la reprend. Maj + Échap appartient à Calque.
+- Échap rend la souris au lieu de quitter ; un clic la reprend. Maj + Échap et Ctrl + Tab appartiennent à Calque.
+- Ne libère pas la souris toi-même quand la fenêtre perd le clavier. Ctrl + Tab passe du niveau à la carte, puis ramène au niveau, qui reprend alors la souris sans clic.
 - Pas d'écran de chargement figé : si l'ouverture dure plus de deux secondes, montrer que ça avance.
 
-**Pour que la carte et le niveau se parlent**, ajoute `calque.gd` (à côté de ce guide dans `/mnt/project-files/calque/`, ou dans [`godot/`](../godot/calque.gd)) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et le bouton « Y aller » de chaque lieu l'y emmène. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes.
+**Pour que la carte et le niveau se parlent**, ajoute `calque.gd` (à côté de ce guide dans `/mnt/project-files/calque/`, ou dans [`godot/`](../godot/calque.gd)) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et le bouton « Y aller » de chaque lieu l'y emmène. Pendant que Kévin regarde la carte, le niveau ne dessine plus rien. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes.
 
 ### `carte` : des plans vus de haut
 
@@ -119,6 +120,6 @@ MP4 (H.264) ou WebM ; MP3, OGG ou WAV.
 
 Kévin écrit son avis dans Calque, avec des photos s'il veut, puis l'envoie. Calque le range sur son ordinateur, dans `livrables/<sujet>/retours/<date>/retour.json`, et le copie : Kévin le colle dans ton fil.
 
-Son message finit par une ligne « Depuis Calque » : le sujet, la vue et le dépôt dont il parle, puis le chemin de ses photos. Regarde-les avant de répondre. Elles se lisent avec `device_stage_files` si le dossier `calque` de son ordinateur t'est ouvert ; sinon, demande-les au fil Tools.
+Son message finit par une ligne « Depuis Calque » : le sujet, la vue et le dépôt dont il parle, où il était dans le niveau, puis le chemin de ses photos. Regarde-les avant de répondre. Elles se lisent avec `device_stage_files` si le dossier `calque` de son ordinateur t'est ouvert ; sinon, demande-les au fil Tools.
 
 Quand il a dit « C'est bon », ne redépose pas le même travail.

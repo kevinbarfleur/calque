@@ -42,6 +42,8 @@ public static class Win {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
     [DllImport("user32.dll")] public static extern void keybd_event(byte t, byte s, uint f, IntPtr e);
+    [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint avec, uint touche);
+    [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Cadre c);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder t, int n);
@@ -91,6 +93,13 @@ function Touches([byte[]] $t) {
     [array]::Reverse($t)
     foreach ($k in $t) { [Win]::keybd_event($k, 0, 2, [IntPtr]::Zero); Start-Sleep -Milliseconds 20 }
     Start-Sleep -Milliseconds 300
+}
+# Ctrl + Tab, la touche Tab restant enfoncée une seconde : elle se répète, comme sous un vrai doigt.
+function CtrlTabLong {
+    [Win]::keybd_event(0x11, 0, 0, [IntPtr]::Zero)
+    foreach ($i in 1..20) { [Win]::keybd_event(0x09, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50 }
+    [Win]::keybd_event(0x09, 0, 2, [IntPtr]::Zero); [Win]::keybd_event(0x11, 0, 2, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 400
 }
 # Trouve une chose de la fenêtre par son nom, comme le ferait un lecteur d'écran. Rend son milieu et sa
 # largeur. Le bouton des vues et celui d'une carte peuvent porter le même nom : la sorte les sépare.
@@ -164,6 +173,12 @@ if ($page) {
     Verifier 'la page appartient à Calque' ([Win]::GetWindow($page, 4) -eq $fenetre)
     Verifier 'la page tient dans la fenêtre' (DansLaFenetre $page)
     Cliquer 'Photo pour ton avis'; Start-Sleep 1; Photo 'photo-de-la-page'
+    # Un raccourci de Calque marche aussi quand la page a le clavier.
+    $p = [Win]::Place($page)
+    Cliquer-A ([int](($p.G + $p.D) / 2)) ([int]($p.B - 40))
+    Verifier 'un clic donne le clavier à la page' ([Win]::GetForegroundWindow() -eq $page)
+    Touches 0x11, 0x32; Start-Sleep 3
+    Verifier 'depuis la page, Ctrl + 2 passe au film' ([bool](Select-String -Path "$env:CALQUE_PROFIL\journal.txt" -Pattern 'lecteur.html' -Quiet) -and [Win]::GetForegroundWindow() -eq $fenetre)
     foreach ($nom in 'Film', 'Musique') {
         Cliquer $nom; Start-Sleep 3
         Verifier "« $nom » se montre dans Calque" ([bool](Page))
@@ -214,6 +229,24 @@ if ($jeu) {
     Photo 'on-joue'
     Touches 0x10, 0x1B; Start-Sleep 1
     Verifier 'Maj + Échap rend le clavier à Calque' ([Win]::GetForegroundWindow() -eq $fenetre)
+    # Ctrl + Tab va du niveau à la carte et revient, sans la souris.
+    Start-Sleep -Milliseconds 300
+    $prise = [Win]::RegisterHotKey([IntPtr]::Zero, 7, 2, 9)
+    if ($prise) { [Win]::UnregisterHotKey([IntPtr]::Zero, 7) | Out-Null }
+    Verifier 'Ctrl + Tab reste aux autres programmes quand on ne joue pas' $prise
+    Cliquer-A ([int](($n.G + $n.D) / 2)) ([int](($n.H + $n.B) / 2))
+    Touches 0x11, 0x09
+    Verifier 'Ctrl + Tab passe du niveau à la carte' ((Attendre { -not [Win]::IsWindowVisible($vue) } 3) -and [Win]::GetForegroundWindow() -eq $fenetre -and (Trouver 'Tu es ici'))
+    Photo 'bascule-carte'
+    Touches 0x11, 0x09
+    $la = Attendre { [Win]::IsWindowVisible($vue) -and [Win]::GetForegroundWindow() -eq $vue } 3
+    Verifier 'Ctrl + Tab ramène au niveau, clavier compris' $la
+    Touches 0x5A; Photo 'bascule-niveau'
+    CtrlTabLong
+    Verifier 'une touche gardée enfoncée quitte le niveau une seule fois' (-not [Win]::IsWindowVisible($vue) -and [Win]::GetForegroundWindow() -eq $fenetre)
+    CtrlTabLong
+    Verifier 'et y revient une seule fois' ([Win]::IsWindowVisible($vue) -and [Win]::GetForegroundWindow() -eq $vue)
+    Touches 0x10, 0x1B
     # Déplacer la fenêtre emmène le niveau, l'agrandir aussi.
     $x = $c.G + 400; $y = $c.H + 20
     [Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 100
@@ -262,13 +295,42 @@ if ($jeu) {
     } else { Dire 'pour information : le niveau en Direct3D 12 ne s''est pas lancé' }
 }
 
-# --- L'arrêt : le niveau ne survit pas à Calque
+# --- Un second lancement ramène la fenêtre déjà ouverte
+[Win]::ShowWindow($fenetre, 6) | Out-Null; Start-Sleep 1
+$second = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--muet' -PassThru
+Verifier 'un second lancement ne reste pas' ($second.WaitForExit(8000))
+Verifier 'il ramène la fenêtre déjà ouverte' ([bool](Attendre { [Win]::GetForegroundWindow() -eq $fenetre -and [Win]::Place($fenetre).D -gt 400 } 3))
+
+# --- L'arrêt : le niveau ne survit pas à Calque, un avis commencé, si
+Cliquer 'Jouer' 'RadioButton'
+Cliquer 'Ton avis' 'Edit'
+[System.Windows.Forms.SendKeys]::SendWait('Il manque une porte.')
 if ($jeu) {
     $calque.CloseMainWindow() | Out-Null
     Verifier 'Calque se ferme' ($calque.WaitForExit(8000))
     Start-Sleep 1
     Verifier 'le niveau se ferme avec lui' (-not (Get-Process -Id $jeu.ProcessId -ErrorAction SilentlyContinue))
 }
+if (-not $calque.HasExited) { $calque.Kill() }
+$garde = Get-ChildItem -Recurse "$env:CALQUE_PROFIL\brouillons" -Filter 'avis.txt' -ErrorAction SilentlyContinue | Select-Object -First 1
+Verifier "l'avis commencé est gardé" ($garde -and (Get-Content $garde.FullName -Raw -Encoding UTF8) -eq 'Il manque une porte.')
+
+# --- Une nouvelle version, posée à la place de celle qui tourne
+function LaFenetre($pid_) { [Win]::Fenetres($pid_) | Where-Object { [Win]::IsWindowVisible($_) -and [Win]::Place($_).D - [Win]::Place($_).G -gt 400 } | Select-Object -First 1 }
+Copy-Item "$env:CALQUE_PROFIL\journal.txt" (Join-Path $Sortie 'journal-premier.txt')
+$calque = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--sujet', 'cabane', '--vue', 'jouer', '--muet' -PassThru
+$fenetre = Attendre { LaFenetre $calque.Id } 30
+[Win]::SetForegroundWindow($fenetre) | Out-Null; Start-Sleep 3; Photo 'avis-retrouve'
+$ancienne = "$Programme.ancien"
+Move-Item $Programme $ancienne; Copy-Item $ancienne $Programme; (Get-Item $Programme).LastWriteTime = Get-Date
+Verifier 'la nouvelle version se voit' ([bool](Trouver 'Nouvelle version' '' 10)); Photo 'nouvelle-version'
+Cliquer 'Nouvelle version'
+Verifier "l'ancienne se ferme" ($calque.WaitForExit(15000))
+$releve = Attendre { Get-Process | Where-Object { $_.Path -eq $Programme } | Select-Object -First 1 } 10
+$fenetre = if ($releve) { Attendre { LaFenetre $releve.Id } 20 }
+Verifier 'la nouvelle prend sa place' ([bool]$fenetre)
+Start-Sleep 3; Photo 'releve'
+if ($releve) { $calque = $releve; $calque.CloseMainWindow() | Out-Null; $calque.WaitForExit(8000) | Out-Null }
 if (-not $calque.HasExited) { $calque.Kill() }
 Verifier 'Calque retient sa fenêtre' (Test-Path "$env:CALQUE_PROFIL\reglages.json")
 Copy-Item "$env:CALQUE_PROFIL\*" $Sortie -ErrorAction SilentlyContinue

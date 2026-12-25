@@ -111,6 +111,13 @@ impl Sujet {
         vues.into_values().collect()
     }
 
+    /// La vue vient toujours du même dépôt.
+    pub fn montre_encore(&self, vue: &VueMontree) -> bool {
+        self.vues(None)
+            .iter()
+            .any(|autre| autre.genre == vue.genre && autre.depot.cle == vue.depot.cle)
+    }
+
     /// Le dernier avis donné sur un dépôt.
     pub fn dernier_avis(&self, depot: &str) -> Option<&Retour> {
         self.retours.iter().find(|retour| retour.depot == depot)

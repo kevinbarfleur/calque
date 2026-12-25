@@ -111,7 +111,7 @@ impl Fenetre {
             .as_ref()
             .is_some_and(|jeu| Some(&jeu.cible) == cible.as_ref())
         {
-            return self.niveau_en_marche(cx);
+            return self.niveau_en_marche(montre, cx);
         }
         let couleurs = cx.theme().colors;
         let affiche = self.affiche(vue, element, window, cx);
@@ -133,7 +133,14 @@ impl Fenetre {
             .map(|(_, erreur)| erreur.clone());
         let empeche = self.empechement(vue, element);
         let peut = empeche.is_none();
-        let sous = "Le niveau s'ouvre ici. Maj + Échap te rend la souris.";
+        let sous = match self.en_face(montre) {
+            Some(vers) => format!(
+                "Le niveau s'ouvre ici. Ctrl + Tab passe à « {} » et ramène au niveau, Maj + Échap te \
+                 rend la souris.",
+                vers.nom()
+            ),
+            None => "Le niveau s'ouvre ici. Maj + Échap te rend la souris.".to_string(),
+        };
         let carte = div()
             .w(px(440.))
             .occlude()
@@ -257,19 +264,27 @@ impl Fenetre {
     }
 
     /// Le niveau qui tourne : une barre de commandes, et sa zone en dessous.
-    fn niveau_en_marche(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn niveau_en_marche(&mut self, montre: &Montre, cx: &mut Context<Self>) -> AnyElement {
         let couleurs = cx.theme().colors;
         let Some(jeu) = &self.jeu else {
             return div().into_any_element();
         };
         let demarre = jeu.etat == State::Starting;
+        let depasse = self.versions.contains_key(&montre.sujet.cle);
         let etat: SharedString = match (&jeu.etat, jeu.clavier) {
             (State::Starting, _) => "Le niveau s'ouvre…".into(),
             _ if jeu.est_sourd() => {
                 "Ce niveau ne sait pas t'emmener à un endroit du plan : il commence à son départ."
                     .into()
             }
-            (_, Keyboard::Game) => "Tu joues. Maj + Échap te rend la souris.".into(),
+            (_, Keyboard::Game) => match self.en_face(montre) {
+                Some(vers) => format!(
+                    "Tu joues. Ctrl + Tab : « {} », puis retour. Maj + Échap : la souris.",
+                    vers.nom()
+                )
+                .into(),
+                None => "Tu joues. Maj + Échap te rend la souris.".into(),
+            },
             _ => "En pause pour toi : clique dans le niveau pour jouer.".into(),
         };
         let cadence = jeu
@@ -318,6 +333,15 @@ impl Fenetre {
                             .text_color(couleurs.text_tertiary)
                             .child(cadence)
                     }))
+                    .when(depasse, |barre| {
+                        barre.child(
+                            Button::new("niveau.derniere", "Jouer la dernière version")
+                                .icon(IconName::Play)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.jouer_la_derniere(window, cx);
+                                })),
+                        )
+                    })
                     .child(
                         Button::new("niveau.photo", "Photo pour ton avis")
                             .icon(IconName::Camera)
@@ -354,6 +378,14 @@ impl Fenetre {
                     }),
             )
             .into_any_element()
+    }
+
+    /// Quitte la version regardée pour la dernière, et y joue tout de suite.
+    fn jouer_la_derniere(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(sujet) = &self.ouvert {
+            self.versions.remove(sujet);
+        }
+        self.jouer(window, cx);
     }
 
     fn vue_fiche(

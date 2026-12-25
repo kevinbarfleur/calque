@@ -5,7 +5,7 @@
 //! passe à la carte ou aux dessins, elle se cache, et le niveau continue de tourner.
 
 use crate::lien::{Lien, Position};
-use live::{Fps, Handover, Keyboard, Launch, ScreenRect, Session, State};
+use live::{Fps, Handover, Hotkey, Keyboard, Launch, ScreenRect, Session, State};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -32,11 +32,13 @@ pub struct Jeu {
     lien: Option<Lien>,
     /// Depuis quand le joueur attend d'être emmené quelque part, tant que le niveau n'est pas relié.
     attente: Cell<Option<Instant>>,
-    /// Maj+Échap rend la main à Calque tant que le niveau tourne.
-    _maj_echap: Option<Handover>,
+    /// Maj + Échap et Ctrl + Tab, prises au niveau tant qu'il a le clavier.
+    touches: Option<Handover>,
 }
 
 impl Jeu {
+    /// `sur_touche` est appelé hors du fil de l'interface, une fois le clavier revenu à Calque.
+    #[allow(clippy::too_many_arguments)]
     pub fn lancer(
         cible: Cible,
         programme: PathBuf,
@@ -45,6 +47,7 @@ impl Jeu {
         taille: (u32, u32),
         fenetre: isize,
         muet: bool,
+        sur_touche: impl Fn(Hotkey) + Send + 'static,
     ) -> Result<Self, String> {
         let lien = Lien::ouvrir()
             .inspect_err(|erreur| log::warn!("pas de lien avec le niveau : {erreur}"))
@@ -73,7 +76,7 @@ impl Jeu {
             session,
             lien,
             attente: Cell::new(None),
-            _maj_echap: Handover::start(fenetre, || {}),
+            touches: Handover::start(fenetre, sur_touche),
         })
     }
 
@@ -82,6 +85,9 @@ impl Jeu {
         let etat = self.session.poll();
         let cadence = self.session.fps();
         let clavier = self.session.keyboard();
+        if let Some(touches) = &self.touches {
+            touches.arm(clavier == Keyboard::Game);
+        }
         let change = etat != self.etat
             || cadence.map(|c| c.frames) != self.cadence.map(|c| c.frames)
             || clavier != self.clavier;

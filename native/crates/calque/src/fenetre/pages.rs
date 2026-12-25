@@ -49,7 +49,10 @@ impl Fenetre {
             texte: element.texte.clone(),
         };
         if self.web.is_none() {
-            self.web = Some(Web::ouvrir(fenetre, self.muet));
+            let raccourcis = self.raccourcis.clone();
+            self.web = Some(Web::ouvrir(fenetre, self.muet, move |raccourci| {
+                let _ = raccourcis.unbounded_send(raccourci);
+            }));
             self.surveiller_la_page(window, cx);
         }
         let etat = self.web.as_mut().map(|web| {

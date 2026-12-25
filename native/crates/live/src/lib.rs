@@ -21,9 +21,11 @@
 //! # Keyboard
 //!
 //! A click in the game gives it the keyboard and the mouse (the game
-//! captures the pointer to look around). While a session lives, Shift+Escape
-//! is a global hotkey that gives them back to the host ([`Handover`]);
-//! Escape alone stays the game's.
+//! captures the pointer to look around). While the game has the keyboard,
+//! two global hotkeys bring it back to the host ([`Handover`]): Shift+Escape,
+//! and Ctrl+Tab to show another view in the game's place. The rest of the
+//! time they belong to the other programs again. Escape alone stays the
+//! game's.
 //!
 //! Every call is cheap and never blocks for long, so the host can call
 //! [`Session::poll`] and [`Session::place`] on each frame or layout change.
@@ -68,6 +70,15 @@ impl Keyboard {
             Self::Elsewhere => "elsewhere",
         }
     }
+}
+
+/// A key the host takes from the game.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hotkey {
+    /// Shift+Escape: the keyboard comes back to the host.
+    Return,
+    /// Ctrl+Tab: it comes back too, and the host shows another view.
+    Switch,
 }
 
 /// What a session is doing, as [`Session::poll`] finds it.

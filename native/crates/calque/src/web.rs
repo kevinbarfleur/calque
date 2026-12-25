@@ -8,6 +8,7 @@
 //! navigateur.
 
 use crate::depot::Genre;
+use crate::raccourcis::Raccourci;
 use live::ScreenRect;
 use std::path::PathBuf;
 
@@ -79,10 +80,19 @@ pub struct Web {
 
 impl Web {
     /// Prépare le moteur. Sa fenêtre appartient à celle de Calque : elle reste au-dessus d'elle, et se
-    /// range avec elle.
-    pub fn ouvrir(proprietaire: isize, muet: bool) -> Self {
+    /// range avec elle. `sur_raccourci` est appelé quand la page a le clavier.
+    pub fn ouvrir(
+        proprietaire: isize,
+        muet: bool,
+        sur_raccourci: impl Fn(Raccourci) + Send + 'static,
+    ) -> Self {
         Self {
-            moteur: Moteur::demarrer(proprietaire, crate::reglages::dossier().join("web"), muet),
+            moteur: Moteur::demarrer(
+                proprietaire,
+                crate::reglages::dossier().join("web"),
+                muet,
+                sur_raccourci,
+            ),
             contenu: None,
             zone: None,
             montre: false,

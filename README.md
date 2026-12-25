@@ -2,7 +2,7 @@
 
 Un seul endroit pour essayer ce que les fils livrent, et leur répondre.
 
-Chaque fil dépose son travail dans un dossier. Calque le montre : la liste des sujets à gauche, le sujet ouvert au centre, l'avis de Kévin à droite. En haut, un bouton passe d'une vue à l'autre du même sujet : **Jouer** (le niveau, dans la fenêtre), **Carte**, **Dessins**, **Fiche**, et aussi Page, Film, Musique ou Programme.
+Chaque fil dépose son travail dans un dossier. Calque le montre : la liste des sujets à gauche, le sujet ouvert au centre, l'avis de Kévin à droite. En haut, un bouton passe d'une vue à l'autre du même sujet : **Jouer** (le niveau, dans la fenêtre), **Carte**, **Dessins**, **Fiche**, et aussi Page, Film, Musique ou Programme. Pendant qu'on joue, Ctrl + Tab passe à la carte, puis ramène au même endroit.
 
 C'est une application Windows, en Rust avec GPUI, dans un seul fichier : `Calque.exe`. Elle ne demande ni installation, ni internet.
 
@@ -41,7 +41,9 @@ Les essais du code : `cargo test -p calque -p live`, sous Linux ou Windows.
 
 `Calque.exe --livrables <dossier> --sujet <nom du dossier> --vue <genre> --jouer --muet`
 
-Sans rien, Calque ouvre le dossier `livrables` à côté de lui, et le dernier sujet regardé. Ses réglages et son journal sont dans `%LOCALAPPDATA%\Calque`.
+Sans rien, Calque ouvre le dossier `livrables` à côté de lui, et le dernier sujet regardé. Ses réglages, son journal et les avis commencés sont dans `%LOCALAPPDATA%\Calque`.
+
+Une seule fenêtre à la fois : lancer Calque une seconde fois ramène celle qui est ouverte. Quand `Calque.exe` est remplacé par un plus récent, un bouton « Nouvelle version » passe à celui-ci.
 
 ## L'ancien Calque
 

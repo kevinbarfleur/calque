@@ -2,7 +2,7 @@
 
 use crate::command::Launch;
 use crate::fps::Fps;
-use crate::{Keyboard, LiveError, ScreenRect, State};
+use crate::{Hotkey, Keyboard, LiveError, ScreenRect, State};
 use std::time::Duration;
 
 pub struct Session(());
@@ -48,7 +48,8 @@ impl Session {
 pub struct Handover(());
 
 impl Handover {
-    pub fn start(_host: isize, _on_return: impl Fn() + Send + 'static) -> Option<Self> {
+    pub fn start(_host: isize, _on_key: impl Fn(Hotkey) + Send + 'static) -> Option<Self> {
         None
     }
+    pub fn arm(&self, _on: bool) {}
 }

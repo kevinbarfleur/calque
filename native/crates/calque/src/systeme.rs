@@ -19,6 +19,24 @@ pub fn poignee(_: &Window) -> Option<isize> {
     None
 }
 
+/// Met devant une fenêtre déjà ouverte. Windows le permet à un programme qu'on vient de lancer.
+#[cfg(windows)]
+pub fn ramener_devant(fenetre: isize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindowAsync,
+    };
+    let fenetre = fenetre as windows_sys::Win32::Foundation::HWND;
+    unsafe {
+        if IsIconic(fenetre) != 0 {
+            ShowWindowAsync(fenetre, SW_RESTORE);
+        }
+        SetForegroundWindow(fenetre);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn ramener_devant(_: isize) {}
+
 /// Une zone de la fenêtre, en pixels de l'écran.
 #[cfg(windows)]
 pub fn sur_ecran(window: &Window, zone: Bounds<Pixels>) -> Option<ScreenRect> {

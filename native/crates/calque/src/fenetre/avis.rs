@@ -1,14 +1,15 @@
 //! La colonne de droite : ce que le dépôt montré apporte, et l'avis de Kévin.
 //!
-//! L'avis s'écrit ici, avec des photos collées ou prises dans la vue. L'envoyer l'enregistre à côté du
-//! sujet, le met dans le presse-papiers et ouvre le fil concerné : il n'y a plus qu'à coller.
+//! L'avis s'écrit ici, avec des photos collées ou prises dans la vue. Il est gardé au fur et à mesure
+//! (`brouillons`). L'envoyer l'enregistre à côté du sujet, le met dans le presse-papiers et ouvre le fil
+//! concerné : il n'y a plus qu'à coller.
 
 use super::entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, HAUTEUR, vide};
 use super::{Brouillon, Fenetre, Message, Montre, Photo};
 use crate::bibliotheque::{Bibliotheque, DepotLu, Etat, Sujet, VueMontree};
 use crate::images::Lecture;
 use crate::retours::{self, Avis, Nouveau, Retour};
-use crate::{images, systeme, temps};
+use crate::{brouillons, images, systeme, temps};
 use gpui_kit::component::input::Paste;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -19,6 +20,7 @@ use gpui_kit::{
 use jiff::Timestamp;
 use std::io::Write as _;
 use std::sync::Arc;
+use std::time::Duration;
 use ui::tokens::{radius, space, text};
 use ui::{
     ActiveTheme as _, Button, ButtonVariant, ControlSize, IconButton, IconName, ListRow, Status,
@@ -28,6 +30,8 @@ use ui::{
 const LARGEUR: Pixels = px(348.);
 /// Combien de photos un avis peut porter.
 const PHOTOS_MAX: usize = 8;
+/// Le texte s'écrit sur le disque après ce délai, pas à chaque lettre.
+const DELAI: Duration = Duration::from_millis(500);
 
 /// Ce qui désigne le brouillon d'un dépôt.
 fn cle_du_brouillon(sujet: &Sujet, depot: &DepotLu) -> String {
@@ -48,7 +52,7 @@ impl Fenetre {
         if cle == self.brouillon_montre {
             return;
         }
-        self.ranger_le_brouillon(cx);
+        self.ecrire_le_brouillon();
         let texte = cle
             .as_ref()
             .and_then(|cle| self.brouillons.get(cle))
@@ -59,11 +63,88 @@ impl Fenetre {
         self.brouillon_montre = cle;
     }
 
-    fn ranger_le_brouillon(&mut self, cx: &mut Context<Self>) {
-        if let Some(cle) = self.brouillon_montre.clone() {
-            let texte = self.champ.read(cx).value().to_string();
-            self.brouillons.entry(cle).or_default().texte = texte;
+    /// Retient ce qui est dans le champ, et l'écrit un peu plus tard.
+    pub(super) fn retenir_le_brouillon(&mut self, cx: &mut Context<Self>) {
+        let Some(cle) = self.brouillon_montre.clone() else {
+            return;
+        };
+        let texte = self.champ.read(cx).value().to_string();
+        self.brouillons.entry(cle.clone()).or_default().texte = texte;
+        if self.a_ecrire.replace(cle).is_some() {
+            return;
         }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(DELAI).await;
+            let _ = this.update(cx, |this, _| this.ecrire_le_brouillon());
+        })
+        .detach();
+    }
+
+    /// Écrit tout de suite ce qui doit l'être.
+    pub(super) fn ecrire_le_brouillon(&mut self) {
+        let Some(cle) = self.a_ecrire.take() else {
+            return;
+        };
+        let texte = self
+            .brouillons
+            .get(&cle)
+            .map_or("", |brouillon| &brouillon.texte);
+        if let Err(erreur) = brouillons::ecrire(&brouillons::racine(), &cle, texte) {
+            log::warn!("l'avis commencé n'a pas pu être gardé : {erreur}");
+        }
+    }
+
+    /// Retrouve les avis commencés la dernière fois.
+    pub(super) fn retrouver_les_brouillons(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let travail = cx.background_executor().spawn(async {
+            brouillons::relire(&brouillons::racine())
+                .into_iter()
+                .map(|garde| {
+                    let photos = garde.photos.into_iter().filter_map(|chemin| {
+                        let photo = std::fs::read(&chemin)
+                            .map_err(|erreur| erreur.to_string())
+                            .and_then(preparer_la_photo)
+                            .inspect_err(|erreur| log::warn!("{} : {erreur}", chemin.display()))
+                            .ok()?;
+                        Some(Photo {
+                            fichier: Some(chemin),
+                            ..photo
+                        })
+                    });
+                    let brouillon = Brouillon {
+                        texte: garde.texte,
+                        photos: photos.collect(),
+                    };
+                    (garde.cle, brouillon)
+                })
+                .collect::<Vec<_>>()
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let retrouves = travail.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                for (cle, brouillon) in retrouves {
+                    // Ce qui vient d'être écrit compte plus que ce qu'on retrouve.
+                    if this.brouillons.get(&cle).is_some_and(|b| !b.est_vide()) {
+                        continue;
+                    }
+                    if this.brouillon_montre.as_ref() == Some(&cle) {
+                        let texte = brouillon.texte.clone();
+                        this.champ
+                            .update(cx, |champ, cx| champ.set_value(texte, window, cx));
+                    }
+                    this.brouillons.insert(cle, brouillon);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Un avis est commencé sur ce dépôt.
+    pub(super) fn a_un_brouillon(&self, sujet: &Sujet, depot: &DepotLu) -> bool {
+        self.brouillons
+            .get(&cle_du_brouillon(sujet, depot))
+            .is_some_and(|brouillon| !brouillon.est_vide())
     }
 
     fn brouillon(&self) -> Option<&Brouillon> {
@@ -87,6 +168,8 @@ impl Fenetre {
             };
             champ.set_value(format!("{avant}{separateur}{mots}"), window, cx);
         });
+        // Le champ ne prévient que de ce qu'on y tape.
+        self.retenir_le_brouillon(cx);
         let champ = self.champ.focus_handle(cx);
         window.focus(&champ, cx);
         cx.notify();
@@ -108,11 +191,19 @@ impl Fenetre {
             cx.notify();
             return;
         }
-        let travail = cx
-            .background_executor()
-            .spawn(async move { preparer_la_photo(octets) });
+        let travail = cx.background_executor().spawn({
+            let cle = cle.clone();
+            async move {
+                let mut photo = preparer_la_photo(octets)?;
+                photo.fichier =
+                    brouillons::ajouter_une_photo(&brouillons::racine(), &cle, &photo.png)
+                        .inspect_err(|erreur| log::warn!("photo non gardée : {erreur}"))
+                        .ok();
+                Ok(photo)
+            }
+        });
         cx.spawn(async move |this, cx| {
-            let photo = travail.await;
+            let photo: Result<Photo, String> = travail.await;
             let _ = this.update(cx, |this, cx| {
                 match photo {
                     Ok(photo) => {
@@ -190,7 +281,6 @@ impl Fenetre {
         else {
             return;
         };
-        self.ranger_le_brouillon(cx);
         let brouillon = self.brouillon().cloned().unwrap_or_default();
         let texte = brouillon.texte.trim().to_string();
         if avis == Avis::AReprendre && texte.is_empty() && brouillon.photos.is_empty() {
@@ -238,6 +328,8 @@ impl Fenetre {
         });
         if let Some(cle) = &self.brouillon_montre {
             self.brouillons.remove(cle);
+            self.a_ecrire = None;
+            brouillons::oublier(&brouillons::racine(), cle);
         }
         self.champ
             .update(cx, |champ, cx| champ.set_value(String::new(), window, cx));
@@ -356,14 +448,14 @@ impl Fenetre {
                 .flex()
                 .flex_col()
                 .gap(space::MD)
-                .child("Tu regardes une ancienne version.")
+                .child("Ce n'est pas la dernière version.")
                 .child(div().flex().child(
-                    Button::new("versions.derniere", "Revenir à la dernière").on_click(
-                        cx.listener(move |this, _, _, cx| {
+                    Button::new("versions.derniere", "Voir la dernière").on_click(cx.listener(
+                        move |this, _, _, cx| {
                             this.versions.remove(&sujet);
                             cx.notify();
-                        }),
-                    ),
+                        },
+                    )),
                 ))
                 .into_any_element(),
         )
@@ -566,7 +658,10 @@ impl Fenetre {
                             .and_then(|cle| this.brouillons.get_mut(&cle))
                             && rang < brouillon.photos.len()
                         {
-                            brouillon.photos.remove(rang);
+                            let photo = brouillon.photos.remove(rang);
+                            if let Some(fichier) = photo.fichier {
+                                brouillons::retirer_une_photo(&fichier);
+                            }
                         }
                         cx.notify();
                     })),
@@ -704,6 +799,7 @@ impl Fenetre {
                     };
                     let genre = depot.depot.vues.first().map(|vue| vue.genre);
                     let etat = sujet.etat_du_depot(&depot.cle);
+                    let commence = self.a_un_brouillon(sujet, depot);
                     ListRow::new(format!("version.{}", depot.cle), nom)
                         .second_line(
                             div()
@@ -715,7 +811,11 @@ impl Fenetre {
                                     "{}, {}{}",
                                     depot.depot.fil,
                                     temps::long(depot.date, maintenant),
-                                    if etat == Etat::Bon { ", bon" } else { "" }
+                                    match etat {
+                                        _ if commence => ", avis commencé",
+                                        Etat::Bon => ", bon",
+                                        _ => "",
+                                    }
                                 )),
                         )
                         .selected(depot.cle == vue.depot.cle)
@@ -791,5 +891,6 @@ fn preparer_la_photo(octets: Vec<u8>) -> Result<Photo, String> {
     Ok(Photo {
         png: Arc::new(png),
         vignette: tailles.vignette(220.).clone(),
+        fichier: None,
     })
 }

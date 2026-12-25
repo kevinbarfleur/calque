@@ -9,6 +9,7 @@
 
 mod apparence;
 mod bibliotheque;
+mod brouillons;
 mod depot;
 mod fenetre;
 mod images;
@@ -16,6 +17,8 @@ mod jeu;
 mod journal;
 mod lien;
 mod paquet;
+mod programme;
+mod raccourcis;
 mod reglages;
 mod retours;
 mod systeme;
@@ -38,6 +41,8 @@ pub struct Demandes {
     pub jouer: bool,
     /// `--muet` : les niveaux lancés ne s'entendent pas.
     pub muet: bool,
+    /// `--releve` : une ancienne version se ferme, et celle-ci prend sa place.
+    pub releve: bool,
 }
 
 impl Demandes {
@@ -51,6 +56,7 @@ impl Demandes {
                 "--vue" => demandes.vue = arguments.next().and_then(|vue| Genre::depuis(&vue)),
                 "--jouer" => demandes.jouer = true,
                 "--muet" => demandes.muet = true,
+                programme::RELEVE => demandes.releve = true,
                 _ => {}
             }
         }
@@ -60,7 +66,16 @@ impl Demandes {
 
 fn main() {
     let demandes = Demandes::lire(std::env::args().skip(1));
-    journal::commencer(&reglages::dossier());
+    let dossier = reglages::dossier();
+    // Gardé jusqu'à la fin : c'est lui qui dit qu'un Calque est ouvert.
+    let programme::Place::Libre(_verrou) = programme::prendre_la_place(&dossier, demandes.releve)
+    else {
+        if let Some(fenetre) = programme::fenetre_ouverte(&dossier) {
+            systeme::ramener_devant(fenetre);
+        }
+        return;
+    };
+    journal::commencer(&dossier);
     log::info!("Calque {}", env!("CARGO_PKG_VERSION"));
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)

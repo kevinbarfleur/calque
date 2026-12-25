@@ -13,7 +13,9 @@ use gpui_kit::{
 };
 use jiff::Timestamp;
 use ui::tokens::{space, text};
-use ui::{ActiveTheme as _, IconButton, IconName, ListRow, SectionLabel, Status};
+use ui::{
+    ActiveTheme as _, Button, ControlSize, IconButton, IconName, ListRow, SectionLabel, Status,
+};
 
 pub const LARGEUR: Pixels = px(280.);
 
@@ -132,7 +134,14 @@ impl Fenetre {
         if fils.is_empty() {
             fils.extend(sujet.depots.first().map(|depot| depot.depot.fil.as_str()));
         }
-        let detail = fils.join(", ");
+        let mut detail = fils.join(", ");
+        if sujet
+            .depots
+            .iter()
+            .any(|depot| self.a_un_brouillon(sujet, depot))
+        {
+            detail.push_str(" · avis commencé");
+        }
         let joue = self
             .jeu
             .as_ref()
@@ -188,13 +197,20 @@ impl Fenetre {
             .child(bouton(Couleurs::Clair, IconName::Sun, "Clair"))
             .child(bouton(Couleurs::Sombre, IconName::Moon, "Sombre"))
             .child(div().flex_1())
-            .child(
+            .child(if self.nouvelle_version {
+                Button::new("version.nouvelle", "Nouvelle version")
+                    .size(ControlSize::Small)
+                    .icon(IconName::RotateCcw)
+                    .on_click(cx.listener(|this, _, _, cx| this.passer_la_releve(cx)))
+                    .into_any_element()
+            } else {
                 div()
                     .text_size(text::MICRO.0)
                     .line_height(text::MICRO.1)
                     .text_color(couleurs.text_tertiary)
-                    .child(concat!("version ", env!("CARGO_PKG_VERSION"))),
-            )
+                    .child(concat!("version ", env!("CARGO_PKG_VERSION")))
+                    .into_any_element()
+            })
             .into_any_element()
     }
 }

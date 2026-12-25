@@ -7,7 +7,7 @@
 //! `WebView2Loader.dll`, voyage avec Calque (`native/webview2`). Il est écrit à côté des réglages au
 //! premier besoin, pour que Calque reste un seul fichier.
 
-use super::{Etat, Ordre};
+use super::{Etat, Ordre, Raccourci};
 use live::ScreenRect;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -17,9 +17,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
-    CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler,
-    NavigationCompletedEventHandler, NavigationStartingEventHandler,
-    NewWindowRequestedEventHandler, ProcessFailedEventHandler, take_pwstr,
+    AcceleratorKeyPressedEventHandler, CreateCoreWebView2ControllerCompletedHandler,
+    CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, ProcessFailedEventHandler,
+    take_pwstr,
 };
 use windows::Win32::Foundation::{
     COLORREF, E_POINTER, HMODULE, HWND, LPARAM, LRESULT, RECT, WPARAM,
@@ -27,13 +28,14 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Gdi::{CreateSolidBrush, DeleteObject, FillRect, HDC};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
     IDC_ARROW, LoadCursorW, MSG, PostMessageW, PostQuitMessage, RegisterClassW, SW_HIDE, SW_SHOWNA,
-    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetWindowPos, ShowWindow,
-    TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_DESTROY, WM_ERASEBKGND, WM_MOVE, WM_SETFOCUS,
-    WM_SIZE, WNDCLASSW, WS_CLIPCHILDREN, WS_POPUP,
+    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetForegroundWindow,
+    SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_DESTROY, WM_ERASEBKGND,
+    WM_MOVE, WM_SETFOCUS, WM_SIZE, WNDCLASSW, WS_CLIPCHILDREN, WS_POPUP,
 };
 use windows::core::{BOOL, HRESULT, HSTRING, Interface as _, PCWSTR, PWSTR, Result, s, w};
 
@@ -70,16 +72,24 @@ pub struct Moteur {
 }
 
 impl Moteur {
-    pub fn demarrer(proprietaire: isize, profil: PathBuf, muet: bool) -> Self {
+    pub fn demarrer(
+        proprietaire: isize,
+        profil: PathBuf,
+        muet: bool,
+        sur_raccourci: impl Fn(Raccourci) + Send + 'static,
+    ) -> Self {
         let (ordres, a_faire) = channel();
         let fenetre = Arc::new(AtomicIsize::new(0));
         let etat = Arc::new(Mutex::new(Etat::Ouverture));
         let lance = std::thread::Builder::new().name("page".into()).spawn({
             let (fenetre, etat) = (fenetre.clone(), etat.clone());
             move || {
-                if let Err(erreur) =
-                    tourner(proprietaire, &profil, muet, a_faire, &fenetre, etat.clone())
-                {
+                let demande = Demande {
+                    proprietaire: HWND(proprietaire as _),
+                    muet,
+                    sur_raccourci: Box::new(sur_raccourci),
+                };
+                if let Err(erreur) = tourner(demande, &profil, a_faire, &fenetre, etat.clone()) {
                     noter(&etat, Etat::Absent(dire(&erreur)));
                 }
                 fenetre.store(0, Ordering::SeqCst);
@@ -130,13 +140,21 @@ fn dire(erreur: &windows::core::Error) -> String {
     format!("{} ({:#010x})", erreur.message().trim(), erreur.code().0)
 }
 
+/// Ce que Calque dit une fois pour toutes.
+struct Demande {
+    /// Sa fenêtre.
+    proprietaire: HWND,
+    muet: bool,
+    sur_raccourci: Box<dyn Fn(Raccourci)>,
+}
+
 /// Ce que le fil retient. Chaque champ se prend et se rend tout de suite : Windows rappelle la
 /// fenêtre au milieu de presque tout ce qu'on lui demande.
 struct Hote {
     fenetre: Cell<HWND>,
     ordres: Receiver<Ordre>,
     etat: EtatPartage,
-    muet: bool,
+    demande: Demande,
     controleur: RefCell<Option<ICoreWebView2Controller>>,
     vue: RefCell<Option<ICoreWebView2>>,
     /// La page demandée avant que le moteur ne soit prêt.
@@ -158,20 +176,20 @@ fn hote() -> Option<Rc<Hote>> {
 }
 
 fn tourner(
-    proprietaire: isize,
+    demande: Demande,
     profil: &Path,
-    muet: bool,
     ordres: Receiver<Ordre>,
     partagee: &AtomicIsize,
     etat: EtatPartage,
 ) -> Result<()> {
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+        let proprietaire = demande.proprietaire;
         let ici = Rc::new(Hote {
             fenetre: Cell::new(HWND::default()),
             ordres,
             etat,
-            muet,
+            demande,
             controleur: RefCell::new(None),
             vue: RefCell::new(None),
             en_attente: RefCell::new(None),
@@ -181,7 +199,7 @@ fn tourner(
             prete: Cell::new(false),
         });
         HOTE.set(Some(ici.clone()));
-        let fenetre = creer_la_fenetre(HWND(proprietaire as _))?;
+        let fenetre = creer_la_fenetre(proprietaire)?;
         ici.fenetre.set(fenetre);
         partagee.store(fenetre.0 as isize, Ordering::SeqCst);
         let debut = std::time::Instant::now();
@@ -303,7 +321,7 @@ impl Hote {
             reglages.SetIsStatusBarEnabled(false)?;
             reglages.SetAreHostObjectsAllowed(false)?;
             reglages.SetIsWebMessageEnabled(false)?;
-            if self.muet {
+            if self.demande.muet {
                 vue.cast::<ICoreWebView2_8>()?.SetIsMuted(true)?;
             }
             let mut jeton = 0;
@@ -361,6 +379,22 @@ impl Hote {
                     );
                     ici.prete.set(false);
                     ici.montrer_ou_cacher();
+                    Ok(())
+                })),
+                &mut jeton,
+            )?;
+
+            let ici = self.clone();
+            controleur.add_AcceleratorKeyPressed(
+                &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, touche| {
+                    if let Some(touche) = touche
+                        && let Some(raccourci) = raccourci(&touche)?
+                    {
+                        touche.SetHandled(true)?;
+                        // La page se cachera : le clavier revient d'abord à Calque.
+                        let _ = SetForegroundWindow(ici.demande.proprietaire);
+                        (ici.demande.sur_raccourci)(raccourci);
+                    }
                     Ok(())
                 })),
                 &mut jeton,
@@ -548,6 +582,25 @@ impl Hote {
                 if montrer { SW_SHOWNA } else { SW_HIDE },
             )
         };
+    }
+}
+
+/// Le raccourci de Calque que cette touche demande, la page ayant le clavier.
+unsafe fn raccourci(
+    touche: &ICoreWebView2AcceleratorKeyPressedEventArgs,
+) -> Result<Option<Raccourci>> {
+    let mut sorte = COREWEBVIEW2_KEY_EVENT_KIND::default();
+    let mut place = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+    let mut numero = 0;
+    unsafe {
+        touche.KeyEventKind(&mut sorte)?;
+        touche.PhysicalKeyStatus(&mut place)?;
+        touche.VirtualKey(&mut numero)?;
+        let ctrl_seul = GetKeyState(VK_CONTROL.0.into()) < 0
+            && GetKeyState(VK_MENU.0.into()) >= 0
+            && GetKeyState(VK_SHIFT.0.into()) >= 0;
+        let pressee = sorte == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && !place.WasKeyDown.as_bool();
+        Ok(Raccourci::du_numero(numero).filter(|_| pressee && ctrl_seul))
     }
 }
 

@@ -3,8 +3,8 @@ extends Node
 ##
 ## Calque lance le niveau avec « -- --calque <port> ». Ce script s'y connecte. Il dit où est le
 ## joueur, et Calque le montre sur la carte. Quand Kévin choisit un endroit de la carte, il y emmène
-## le joueur. Quand Calque montre autre chose, le niveau se tait et ralentit. Lancé sans Calque, il ne
-## fait rien.
+## le joueur. Quand Calque montre autre chose, le niveau se tait et ne dessine plus. Lancé sans Calque,
+## il ne fait rien.
 ##
 ## Pour s'en servir, une seule chose : l'ajouter aux chargements automatiques du projet, sous le nom
 ## « Calque ». Le joueur est trouvé tout seul : c'est le CharacterBody3D qui porte la caméra, ses
@@ -19,8 +19,9 @@ signal emmene(ou: Vector3)
 
 const RYTHME := 0.1
 const OEIL := 1.62
-## Ce que le niveau dessine par seconde quand Calque ne le montre pas.
-const IMAGES_CACHE := 5
+## Combien de fois par seconde le niveau vit quand Calque ne le montre pas. Il ne dessine plus rien,
+## mais reste assez vif pour reparaître tout de suite.
+const RYTHME_CACHE := 30
 
 var _lien := StreamPeerTCP.new()
 var _recu := PackedByteArray()
@@ -122,10 +123,11 @@ func _montrer(oui: bool) -> void:
 	if oui != _cache:
 		return
 	_cache = not oui
+	RenderingServer.render_loop_enabled = oui
 	if _cache:
 		_images_avant = Engine.max_fps
 		_muet_avant = AudioServer.is_bus_mute(0)
-		Engine.max_fps = IMAGES_CACHE
+		Engine.max_fps = RYTHME_CACHE
 		AudioServer.set_bus_mute(0, true)
 	else:
 		Engine.max_fps = _images_avant
