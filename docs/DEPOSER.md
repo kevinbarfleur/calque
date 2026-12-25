@@ -59,7 +59,7 @@ Calque lance `programme --wid <fenêtre> --windowed --position <x>,<y> --resolut
 - Ne libère pas la souris toi-même quand la fenêtre perd le clavier. Ctrl + Tab passe du niveau à la carte, puis ramène au niveau, qui reprend alors la souris sans clic.
 - Pas d'écran de chargement figé : si l'ouverture dure plus de deux secondes, montrer que ça avance.
 
-**Pour que la carte et le niveau se parlent**, ajoute `calque.gd` (à côté de ce guide dans `/mnt/project-files/calque/`, ou dans [`godot/`](../godot/calque.gd)) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et le bouton « Y aller » de chaque lieu l'y emmène. Pendant que Kévin regarde la carte, le niveau ne dessine plus rien. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes.
+**Pour que la carte et le niveau se parlent**, ajoute `calque.gd` (à côté de ce guide dans `/mnt/project-files/calque/`, ou dans [`godot/`](../godot/calque.gd)) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et le bouton « Y aller » de chaque lieu l'y emmène, tourné vers la chose qui s'y trouve. Pendant que Kévin regarde la carte, le niveau ne dessine plus rien. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes.
 
 ### `carte` : des plans vus de haut
 
@@ -75,7 +75,7 @@ Calque lance `programme --wid <fenêtre> --windowed --position <x>,<y> --resolut
 - Un élément par étage, dans l'ordre des hauteurs. Mets `"en_premier": true` sur celui à montrer à l'ouverture ; sinon, c'est le premier.
 - `repere` donne l'échelle : la position en mètres (`x`, `z`) d'un pixel connu, et ce que vaut un pixel vers la droite, puis vers le bas. Avec lui, on change d'étage sans perdre l'endroit qu'on regarde.
 - `hauteurs` : entre quelles hauteurs se trouve l'étage. Calque ouvre la carte à l'étage où est le joueur.
-- `lieux` : en mètres (`x`, `y` la hauteur, `z`), ou en pixels de l'image (`"pixel": [40, 50]`). « Y aller » a besoin des mètres. La première ligne du texte se lit en premier, les suivantes en plus petit.
+- `lieux` : en mètres (`x`, `y` la hauteur du sol, `z`), ou en pixels de l'image (`"pixel": [40, 50]`). « Y aller » a besoin des mètres. Mets le point sur la chose elle-même : si elle prend la place, le joueur arrive à deux pas. La première ligne du texte se lit en premier, les suivantes en plus petit.
 - `sortes` : la légende, dans l'ordre voulu. Un clic cache ou montre une sorte. Sans couleur, Calque en choisit une.
 - Donne une image sans les noms : c'est Calque qui les écrit.
 
@@ -120,6 +120,8 @@ MP4 (H.264) ou WebM ; MP3, OGG ou WAV.
 
 Kévin écrit son avis dans Calque, avec des photos s'il veut, puis l'envoie. Calque le range sur son ordinateur, dans `livrables/<sujet>/retours/<date>/retour.json`, et le copie : Kévin le colle dans ton fil.
 
-Son message finit par une ligne « Depuis Calque » : le sujet, la vue et le dépôt dont il parle, où il était dans le niveau, puis le chemin de ses photos. Regarde-les avant de répondre. Elles se lisent avec `device_stage_files` si le dossier `calque` de son ordinateur t'est ouvert ; sinon, demande-les au fil Tools.
+Son message finit par « Depuis Calque » : le sujet, la vue et le dépôt dont il parle. S'il jouait, il dit aussi où il était, vers où il regardait, et combien d'images par seconde le niveau montrait. Puis viennent les fichiers : ses photos, chacune avec l'endroit où elle a été prise, et `niveau.txt`, ce que le niveau a écrit pendant sa visite, erreurs comprises.
+
+Regarde-les avant de répondre. Ils se lisent avec `device_stage_files` si le dossier `calque` de son ordinateur t'est ouvert ; sinon, demande-les au fil Tools.
 
 Quand il a dit « C'est bon », ne redépose pas le même travail.

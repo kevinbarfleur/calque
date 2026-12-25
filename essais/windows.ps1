@@ -203,6 +203,8 @@ if ($jeu) {
     $n = [Win]::Place($vue); $c = [Win]::Place($fenetre)
     Verifier 'le niveau appartient à Calque' ([Win]::GetWindow($vue, 4) -eq $fenetre)
     Verifier 'le niveau tient dans la fenêtre' (DansLaFenetre $vue) "niveau $($n.G),$($n.H) $($n.D),$($n.B) dans $($c.G),$($c.H) $($c.D),$($c.B)"
+    $voulu = "--position $($n.G),$($n.H) --resolution $($n.D - $n.G)x$($n.B - $n.H)"
+    Verifier 'le niveau est né à sa place, sans sauter' ($jeu.CommandLine -like "*$voulu*") $voulu
     # La carte montre où l'on est, et change d'étage toute seule.
     function PresDe($lieu) {
         $ici = Trouver 'Tu es ici'; $la = Trouver $lieu
@@ -276,7 +278,13 @@ if ($retour) {
     Dire (Get-Content $retour.FullName -Raw -Encoding UTF8)
     Verifier "l'avis dit ce qui a été écrit" ($json.texte -eq 'Les colonnes sont trop hautes.')
     Verifier "l'avis a sa photo" ($json.photos.Count -eq 1 -and (Get-Item (Join-Path $retour.DirectoryName $json.photos[0])).Length -gt 10000)
-    Copy-Item (Join-Path $retour.DirectoryName '*.png') $Sortie
+    if ($jeu) {
+        $lieu = "Le bout de l'estrade"
+        Verifier "l'avis dit où il a été écrit, et où la photo a été prise" ($json.ou.pres_de -eq $lieu -and $json.ou_des_photos.'photo-1.png'.pres_de -eq $lieu)
+        $journal = Join-Path $retour.DirectoryName 'niveau.txt'
+        Verifier "l'avis emporte ce que le niveau a écrit" ($json.journal -eq 'niveau.txt' -and (Test-Path $journal) -and (Get-Content $journal -Raw) -match 'Godot Engine')
+    }
+    Copy-Item (Join-Path $retour.DirectoryName '*.png'), (Join-Path $retour.DirectoryName 'niveau.txt') $Sortie -ErrorAction SilentlyContinue
 }
 $colle = [System.Windows.Forms.Clipboard]::GetText()
 Verifier 'le message est prêt à coller' ($colle -like 'Les colonnes sont trop hautes.*Depuis Calque*') "`n$colle"
