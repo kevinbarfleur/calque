@@ -1,0 +1,147 @@
+{
+  "sujet": "La cabane",
+  "fil": "World",
+  "date": "2026-12-20T10:00:00Z",
+  "titre": "Le plan de la cabane",
+  "change": "Le plan suit le niveau : un étage au sol, un sur l'estrade.",
+  "a_regarder": [
+    "Les huit colonnes, autour du milieu.",
+    "Le trajet, en rouge."
+  ],
+  "vues": [
+    {
+      "vue": "carte",
+      "elements": [
+        {
+          "titre": "Sur l'estrade",
+          "texte": "Trois mètres plus haut",
+          "fichier": "estrade.png",
+          "hauteurs": [
+            2.5,
+            6
+          ],
+          "repere": {
+            "pixel": [
+              600,
+              400
+            ],
+            "metres": [
+              0,
+              0
+            ],
+            "pas": [
+              0.04,
+              0.04
+            ]
+          },
+          "sortes": [
+            {
+              "nom": "Repères",
+              "couleur": "#1f6f8a"
+            },
+            {
+              "nom": "Coffres",
+              "couleur": "#7a4a22"
+            },
+            {
+              "nom": "Secrets",
+              "couleur": "#7b3fa0"
+            }
+          ],
+          "lieux": [
+            {
+              "nom": "Le bout de l'estrade",
+              "sorte": "Repères",
+              "x": 11,
+              "y": 3,
+              "z": -11,
+              "texte": "On voit tout le cercle."
+            }
+          ]
+        },
+        {
+          "titre": "Au sol",
+          "texte": "Le cercle et son trajet",
+          "fichier": "au-sol.png",
+          "en_premier": true,
+          "hauteurs": [
+            -1,
+            2.5
+          ],
+          "repere": {
+            "pixel": [
+              600,
+              400
+            ],
+            "metres": [
+              0,
+              0
+            ],
+            "pas": [
+              0.04,
+              0.04
+            ]
+          },
+          "sortes": [
+            {
+              "nom": "Repères",
+              "couleur": "#1f6f8a"
+            },
+            {
+              "nom": "Coffres",
+              "couleur": "#7a4a22"
+            },
+            {
+              "nom": "Secrets",
+              "couleur": "#7b3fa0"
+            }
+          ],
+          "lieux": [
+            {
+              "nom": "Le milieu du cercle",
+              "sorte": "Repères",
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "texte": "Les huit colonnes sont à six mètres."
+            },
+            {
+              "nom": "Le coffre",
+              "sorte": "Coffres",
+              "x": -10,
+              "y": 0,
+              "z": 9,
+              "texte": "Il est vide."
+            },
+            {
+              "nom": "La trappe",
+              "sorte": "Secrets",
+              "x": -11,
+              "y": 0,
+              "z": -10,
+              "texte": "Le sol sonne creux.\nPersonne n'a encore cherché pourquoi."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vue": "dessins",
+      "elements": [
+        {
+          "titre": "Coupe",
+          "fichier": "coupe.png"
+        },
+        {
+          "titre": "Croquis",
+          "fichier": "croquis.png",
+          "texte": "Un essai, à ne pas garder."
+        }
+      ]
+    },
+    {
+      "vue": "fiche",
+      "fichier": "fiche.md"
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Dépose un livrable pour Calque.
+
+    python3 deposer.py <dossier>            vérifie le dossier et le range parmi les livrables
+    python3 deposer.py --verifier <dossier> vérifie seulement
+    python3 deposer.py --reste              prépare ce qui n'est pas encore sur l'ordinateur de
+                                            Kévin, prêt à donner à device_commit_files
+    python3 deposer.py --fait <dépôt>…      ces dépôts y sont
+
+Le dossier contient un `depot.json` et ses fichiers. Le format est dans DEPOSER.md, à côté de ce
+programme (docs/DEPOSER.md dans le dépôt de Calque).
+"""
+
+import concurrent.futures
+import datetime
+import json
+import os
+import pathlib
+import re
+import shutil
+import sys
+import tempfile
+import unicodedata
+import zipfile
+
+LIVRABLES = pathlib.Path(os.environ.get("CALQUE_LIVRABLES", "/mnt/project-files/calque/livrables"))
+# Les paquets prêts à partir, à côté des livrables.
+ENVOIS = LIVRABLES.with_name("envois")
+SUR_LE_PC = "C:\\Users\\kbarf\\Documents\\GitHub\\calque\\livrables"
+VUES = ("jouer", "carte", "dessins", "fiche", "page", "film", "musique", "programme")
+IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
+SORTES = {
+    "carte": IMAGES,
+    "dessins": IMAGES,
+    "fiche": (".md", ".txt"),
+    "page": (".html", ".htm"),
+    "film": (".mp4", ".webm"),
+    "musique": (".mp3", ".ogg", ".wav", ".m4a", ".flac"),
+}
+# Déjà compressés : les compresser encore ne ferait que perdre du temps.
+SERRES = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp3", ".ogg", ".m4a", ".flac", ".mp4", ".webm", ".zip", ".woff2")
+# Le chemin vers l'ordinateur de Kévin refuse les fichiers de plus de 25 Mo.
+MORCEAU = 24_000_000
+# Ce qu'un seul envoi accepte.
+FICHIERS_PAR_ENVOI, OCTETS_PAR_ENVOI = 50, 1_000_000_000
+MARQUE = ".copie"
+
+
+def cle(texte):
+    """« Le Port des Barques » devient « le-port-des-barques »."""
+    sans_accent = unicodedata.normalize("NFKD", texte.replace("œ", "oe").replace("æ", "ae"))
+    sans_accent = "".join(c for c in sans_accent if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", "-", sans_accent.lower()).strip("-")
+
+
+def fichiers_de(dossier):
+    return sorted(
+        chemin.relative_to(dossier).as_posix()
+        for chemin in dossier.rglob("*")
+        if chemin.is_file() and not any(part.startswith(".") for part in chemin.relative_to(dossier).parts)
+    )
+
+
+def verifier(dossier):
+    """Rend le dépôt, ce qui empêche de le déposer, et ce qui mérite un coup d'œil."""
+    erreurs, remarques = [], []
+    fichier = dossier / "depot.json"
+    if not fichier.is_file():
+        return None, [f"il manque {fichier}"], []
+    try:
+        depot = json.loads(fichier.read_text(encoding="utf-8-sig"))
+    except ValueError as erreur:
+        return None, [f"depot.json ne se lit pas : {erreur}"], []
+    for champ in ("sujet", "fil"):
+        if not str(depot.get(champ, "")).strip():
+            erreurs.append(f"depot.json ne dit pas « {champ} »")
+    if depot.get("date"):
+        try:
+            lire_date(depot["date"])
+        except ValueError:
+            erreurs.append(f"la date « {depot['date']} » ne se lit pas : écrire 2026-12-24T22:10:00Z")
+    if not depot.get("change"):
+        remarques.append("« change » est vide : Kévin ne saura pas ce qui est nouveau")
+    if not depot.get("a_regarder"):
+        remarques.append("« a_regarder » est vide : Kévin ne saura pas sur quoi donner son avis")
+
+    presents = set(fichiers_de(dossier))
+    cites = {"depot.json"}
+
+    def citer(nom, ou, sortes=None):
+        chemin = pathlib.PurePosixPath(nom)
+        if "\\" in nom or chemin.is_absolute() or ".." in chemin.parts:
+            erreurs.append(f"{ou} : « {nom} » doit être un chemin du dossier, avec des barres /")
+        elif nom not in presents:
+            erreurs.append(f"{ou} : il manque « {nom} »")
+        elif sortes and chemin.suffix.lower() not in sortes:
+            erreurs.append(f"{ou} : « {nom} » n'est pas dans un format que Calque montre ({', '.join(sortes)})")
+        cites.add(nom)
+
+    vues = depot.get("vues") or []
+    if not vues:
+        erreurs.append("aucune vue : il n'y aurait rien à montrer")
+    for vue in vues:
+        genre = vue.get("vue")
+        if genre not in VUES:
+            erreurs.append(f"la vue « {genre} » n'existe pas : {', '.join(VUES)}")
+            continue
+        elements = vue.get("elements", [vue])
+        if not elements:
+            erreurs.append(f"{genre} : la liste « elements » est vide")
+        for rang, element in enumerate(elements, 1):
+            ou = f"{genre} {rang}" if len(elements) > 1 else genre
+            if element.get("fichier"):
+                citer(element["fichier"], ou, SORTES.get(genre))
+            elif genre in ("carte", "dessins", "film", "musique"):
+                erreurs.append(f"{ou} : il manque « fichier »")
+            elif genre == "page" and not str(element.get("adresse", "")).startswith("https://"):
+                erreurs.append(f"{ou} : il faut un « fichier », ou une « adresse » en https")
+            elif genre == "fiche" and not element.get("texte"):
+                erreurs.append(f"{ou} : il faut un « fichier » ou un « texte »")
+            if element.get("affiche"):
+                citer(element["affiche"], f"{ou}, affiche", IMAGES)
+            if genre in ("jouer", "programme"):
+                verifier_programme(element, ou, presents, cites, erreurs, remarques)
+            if genre == "carte":
+                verifier_plan(element, ou, erreurs, remarques)
+
+    for nom in presents:
+        parties = pathlib.PurePosixPath(nom).parts
+        if re.search(r'[<>:"|?*\\]', nom) or any(p.endswith((".", " ")) for p in parties):
+            erreurs.append(f"Windows refuse le nom « {nom} »")
+        if len(nom) > 120:
+            erreurs.append(f"le nom « {nom} » est trop long pour Windows")
+    # Une page ou un niveau ont des fichiers que depot.json ne cite pas : c'est normal.
+    if not any(v.get("vue") in ("page", "jouer", "programme") for v in vues):
+        inutiles = sorted(presents - cites)
+        if inutiles:
+            remarques.append(f"{len(inutiles)} fichiers ne servent à aucune vue, dont « {inutiles[0]} »")
+    return depot, erreurs, remarques
+
+
+def verifier_programme(element, ou, presents, cites, erreurs, remarques):
+    programmes = element.get("programme") or []
+    programmes = [programmes] if isinstance(programmes, str) else programmes
+    if not programmes:
+        erreurs.append(f"{ou} : il manque « programme »")
+    ici = [p for p in programmes if p in presents]
+    cites.update(ici)
+    if programmes and not ici:
+        remarques.append(f"{ou} : le programme n'est pas dans le dossier. Il doit déjà être sur l'ordinateur de Kévin")
+    if not all(isinstance(a, str) for a in element.get("arguments", [])):
+        erreurs.append(f"{ou} : les « arguments » sont des textes")
+
+
+def verifier_plan(element, ou, erreurs, remarques):
+    repere = element.get("repere")
+    if repere is None:
+        remarques.append(f"{ou} : sans « repere », on perd l'endroit regardé en changeant d'étage")
+    else:
+        for champ in ("pixel", "metres", "pas"):
+            valeur = repere.get(champ)
+            if not (isinstance(valeur, list) and len(valeur) == 2 and all(isinstance(v, (int, float)) for v in valeur)):
+                erreurs.append(f"{ou} : dans « repere », « {champ} » est une liste de deux nombres")
+            elif champ == "pas" and 0 in valeur:
+                erreurs.append(f"{ou} : dans « repere », « pas » ne peut pas être nul")
+    for lieu in element.get("lieux", []):
+        en_metres = repere is not None and all(isinstance(lieu.get(a), (int, float)) for a in "xz")
+        if not lieu.get("pixel") and not en_metres:
+            erreurs.append(f"{ou} : « {lieu.get('nom')} » ne se place pas : donner x et z avec un « repere », ou « pixel »")
+    for sorte in element.get("sortes", []):
+        if sorte.get("couleur") and not re.fullmatch(r"#[0-9a-fA-F]{6}", sorte["couleur"]):
+            erreurs.append(f"{ou} : la couleur « {sorte['couleur']} » s'écrit #rrggbb")
+
+
+def lire_date(texte):
+    date = datetime.datetime.fromisoformat(str(texte).replace("Z", "+00:00"))
+    return (date if date.tzinfo else date.replace(tzinfo=datetime.timezone.utc)).astimezone(datetime.timezone.utc)
+
+
+def copier(noms, source, cible):
+    """Copie des fichiers, plusieurs à la fois : le dossier partagé répond lentement à chacun."""
+    for dossier in {(cible / nom).parent for nom in noms}:
+        dossier.mkdir(parents=True, exist_ok=True)
+    with concurrent.futures.ThreadPoolExecutor(16) as equipe:
+        list(equipe.map(lambda nom: shutil.copyfile(source / nom, cible / nom), noms))
+
+
+def deposer(dossier):
+    depot, erreurs, remarques = verifier(dossier)
+    for remarque in remarques:
+        print("À savoir :", remarque)
+    if erreurs:
+        sys.exit("Rien n'est déposé.\n- " + "\n- ".join(erreurs))
+    date = lire_date(depot["date"]) if depot.get("date") else datetime.datetime.now(datetime.timezone.utc)
+    depot["date"] = date.strftime("%Y-%m-%dT%H:%M:%SZ")
+    sujet = LIVRABLES / cle(depot["sujet"])
+    nom = f"{date:%Y-%m-%d-%H%M}-{cle(depot['fil'])}"
+    cible, rang = sujet / nom, 2
+    while cible.exists():
+        cible, rang = sujet / f"{nom}-{rang}", rang + 1
+    fils = LIVRABLES / "fils.json"
+    if not fils.is_file() or depot["fil"] not in json.loads(fils.read_text(encoding="utf-8")):
+        print(f"À savoir : le fil « {depot['fil']} » n'est pas dans fils.json. Dis-le à Tools.")
+
+    copier([nom for nom in fichiers_de(dossier) if nom != "depot.json"], dossier, cible)
+    # En dernier : tant qu'il n'est pas là, Calque ne montre pas le dépôt.
+    cible.mkdir(parents=True, exist_ok=True)
+    (cible / "depot.json").write_text(json.dumps(depot, ensure_ascii=False, indent=1), encoding="utf-8")
+    octets = sum((cible / f).stat().st_size for f in fichiers_de(cible))
+    print(f"Déposé : {cible}")
+    print(f"{len(fichiers_de(cible))} fichiers, {octets / 1e6:.1f} Mo.")
+    print("Préviens le fil Tools avec ce chemin : il le copie sur l'ordinateur de Kévin.")
+
+
+def emballer(depot):
+    """Met un dépôt en paquet : un zip coupé en morceaux, et sa description à part. Calque le déplie
+    en arrivant. Un livrable de cinq cents fichiers voyage ainsi en deux ou trois."""
+    envoi = ENVOIS / depot.relative_to(LIVRABLES)
+    if envoi.exists():
+        shutil.rmtree(envoi)
+    envoi.mkdir(parents=True)
+    description = json.loads((depot / "depot.json").read_text(encoding="utf-8"))
+    noms = [nom for nom in fichiers_de(depot) if nom != "depot.json"]
+    morceaux = []
+    if noms:
+        with tempfile.TemporaryDirectory() as ici:
+            ici = pathlib.Path(ici)
+            copier(noms, depot, ici / "depot")
+            with zipfile.ZipFile(ici / "paquet.zip", "w") as paquet:
+                for nom in noms:
+                    serre = pathlib.PurePosixPath(nom).suffix.lower() in SERRES
+                    paquet.write(ici / "depot" / nom, nom, zipfile.ZIP_STORED if serre else zipfile.ZIP_DEFLATED)
+                deplie = sum(fichier.file_size for fichier in paquet.infolist())
+            with open(ici / "paquet.zip", "rb") as entier:
+                while bloc := entier.read(MORCEAU):
+                    morceaux.append(envoi / f"paquet.zip.{len(morceaux) + 1:03}")
+                    morceaux[-1].write_bytes(bloc)
+                octets = entier.tell()
+        description["paquet"] = {"morceaux": len(morceaux), "octets": octets, "deplie": deplie}
+    (envoi / "depot.json").write_text(json.dumps(description, ensure_ascii=False, indent=1), encoding="utf-8")
+    # `depot.json` part en dernier : tant qu'il n'est pas là, Calque ne montre pas le dépôt.
+    return morceaux + [envoi / "depot.json"]
+
+
+def reste():
+    """Les dépôts pas encore copiés, en envois prêts à faire."""
+    envois, total = [[]], 0
+    fils = LIVRABLES / "fils.json"
+    a_envoyer = [(fils, fils.name)] if fils.is_file() else []
+    for fichier in sorted(LIVRABLES.glob("*/*/depot.json")):
+        if not (fichier.parent / MARQUE).exists():
+            a_envoyer += [(c, c.relative_to(ENVOIS).as_posix()) for c in emballer(fichier.parent)]
+    for chemin, nom in a_envoyer:
+        octets = chemin.stat().st_size
+        if len(envois[-1]) == FICHIERS_PAR_ENVOI or (envois[-1] and total + octets > OCTETS_PAR_ENVOI):
+            envois.append([])
+            total = 0
+        envois[-1].append({"stagedPath": str(chemin), "devicePath": SUR_LE_PC + "\\" + nom.replace("/", "\\")})
+        total += octets
+    for rang, envoi in enumerate(envois, 1):
+        print(f"# envoi {rang} sur {len(envois)} : {len(envoi)} fichiers")
+        print(json.dumps(envoi, ensure_ascii=False))
+
+
+def main():
+    mots = sys.argv[1:]
+    if mots == ["--reste"]:
+        reste()
+    elif len(mots) > 1 and mots[0] == "--fait":
+        for depot in map(pathlib.Path, mots[1:]):
+            maintenant = datetime.datetime.now(datetime.timezone.utc)
+            (depot / MARQUE).write_text(maintenant.isoformat(), encoding="utf-8")
+            shutil.rmtree(ENVOIS / depot.resolve().relative_to(LIVRABLES.resolve()), ignore_errors=True)
+    elif len(mots) == 2 and mots[0] == "--verifier":
+        _, erreurs, remarques = verifier(pathlib.Path(mots[1]))
+        for remarque in remarques:
+            print("À savoir :", remarque)
+        if erreurs:
+            sys.exit("À corriger :\n- " + "\n- ".join(erreurs))
+        print("Tout est bon.")
+    elif len(mots) == 1 and not mots[0].startswith("-"):
+        deposer(pathlib.Path(mots[0]))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

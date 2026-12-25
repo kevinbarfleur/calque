@@ -1,0 +1,1291 @@
+//! La fenêtre : la liste des sujets, le sujet ouvert, et l'avis de Kévin.
+//!
+//! Au centre, un bouton passe d'une vue à l'autre du même sujet : le niveau jouable, sa carte, ses
+//! dessins, sa fiche. Chaque vue vient du dernier dépôt qui l'apporte, et la colonne de droite parle
+//! toujours du dépôt de la vue montrée : l'avis part au fil qui l'a faite.
+//!
+//! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `avis`, `planche`
+//! (les images), `pages` (les pages, les films, la musique), `vues` (le reste), `entete` (le haut de
+//! la fenêtre).
+
+mod avis;
+mod entete;
+mod liste;
+mod pages;
+mod planche;
+mod vues;
+
+use crate::Demandes;
+use crate::apparence;
+use crate::bibliotheque::{self, Bibliotheque, Sujet, VueMontree};
+use crate::depot::Genre;
+use crate::images::{self, Images, Lecture};
+use crate::jeu::{Cible, Jeu};
+use crate::paquet;
+use crate::programme::{self, Programme, Veille};
+use crate::raccourcis::Raccourci;
+use crate::reglages::{self, Cadre};
+use crate::retours::Endroit;
+use crate::systeme;
+use crate::web::Web;
+use gpui_kit::component::TitleBar;
+use gpui_kit::component::input::{InputEvent, TextareaState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, PathPromptOptions,
+    Pixels, Render, SharedString, Styled as _, Window, WindowBackgroundAppearance, WindowBounds,
+    WindowOptions, div, point, px, size,
+};
+use live::Hotkey;
+use planche::{Glisse, Regard};
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
+use std::time::Duration;
+use ui::tokens::{space, text};
+use ui::{ActiveTheme as _, IconButton, IconName, Segment, Segmented};
+
+use entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, vide};
+use futures::StreamExt as _;
+use futures::channel::mpsc::{UnboundedSender, unbounded};
+
+/// La taille de la fenêtre la première fois, et la plus petite permise.
+const TAILLE: (f32, f32) = (1480., 920.);
+const TAILLE_MINIMALE: (f32, f32) = (900., 560.);
+/// À quel rythme le dossier des livrables est relu.
+const RELECTURE: Duration = Duration::from_secs(2);
+/// À quel rythme le niveau est surveillé.
+const RYTHME_DU_JEU: Duration = Duration::from_millis(100);
+/// Tous les combien de tours on regarde à quel étage est le joueur.
+const TOURS_PAR_ETAGE: u32 = 10;
+
+/// Une zone de la fenêtre, mesurée quand elle se dessine.
+type Zone = Rc<Cell<Option<Bounds<Pixels>>>>;
+
+/// Ce que dit la ligne sous les boutons de l'avis.
+#[derive(Clone, Debug, PartialEq)]
+struct Message {
+    texte: SharedString,
+    rate: bool,
+}
+
+impl Message {
+    fn fait(texte: impl Into<SharedString>) -> Self {
+        Self {
+            texte: texte.into(),
+            rate: false,
+        }
+    }
+
+    fn rate(texte: impl Into<SharedString>) -> Self {
+        Self {
+            texte: texte.into(),
+            rate: true,
+        }
+    }
+}
+
+/// Une photo jointe à un avis pas encore envoyé.
+#[derive(Clone)]
+struct Photo {
+    png: Arc<Vec<u8>>,
+    vignette: Arc<gpui_kit::RenderImage>,
+    /// L'endroit du niveau où elle a été prise.
+    ou: Option<Endroit>,
+    /// Où elle attend que l'avis parte. `None` si elle n'a pas pu s'écrire.
+    fichier: Option<PathBuf>,
+}
+
+/// Un paquet en train d'être déplié, ou qui n'a pas pu l'être.
+enum Depliage {
+    EnCours { fait: Arc<AtomicU64>, total: u64 },
+    Rate(SharedString),
+}
+
+pub struct Fenetre {
+    focus: FocusHandle,
+    muet: bool,
+    racine: PathBuf,
+    biblio: Arc<Bibliotheque>,
+    /// L'empreinte de ce qui est montré ; zéro tant que rien n'a été lu.
+    empreinte: u64,
+    ouvert: Option<String>,
+    /// L'ancienne version regardée, par sujet.
+    versions: HashMap<String, String>,
+    /// La vue choisie, par sujet.
+    genres: HashMap<String, Genre>,
+    /// Ce qu'on regardait avant de passer au niveau, par sujet.
+    avant_le_niveau: HashMap<String, Genre>,
+    /// L'élément montré, par sujet et par vue.
+    rangs: HashMap<(String, Genre), usize>,
+
+    images: Images,
+    /// Comment chaque image est regardée. Les étages d'une carte partagent le même regard.
+    regards: HashMap<PathBuf, Regard>,
+    glisse: Option<Glisse>,
+    /// Le lieu choisi sur une carte : son image et son rang.
+    lieu: Option<(PathBuf, usize)>,
+    /// Les sortes de lieux cachées, par sujet.
+    sortes_cachees: HashSet<(String, String)>,
+    fiches: HashMap<PathBuf, Result<SharedString, SharedString>>,
+    zone: Zone,
+
+    champ: Entity<TextareaState>,
+    /// Les avis en cours d'écriture, par dépôt.
+    brouillons: HashMap<String, Brouillon>,
+    /// Le dépôt dont le brouillon est dans le champ.
+    brouillon_montre: Option<String>,
+    /// Le brouillon dont le texte a changé depuis sa dernière écriture sur le disque.
+    a_ecrire: Option<String>,
+    message: Option<Message>,
+
+    /// Les raccourcis pressés dans un niveau ou dans une page arrivent par là.
+    raccourcis: UnboundedSender<Raccourci>,
+    /// Le niveau qu'on vient de demander, tant que sa zone n'est pas dessinée.
+    a_lancer: Option<ALancer>,
+    jeu: Option<Jeu>,
+    /// Le dernier niveau lancé : c'est de lui que parle le journal, même une fois fermé.
+    dernier_lance: Option<Cible>,
+    erreur_du_jeu: Option<(Cible, SharedString)>,
+    /// Le moteur de pages, dès qu'une page, un film ou une musique a été montré.
+    web: Option<Web>,
+    /// Un lancement demandé en ligne de commande, tant qu'il n'a pas eu lieu.
+    a_jouer: bool,
+    /// Les paquets qu'on déplie, par dossier de dépôt.
+    depliages: HashMap<PathBuf, Depliage>,
+    programme: Option<Programme>,
+    /// Une nouvelle version de Calque attend ici.
+    nouvelle_version: Option<PathBuf>,
+}
+
+/// Un niveau demandé : il part dès qu'on sait où il s'ouvre, donc tout de suite à sa place.
+struct ALancer {
+    cible: Cible,
+    /// Où emmener le joueur en arrivant.
+    vers: Option<[f64; 3]>,
+}
+
+/// Un avis pas encore envoyé.
+#[derive(Clone, Default)]
+struct Brouillon {
+    texte: String,
+    photos: Vec<Photo>,
+}
+
+impl Brouillon {
+    fn est_vide(&self) -> bool {
+        self.texte.trim().is_empty() && self.photos.is_empty()
+    }
+}
+
+impl Drop for Fenetre {
+    fn drop(&mut self) {
+        // La fenêtre fermée au milieu d'un mot : `on_app_quit` arrive trop tard pour elle.
+        self.ecrire_le_brouillon();
+    }
+}
+
+/// Ce que montre le centre : le sujet ouvert, ses vues, et celle qui est choisie.
+struct Montre<'a> {
+    sujet: &'a Sujet,
+    vues: Vec<VueMontree<'a>>,
+    vue: Option<VueMontree<'a>>,
+    rang: usize,
+}
+
+impl<'a> Montre<'a> {
+    fn carte(&self) -> Option<VueMontree<'a>> {
+        self.vues
+            .iter()
+            .find(|vue| vue.genre == Genre::Carte)
+            .copied()
+    }
+
+    /// L'autre côté de Ctrl + Tab : le niveau ; depuis lui, ce qu'on regardait avant, sinon la carte,
+    /// sinon la première autre vue.
+    fn en_face(&self, avant_le_niveau: Option<Genre>) -> Option<Genre> {
+        let a = |genre: &Genre| self.vues.iter().any(|vue| vue.genre == *genre);
+        if self.vue?.genre != Genre::Jouer {
+            return Some(Genre::Jouer).filter(a);
+        }
+        avant_le_niveau
+            .into_iter()
+            .chain([Genre::Carte])
+            .chain(self.vues.iter().map(|vue| vue.genre))
+            .find(|genre| *genre != Genre::Jouer && a(genre))
+    }
+}
+
+/// Ouvre la fenêtre là où elle était.
+pub fn ouvrir(demandes: Demandes, cx: &mut App) {
+    let options = WindowOptions {
+        window_bounds: Some(place(reglages::lus(cx).cadre, cx)),
+        window_background: WindowBackgroundAppearance::Blurred,
+        window_min_size: Some(size(px(TAILLE_MINIMALE.0), px(TAILLE_MINIMALE.1))),
+        ..TitleBar::window_options()
+    };
+    let ouverte = gpui_kit::open_window(options, cx, move |window, cx| {
+        window.set_window_title("Calque");
+        apparence::suivre(window);
+        cx.new(|cx| Fenetre::new(demandes, window, cx))
+    });
+    cx.spawn(async move |cx| {
+        if let Err(erreur) = ouverte.await {
+            log::error!("la fenêtre ne s'est pas ouverte : {erreur:#}");
+            cx.update(|cx| cx.quit());
+        }
+    })
+    .detach();
+}
+
+/// La place gardée si elle est encore sur un écran, sinon le milieu de l'écran principal.
+fn place(cadre: Option<Cadre>, cx: &App) -> WindowBounds {
+    if let Some(cadre) = cadre {
+        let bornes = Bounds {
+            origin: point(px(cadre.x), px(cadre.y)),
+            size: size(
+                px(cadre.largeur.max(TAILLE_MINIMALE.0)),
+                px(cadre.hauteur.max(TAILLE_MINIMALE.1)),
+            ),
+        };
+        // Il suffit que la barre du haut se voie pour pouvoir rattraper la fenêtre.
+        let poignee = point(bornes.center().x, bornes.origin.y + px(10.));
+        if cx
+            .displays()
+            .iter()
+            .any(|ecran| ecran.visible_bounds().contains(&poignee))
+        {
+            return if cadre.agrandie {
+                WindowBounds::Maximized(bornes)
+            } else {
+                WindowBounds::Windowed(bornes)
+            };
+        }
+    }
+    let mut taille = size(px(TAILLE.0), px(TAILLE.1));
+    if let Some(ecran) = cx.primary_display() {
+        let place = ecran.visible_bounds().size;
+        taille.width = taille.width.min(place.width * 0.95);
+        taille.height = taille.height.min(place.height * 0.95);
+    }
+    WindowBounds::Windowed(Bounds::centered(None, taille, cx))
+}
+
+/// Le dossier des livrables : celui qu'on demande, celui qu'on a choisi, celui à côté du programme,
+/// ou celui du dépôt Calque sur l'ordinateur de Kévin.
+fn trouver_livrables(demande: Option<PathBuf>, choisi: Option<&PathBuf>) -> PathBuf {
+    if let Some(dossier) = demande.or_else(|| std::env::var_os("CALQUE_LIVRABLES").map(Into::into))
+    {
+        return dossier;
+    }
+    if let Some(dossier) = choisi.filter(|dossier| dossier.is_dir()) {
+        return dossier.clone();
+    }
+    if let Some(voisin) = std::env::current_exe()
+        .ok()
+        .and_then(|programme| Some(programme.parent()?.join("livrables")))
+        .filter(|dossier| dossier.is_dir())
+    {
+        return voisin;
+    }
+    let maison = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    maison
+        .join("Documents")
+        .join("GitHub")
+        .join("calque")
+        .join("livrables")
+}
+
+impl Focusable for Fenetre {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Fenetre {
+    fn new(demandes: Demandes, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let reglages = reglages::lus(cx).clone();
+        let ouvert = demandes.sujet.or(reglages.sujet);
+        let mut genres = HashMap::new();
+        if let (Some(sujet), Some(vue)) = (&ouvert, demandes.vue) {
+            genres.insert(sujet.clone(), vue);
+        }
+        let champ = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(4, 14)
+                .placeholder("Ce qui va, ce qui ne va pas…")
+        });
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        if let Some(poignee) = systeme::poignee(window) {
+            programme::retenir_la_fenetre(&reglages::dossier(), poignee);
+        }
+        cx.observe_window_bounds(window, |this, window, cx| {
+            this.replacer_le_jeu(window);
+            this.replacer_la_page(window);
+            retenir_la_place(window, cx);
+        })
+        .detach();
+        cx.subscribe(&champ, |this, _, evenement: &InputEvent, cx| {
+            if matches!(evenement, InputEvent::Change) {
+                this.retenir_le_brouillon(cx);
+            }
+        })
+        .detach();
+        // Le bouton qu'on vient de cliquer peut disparaître avec sa vue, comme « Jouer » quand le niveau
+        // s'ouvre. Sans cela, plus aucune touche n'arriverait à Calque.
+        cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx))
+            .detach();
+        // Le niveau ne survit pas à Calque.
+        cx.on_app_quit(|this, _| {
+            this.ecrire_le_brouillon();
+            if let Some(jeu) = this.jeu.take() {
+                jeu.arreter_et_attendre();
+            }
+            async {}
+        })
+        .detach();
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
+
+        let this = Self {
+            focus,
+            muet: demandes.muet,
+            racine: trouver_livrables(demandes.livrables, reglages.livrables.as_ref()),
+            biblio: Arc::default(),
+            empreinte: 0,
+            ouvert,
+            versions: HashMap::new(),
+            genres,
+            avant_le_niveau: HashMap::new(),
+            rangs: HashMap::new(),
+            images: Images::default(),
+            regards: HashMap::new(),
+            glisse: None,
+            lieu: None,
+            sortes_cachees: HashSet::new(),
+            fiches: HashMap::new(),
+            zone: Rc::default(),
+            champ,
+            brouillons: HashMap::new(),
+            brouillon_montre: None,
+            a_ecrire: None,
+            message: None,
+            raccourcis: Self::suivre_les_raccourcis(cx),
+            a_lancer: None,
+            jeu: None,
+            dernier_lance: None,
+            erreur_du_jeu: None,
+            web: None,
+            a_jouer: demandes.jouer,
+            depliages: HashMap::new(),
+            programme: Programme::en_marche(),
+            nouvelle_version: None,
+        };
+        log::info!("livrables : {}", this.racine.display());
+        this.relire(window, cx);
+        this.retrouver_les_brouillons(window, cx);
+        this
+    }
+
+    /// Relit le dossier des livrables tant que la fenêtre vit, et ne redessine que s'il a changé.
+    fn relire(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut veille = self.programme.clone().map(Veille::de);
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                let Ok((racine, connue)) =
+                    this.read_with(cx, |this, _| (this.racine.clone(), this.empreinte))
+                else {
+                    break;
+                };
+                let (lue, nouvelle);
+                (lue, nouvelle, veille) = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let empreinte = bibliotheque::empreinte(&racine);
+                        let lue = (empreinte != connue)
+                            .then(|| (empreinte, Arc::new(bibliotheque::lire(&racine))));
+                        let nouvelle = veille.as_mut().and_then(|v| v.chercher(&racine));
+                        (lue, nouvelle, veille)
+                    })
+                    .await;
+                let _ = this.update_in(cx, |this, window, cx| {
+                    if let Some((empreinte, biblio)) = lue {
+                        this.recevoir(empreinte, biblio, window, cx);
+                    }
+                    if nouvelle != this.nouvelle_version {
+                        this.nouvelle_version = nouvelle;
+                        cx.notify();
+                    }
+                });
+                cx.background_executor().timer(RELECTURE).await;
+            }
+        })
+        .detach();
+    }
+
+    /// Ferme cette version de Calque et ouvre la nouvelle.
+    fn passer_la_releve(&mut self, cx: &mut Context<Self>) {
+        let (Some(programme), Some(nouvelle)) = (&self.programme, &self.nouvelle_version) else {
+            return;
+        };
+        match programme.passer_la_releve(nouvelle) {
+            Ok(()) => cx.quit(),
+            Err(erreur) => {
+                log::error!("la nouvelle version ne s'ouvre pas : {erreur}");
+                self.message = Some(Message::rate(format!(
+                    "La nouvelle version ne s'ouvre pas : {erreur}"
+                )));
+                cx.notify();
+            }
+        }
+    }
+
+    fn recevoir(
+        &mut self,
+        empreinte: u64,
+        biblio: Arc<Bibliotheque>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Le dossier a changé pendant la lecture : la suivante est la bonne.
+        if biblio.racine != self.racine {
+            return;
+        }
+        for probleme in &biblio.problemes {
+            log::warn!("livrables : {probleme}");
+        }
+        self.empreinte = empreinte;
+        self.garder_ce_qu_on_fait(&biblio);
+        self.biblio = biblio;
+        self.fiches.clear();
+        self.images.vider(Some(window), cx);
+        if self
+            .ouvert
+            .as_ref()
+            .is_none_or(|cle| self.biblio.sujet(cle).is_none())
+        {
+            self.ouvert = self
+                .biblio
+                .sujets
+                .iter()
+                .min_by_key(|sujet| sujet.etat())
+                .map(|sujet| sujet.cle.clone());
+        }
+        self.deplier(cx);
+        if std::mem::take(&mut self.a_jouer) {
+            self.jouer(cx);
+        }
+        cx.notify();
+    }
+
+    /// Un dépôt qui arrive ne dérange pas : la vue ouverte reste la même, et un niveau qui tourne ou un
+    /// avis commencé garde sa version tant qu'on n'a pas demandé la nouvelle. Ailleurs, la nouveauté
+    /// passe devant.
+    fn garder_ce_qu_on_fait(&mut self, nouvelle: &Bibliotheque) {
+        let connue = self.biblio.clone();
+        if let Some(Montre {
+            sujet,
+            vue: Some(vue),
+            ..
+        }) = self.montre(&connue)
+        {
+            self.genres.entry(sujet.cle.clone()).or_insert(vue.genre);
+        }
+        for sujet in &nouvelle.sujets {
+            let Some(avant) = connue.sujet(&sujet.cle) else {
+                continue;
+            };
+            let Some(dernier) = avant.depots.first() else {
+                continue;
+            };
+            if sujet.depots.first().map(|depot| &depot.cle) == Some(&dernier.cle) {
+                continue;
+            }
+            let occupe = avant
+                .vues(None)
+                .iter()
+                .any(|vue| self.occupe(avant, vue) && !sujet.montre_encore(vue));
+            if occupe && !self.versions.contains_key(&sujet.cle) {
+                self.versions.insert(sujet.cle.clone(), dernier.cle.clone());
+            } else if self.ouvert.as_ref() != Some(&sujet.cle) {
+                self.genres.remove(&sujet.cle);
+            }
+        }
+    }
+
+    /// Kévin est en train de faire quelque chose avec cette vue : y jouer, ou en dire son avis.
+    fn occupe(&self, sujet: &Sujet, vue: &VueMontree) -> bool {
+        let joue = vue.genre == Genre::Jouer
+            && self.jeu.as_ref().is_some_and(|jeu| {
+                jeu.cible.sujet == sujet.cle && jeu.cible.depot == vue.depot.cle
+            });
+        joue || self.a_un_brouillon(sujet, vue.depot)
+    }
+
+    /// Déplie les paquets arrivés en entier.
+    fn deplier(&mut self, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        for depot in biblio.sujets.iter().flat_map(|sujet| &sujet.depots) {
+            let Some(paquet) = &depot.depot.paquet else {
+                continue;
+            };
+            if self.depliages.contains_key(&depot.dossier)
+                || paquet::etat(&depot.dossier, paquet) != paquet::Etat::ADeplier
+            {
+                continue;
+            }
+            let fait = Arc::new(AtomicU64::new(0));
+            self.depliages.insert(
+                depot.dossier.clone(),
+                Depliage::EnCours {
+                    fait: fait.clone(),
+                    total: paquet.deplie,
+                },
+            );
+            let (dossier, paquet) = (depot.dossier.clone(), paquet.clone());
+            cx.spawn(async move |this, cx| {
+                let resultat = cx
+                    .background_executor()
+                    .spawn({
+                        let dossier = dossier.clone();
+                        async move { paquet::deplier(&dossier, &paquet, &fait) }
+                    })
+                    .await;
+                let _ = this.update(cx, |this, cx| {
+                    match resultat {
+                        Ok(()) => {
+                            log::info!("déplié : {}", dossier.display());
+                            this.depliages.remove(&dossier);
+                        }
+                        Err(erreur) => {
+                            log::error!("{} : {erreur}", dossier.display());
+                            this.depliages
+                                .insert(dossier, Depliage::Rate(erreur.into()));
+                        }
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        if self.depliages.values().any(Depliage::en_cours) {
+            // L'avancement se montre pendant que les paquets se déplient.
+            cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
+                        .await;
+                    let encore = this.update(cx, |this, cx| {
+                        cx.notify();
+                        this.depliages.values().any(Depliage::en_cours)
+                    });
+                    if !matches!(encore, Ok(true)) {
+                        break;
+                    }
+                }
+            })
+            .detach();
+        }
+    }
+
+    /// Le sujet ouvert et la vue choisie.
+    fn montre<'a>(&self, biblio: &'a Bibliotheque) -> Option<Montre<'a>> {
+        let sujet = biblio.sujet(self.ouvert.as_deref()?)?;
+        let vues = sujet.vues(self.versions.get(&sujet.cle).map(String::as_str));
+        let choisie = self
+            .genres
+            .get(&sujet.cle)
+            .and_then(|genre| vues.iter().find(|vue| vue.genre == *genre))
+            .copied()
+            .or_else(|| bibliotheque::a_ouvrir(&vues));
+        let rang = choisie.map_or(0, |vue| {
+            self.rangs
+                .get(&(sujet.cle.clone(), vue.genre))
+                .copied()
+                .or_else(|| vue.elements.iter().position(|element| element.en_premier))
+                .unwrap_or(0)
+                .min(vue.elements.len().saturating_sub(1))
+        });
+        Some(Montre {
+            sujet,
+            vues,
+            vue: choisie,
+            rang,
+        })
+    }
+
+    fn ouvrir_sujet(&mut self, cle: &str, cx: &mut Context<Self>) {
+        self.ouvert = Some(cle.to_string());
+        self.message = None;
+        self.lieu = None;
+        let garde = self.ouvert.clone();
+        reglages::changer(cx, |reglages| reglages.sujet = garde);
+        cx.notify();
+    }
+
+    fn choisir_vue(&mut self, genre: Genre, cx: &mut Context<Self>) {
+        if let Some(sujet) = self.ouvert.clone() {
+            let biblio = self.biblio.clone();
+            if let Some(montre) = self.montre(&biblio)
+                && let Some(avant) = montre.vue.map(|vue| vue.genre)
+            {
+                if genre == Genre::Jouer && avant != genre {
+                    self.avant_le_niveau.insert(sujet.clone(), avant);
+                }
+                // En quittant le niveau pour la carte, on se retrouve où l'on était.
+                if avant == Genre::Jouer
+                    && genre == Genre::Carte
+                    && let Some(carte) = montre.carte()
+                {
+                    self.suivre_le_joueur(&sujet, carte);
+                }
+            }
+            self.genres.insert(sujet, genre);
+            self.message = None;
+            cx.notify();
+        }
+    }
+
+    fn en_face(&self, montre: &Montre) -> Option<Genre> {
+        montre.en_face(self.avant_le_niveau.get(&montre.sujet.cle).copied())
+    }
+
+    /// Ctrl + Tab : passe au niveau, ou, depuis le niveau, à ce qu'on regardait avant. Un niveau qui
+    /// tourne reprend là où on l'a laissé, clavier et souris compris.
+    fn basculer(&mut self, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let Some(montre) = self.montre(&biblio) else {
+            return;
+        };
+        let Some(vers) = self.en_face(&montre) else {
+            return;
+        };
+        self.choisir_vue(vers, cx);
+        if vers == Genre::Jouer
+            && let Some(jeu) = &self.jeu
+            && self.montre(&biblio).and_then(|montre| self.cible(&montre))
+                == Some(jeu.cible.clone())
+        {
+            jeu.donner_la_main();
+        }
+    }
+
+    fn choisir_element(&mut self, genre: Genre, rang: usize, cx: &mut Context<Self>) {
+        if let Some(sujet) = self.ouvert.clone() {
+            self.rangs.insert((sujet, genre), rang);
+            self.lieu = None;
+            cx.notify();
+        }
+    }
+
+    /// Passe à l'élément suivant ou précédent de la vue.
+    fn avancer(&mut self, de: isize, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        if let Some(Montre {
+            vue: Some(vue),
+            rang,
+            ..
+        }) = self.montre(&biblio)
+        {
+            let rang = rang.saturating_add_signed(de);
+            if rang < vue.elements.len() {
+                self.choisir_element(vue.genre, rang, cx);
+            }
+        }
+    }
+
+    fn suivre(&mut self, raccourci: Raccourci, cx: &mut Context<Self>) {
+        match raccourci {
+            Raccourci::Basculer => self.basculer(cx),
+            Raccourci::Vue(rang) => {
+                let biblio = self.biblio.clone();
+                if let Some(vue) = self.montre(&biblio).and_then(|m| m.vues.get(rang).copied()) {
+                    self.choisir_vue(vue.genre, cx);
+                }
+            }
+        }
+    }
+
+    /// Prépare l'arrivée des raccourcis qui ne passent pas par la fenêtre.
+    fn suivre_les_raccourcis(cx: &mut Context<Self>) -> UnboundedSender<Raccourci> {
+        let (envoi, mut arrivee) = unbounded();
+        cx.spawn(async move |this, cx| {
+            while let Some(raccourci) = arrivee.next().await {
+                if this
+                    .update(cx, |this, cx| this.suivre(raccourci, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+        envoi
+    }
+
+    fn touche(&mut self, evenement: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let touche = evenement.keystroke.key.as_str();
+        let modifs = evenement.keystroke.modifiers;
+        if modifs.control && !modifs.alt && !modifs.shift {
+            if let Some(raccourci) = Raccourci::du_nom(touche) {
+                // Une touche gardée enfoncée ne compte qu'une fois.
+                if !evenement.is_held {
+                    self.suivre(raccourci, cx);
+                }
+                cx.stop_propagation();
+            }
+            return;
+        }
+        // Les flèches changent d'image, sauf quand on écrit.
+        if modifs.modified() || !self.focus.is_focused(window) {
+            return;
+        }
+        match touche {
+            "left" => self.avancer(-1, cx),
+            "right" => self.avancer(1, cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+    }
+
+    fn basculer_la_liste(&mut self, cx: &mut Context<Self>) {
+        reglages::changer(cx, |reglages| reglages.liste = !reglages.liste);
+        cx.notify();
+    }
+
+    fn basculer_l_avis(&mut self, cx: &mut Context<Self>) {
+        reglages::changer(cx, |reglages| reglages.avis = !reglages.avis);
+        cx.notify();
+    }
+
+    /// Demande un autre dossier de livrables.
+    fn choisir_le_dossier(&mut self, cx: &mut Context<Self>) {
+        let reponse = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Choisir le dossier des livrables".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(chemins))) = reponse.await else {
+                return;
+            };
+            let Some(chemin) = chemins.into_iter().next() else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                log::info!("livrables : {}", chemin.display());
+                reglages::changer(cx, |reglages| reglages.livrables = Some(chemin.clone()));
+                this.racine = chemin;
+                this.empreinte = 0;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Ce qu'on sait d'une image, en demandant sa lecture la première fois.
+    fn image(&mut self, chemin: &Path, cx: &mut Context<Self>) -> Lecture {
+        if let Some(lecture) = self.images.demander(chemin) {
+            return lecture;
+        }
+        let chemin = chemin.to_path_buf();
+        let travail = {
+            let chemin = chemin.clone();
+            cx.background_executor()
+                .spawn(async move { images::lire(&chemin) })
+        };
+        cx.spawn(async move |this, cx| {
+            let lecture = travail.await;
+            let _ = this.update(cx, |this, cx| {
+                this.images.ranger(&chemin, lecture, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+        Lecture::EnCours
+    }
+}
+
+impl Depliage {
+    fn en_cours(&self) -> bool {
+        matches!(self, Self::EnCours { .. })
+    }
+}
+
+/// Le niveau dans la fenêtre.
+impl Fenetre {
+    /// La cible du bouton « Jouer » : l'élément montré, s'il se joue.
+    fn cible(&self, montre: &Montre) -> Option<Cible> {
+        let vue = montre.vue.filter(|vue| vue.genre == Genre::Jouer)?;
+        Some(Cible {
+            sujet: montre.sujet.cle.clone(),
+            depot: vue.depot.cle.clone(),
+            rang: montre.rang,
+        })
+    }
+
+    /// Le niveau dont la zone est montrée : celui qui tourne, ou celui qui va partir.
+    fn en_jeu(&self) -> Option<&Cible> {
+        let demande = self.a_lancer.as_ref().map(|demande| &demande.cible);
+        demande.or_else(|| self.jeu.as_ref().map(|jeu| &jeu.cible))
+    }
+
+    /// Demande le niveau montré, à la place de celui qui tourne.
+    fn jouer(&mut self, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let Some(cible) = self.montre(&biblio).and_then(|montre| self.cible(&montre)) else {
+            return;
+        };
+        self.arreter_le_jeu(cx);
+        self.erreur_du_jeu = None;
+        self.a_lancer = Some(ALancer { cible, vers: None });
+    }
+
+    /// Lance le niveau demandé, une fois sa zone dessinée.
+    fn lancer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ALancer { cible, vers }) = self.a_lancer.take() else {
+            return;
+        };
+        let biblio = self.biblio.clone();
+        let Some(montre) = self.montre(&biblio) else {
+            return;
+        };
+        let Some(vue) = montre
+            .vue
+            .filter(|_| self.cible(&montre) == Some(cible.clone()))
+        else {
+            return;
+        };
+        let element = &vue.elements[montre.rang];
+        let raccourcis = self.raccourcis.clone();
+        let lance = systeme::trouver_programme(&vue.depot.dossier, &element.programme)
+            .ok_or_else(|| "Le programme de ce niveau n'est pas sur cet ordinateur.".to_string())
+            .and_then(|programme| {
+                let (fenetre, zone) = systeme::poignee(window)
+                    .zip(systeme::sur_ecran(
+                        window,
+                        self.zone.get().unwrap_or_default(),
+                    ))
+                    .ok_or_else(|| live::LiveError::Unsupported.to_string())?;
+                let projet = element
+                    .projet
+                    .as_deref()
+                    .map(|projet| systeme::chemin_du_programme(&vue.depot.dossier, projet));
+                Jeu::lancer(
+                    cible.clone(),
+                    programme,
+                    projet,
+                    element.arguments.clone(),
+                    zone,
+                    fenetre,
+                    self.muet,
+                    move |touche| {
+                        // Maj + Échap a déjà fait son travail : le clavier est revenu.
+                        if touche == Hotkey::Switch {
+                            let _ = raccourcis.unbounded_send(Raccourci::Basculer);
+                        }
+                    },
+                )
+            });
+        match lance {
+            Ok(jeu) => {
+                if let Some(ou) = vers {
+                    jeu.aller(ou);
+                }
+                self.dernier_lance = Some(cible);
+                self.jeu = Some(jeu);
+                self.surveiller_le_jeu(window, cx);
+            }
+            Err(erreur) => {
+                log::error!("le niveau ne s'est pas lancé : {erreur}");
+                self.erreur_du_jeu = Some((
+                    cible,
+                    format!("Le niveau ne s'est pas lancé : {erreur}").into(),
+                ));
+            }
+        }
+        cx.notify();
+    }
+
+    fn surveiller_le_jeu(&self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.spawn_in(window, async move |this, cx| {
+            let mut donner_la_main = true;
+            for tour in 1_u32.. {
+                cx.background_executor().timer(RYTHME_DU_JEU).await;
+                let encore = this.update_in(cx, |this, window, cx| {
+                    let Some(jeu) = &mut this.jeu else {
+                        return false;
+                    };
+                    if jeu.regarder() {
+                        cx.notify();
+                    }
+                    match jeu.etat.clone() {
+                        live::State::Ended(code) => {
+                            let cible = jeu.cible.clone();
+                            this.jeu = None;
+                            if let Some(code) = code.filter(|code| *code != 0) {
+                                log::error!(
+                                    "le niveau s'est arrêté tout seul (code {code}) : {}",
+                                    crate::jeu::journal().display()
+                                );
+                                let erreur = "Le niveau s'est arrêté tout seul. Dis-le dans ton \
+                                              avis : ce qu'il a écrit partira avec.";
+                                this.erreur_du_jeu = Some((cible, erreur.into()));
+                            }
+                            cx.notify();
+                            false
+                        }
+                        live::State::Running => {
+                            if std::mem::take(&mut donner_la_main) && !this.muet {
+                                jeu.donner_la_main();
+                            }
+                            this.replacer_le_jeu(window);
+                            if tour.is_multiple_of(TOURS_PAR_ETAGE) {
+                                this.preparer_la_carte(cx);
+                            }
+                            true
+                        }
+                        live::State::Starting => true,
+                    }
+                });
+                if !matches!(encore, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// La carte peut emmener le joueur : son niveau tourne et sait le faire, ou il peut être lancé.
+    fn peut_y_aller(&self, montre: &Montre) -> bool {
+        match &self.jeu {
+            Some(jeu) if jeu.cible.sujet == montre.sujet.cle => jeu.sait_aller(),
+            _ => montre
+                .vues
+                .iter()
+                .find(|vue| vue.genre == Genre::Jouer)
+                .is_some_and(|vue| {
+                    vue.elements.iter().any(|element| {
+                        systeme::trouver_programme(&vue.depot.dossier, &element.programme).is_some()
+                    })
+                }),
+        }
+    }
+
+    /// Passe au niveau, à cet endroit. Le lance s'il ne tourne pas.
+    fn y_aller(&mut self, ou: [f64; 3], cx: &mut Context<Self>) {
+        let Some(sujet) = self.ouvert.clone() else {
+            return;
+        };
+        self.choisir_vue(Genre::Jouer, cx);
+        if let Some(jeu) = self.jeu.as_ref().filter(|jeu| jeu.cible.sujet == sujet) {
+            jeu.aller(ou);
+            if !self.muet {
+                jeu.donner_la_main();
+            }
+            return;
+        }
+        self.jouer(cx);
+        if let Some(demande) = &mut self.a_lancer {
+            demande.vers = Some(ou);
+        }
+    }
+
+    fn arreter_le_jeu(&mut self, cx: &mut Context<Self>) {
+        self.a_lancer = None;
+        if let Some(jeu) = self.jeu.take() {
+            jeu.arreter();
+        }
+        cx.notify();
+    }
+
+    /// Pose le niveau sur sa zone. Appelé à chaque dessin de la vue « Jouer ».
+    fn poser_le_jeu(&mut self, zone: Bounds<Pixels>, window: &Window) {
+        self.zone.set(Some(zone));
+        if let (Some(jeu), Some(ecran)) = (&mut self.jeu, systeme::sur_ecran(window, zone)) {
+            jeu.poser(ecran);
+        }
+    }
+
+    /// Remet le niveau sur sa zone sans rien redessiner : la fenêtre a bougé, ou il vient d'arriver.
+    fn replacer_le_jeu(&mut self, window: &Window) {
+        if self.jeu.as_ref().is_some_and(Jeu::est_montre)
+            && let Some(zone) = self.zone.get()
+        {
+            self.poser_le_jeu(zone, window);
+        }
+    }
+}
+
+fn retenir_la_place<V: 'static>(window: &mut Window, cx: &mut Context<V>) {
+    // Une fenêtre réduite est rangée hors de l'écran par Windows : ce n'est pas sa place.
+    let montree = window.bounds();
+    if !cx
+        .displays()
+        .iter()
+        .any(|ecran| ecran.bounds().contains(&montree.center()))
+    {
+        return;
+    }
+    let (bornes, agrandie) = match window.window_bounds() {
+        WindowBounds::Windowed(bornes) | WindowBounds::Fullscreen(bornes) => (bornes, false),
+        WindowBounds::Maximized(bornes) => (bornes, true),
+    };
+    let cadre = Cadre {
+        x: bornes.origin.x.as_f32(),
+        y: bornes.origin.y.as_f32(),
+        largeur: bornes.size.width.as_f32(),
+        hauteur: bornes.size.height.as_f32(),
+        agrandie,
+    };
+    reglages::changer(cx, |reglages| reglages.cadre = Some(cadre));
+}
+
+impl Render for Fenetre {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.images.nouveau_dessin();
+        let biblio = self.biblio.clone();
+        let montre = self.montre(&biblio);
+        self.preparer_le_brouillon(montre.as_ref(), window, cx);
+        // Un niveau qui n'est pas la vue montrée se cache, sans s'arrêter.
+        let cible = montre.as_ref().and_then(|montre| self.cible(montre));
+        if let Some(jeu) = &mut self.jeu
+            && cible.as_ref() != Some(&jeu.cible)
+        {
+            jeu.cacher();
+        }
+        // Une page ne reste que sous sa vue.
+        let page = montre
+            .as_ref()
+            .and_then(|montre| montre.vue)
+            .is_some_and(|vue| matches!(vue.genre, Genre::Page | Genre::Film | Genre::Musique));
+        if let Some(web) = self.web.as_mut().filter(|_| !page) {
+            web.cacher();
+        }
+        let couleurs = cx.theme().colors;
+        let (liste, avis) = {
+            let reglages = reglages::lus(cx);
+            (reglages.liste, reglages.avis)
+        };
+        let avis = avis && montre.as_ref().is_some_and(|montre| montre.vue.is_some());
+        div()
+            .id("calque")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::touche))
+            .size_full()
+            .flex()
+            .font_family(ui::fonts::SANS)
+            .text_size(text::BODY.0)
+            .line_height(text::BODY.1)
+            .text_color(couleurs.text)
+            .when(liste, |fenetre| {
+                fenetre.child(self.colonne_liste(&biblio, cx))
+            })
+            .child(self.centre(&biblio, montre.as_ref(), liste, avis, window, cx))
+            .when(avis, |fenetre| {
+                fenetre.children(
+                    montre
+                        .as_ref()
+                        .map(|montre| self.colonne_avis(&biblio, montre, window, cx)),
+                )
+            })
+    }
+}
+
+impl Fenetre {
+    /// Le centre : l'en-tête avec le bouton des vues, puis la vue.
+    fn centre(
+        &mut self,
+        biblio: &Bibliotheque,
+        montre: Option<&Montre>,
+        liste: bool,
+        avis: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let contenu = match montre {
+            Some(montre) => self.vue(montre, window, cx),
+            None => self.accueil(biblio, cx),
+        };
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(couleurs.surface)
+            .child(self.entete(montre, liste, avis, cx))
+            .child(contenu)
+            .into_any_element()
+    }
+
+    fn entete(
+        &self,
+        montre: Option<&Montre>,
+        liste: bool,
+        avis: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let nom = montre.map(|montre| SharedString::from(montre.sujet.nom.clone()));
+        let genres: Vec<Genre> = montre
+            .iter()
+            .flat_map(|montre| montre.vues.iter().map(|vue| vue.genre))
+            .collect();
+        let choisi = montre
+            .and_then(|montre| montre.vue)
+            .and_then(|vue| genres.iter().position(|genre| *genre == vue.genre));
+        let bouton = (!genres.is_empty()).then(|| {
+            let segments: Vec<Segment> = genres
+                .iter()
+                .map(|genre| Segment::new(genre.cle(), genre.nom()).icon(genre.icone()))
+                .collect();
+            let genres = genres.clone();
+            Segmented::new("vues", "Vue", segments)
+                .selection(choisi)
+                .on_change(
+                    cx.listener(move |this, rang: &usize, _, cx| {
+                        if let Some(genre) = genres.get(*rang) {
+                            this.choisir_vue(*genre, cx);
+                        }
+                    })
+                    .into_change(),
+                )
+        });
+        let volet_gauche = IconButton::new(
+            "volet.liste",
+            if liste {
+                IconName::PanelLeftClose
+            } else {
+                IconName::PanelLeft
+            },
+            if liste {
+                "Cacher la liste"
+            } else {
+                "Montrer la liste"
+            },
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.basculer_la_liste(cx)));
+        let volet_droit = montre.map(|_| {
+            IconButton::new(
+                "volet.avis",
+                if avis {
+                    IconName::PanelRightClose
+                } else {
+                    IconName::PanelRight
+                },
+                if avis {
+                    "Cacher ton avis"
+                } else {
+                    "Montrer ton avis"
+                },
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.basculer_l_avis(cx)))
+        });
+        div()
+            .h(entete::HAUTEUR)
+            .flex_none()
+            .flex()
+            .items_center()
+            .border_b_1()
+            .border_color(couleurs.hairline())
+            .child(
+                div()
+                    .flex_1()
+                    .flex_basis(px(0.))
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .child(vide(space::MD))
+                    .child(volet_gauche.dans_l_entete())
+                    .child(vide(space::MD))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .flex()
+                            .items_center()
+                            .deplace()
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_size(text::TITLE.0)
+                                    .line_height(text::TITLE.1)
+                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                    .children(nom),
+                            ),
+                    ),
+            )
+            .children(bouton.map(|bouton| bouton.dans_l_entete()))
+            .child(
+                div()
+                    .flex_1()
+                    .flex_basis(px(0.))
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .child(div().flex_1().h_full().deplace())
+                    .children(volet_droit.map(|volet| volet.dans_l_entete()))
+                    .child(vide(space::MD))
+                    .when(!avis, |bout| bout.child(BoutonsDeFenetre)),
+            )
+            .into_any_element()
+    }
+}
+
+/// `Segmented` donne le rang par valeur, `cx.listener` l'attend par référence.
+trait EnChangement {
+    fn into_change(self) -> impl Fn(usize, &mut Window, &mut App) + 'static;
+}
+
+impl<F: Fn(&usize, &mut Window, &mut App) + 'static> EnChangement for F {
+    fn into_change(self) -> impl Fn(usize, &mut Window, &mut App) + 'static {
+        move |rang, window, cx| self(&rang, window, cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn essais() -> Bibliotheque {
+        let racine = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../essais/livrables");
+        bibliotheque::lire(Path::new(racine))
+    }
+
+    #[test]
+    fn ctrl_tab_va_au_niveau_puis_revient_a_ce_qu_on_regardait() {
+        let biblio = essais();
+        let montrer = |sujet: &str, genre| {
+            let sujet = biblio.sujet(sujet).unwrap();
+            let vues = sujet.vues(None);
+            Montre {
+                sujet,
+                vue: vues.iter().find(|vue| vue.genre == genre).copied(),
+                vues,
+                rang: 0,
+            }
+        };
+        let fiche = montrer("cabane", Genre::Fiche);
+        assert_eq!(fiche.en_face(Some(Genre::Carte)), Some(Genre::Jouer));
+        let niveau = montrer("cabane", Genre::Jouer);
+        assert_eq!(niveau.en_face(Some(Genre::Fiche)), Some(Genre::Fiche));
+        assert_eq!(niveau.en_face(None), Some(Genre::Carte));
+        // Une vue que le sujet n'a plus ne compte pas.
+        assert_eq!(niveau.en_face(Some(Genre::Film)), Some(Genre::Carte));
+        assert_eq!(montrer("chanson", Genre::Musique).en_face(None), None);
+    }
+}

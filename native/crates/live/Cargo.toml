@@ -1,13 +1,12 @@
 [package]
 name = "live"
-description = "Runs a scene of the game in Godot inside a host window: the Live view's process and window."
+description = "Un jeu Godot qui tourne dans la fenêtre de Calque : son programme et sa fenêtre."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
-[dependencies]
-
 [target.'cfg(windows)'.dependencies]
+log = "0.4"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

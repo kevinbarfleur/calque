@@ -1,0 +1,110 @@
+# Fabrique Calque.exe et l'essaie sur un vrai Windows, sans toucher à l'ordinateur de Kévin.
+# Le programme et les images de l'essai sont dans les fichiers de chaque passage.
+name: Windows
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["native/**", "branding/**", "essais/**", "outils/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fabriquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CIBLE: x86_64-pc-windows-gnu
+    steps:
+      - uses: actions/checkout@v4
+      # Le même code donne le même programme : quand seuls les essais changent, on ne refabrique rien.
+      # Changer la façon de fabriquer, plus bas, oblige à changer ce numéro.
+      - id: deja
+        uses: actions/cache@v4
+        with:
+          path: sortie
+          key: calque-1-${{ hashFiles('native/**', 'branding/**') }}
+      - if: steps.deja.outputs.cache-hit != 'true'
+        name: Installer les outils
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 pkg-config libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig-dev libssl-dev
+          cd native && rustup show active-toolchain || rustup toolchain install
+          rustup target add $CIBLE
+      - if: steps.deja.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-${{ hashFiles('native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: cargo-${{ hashFiles('native/Cargo.lock') }}-
+      - if: steps.deja.outputs.cache-hit != 'true'
+        name: Fabriquer
+        working-directory: native
+        env:
+          GPUI_SHADERS_DIR: ${{ github.workspace }}/native/shaders
+        run: |
+          cargo build --release --locked -p calque --target $CIBLE
+          mkdir -p ../sortie
+          cp target/$CIBLE/release/calque.exe ../sortie/Calque.exe
+          ls -la ../sortie
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calque
+          path: sortie/Calque.exe
+          compression-level: 6
+          retention-days: 14
+
+  essayer:
+    needs: fabriquer
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      GODOT: Godot_v4.8-stable_win64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            essais
+            outils
+      - uses: actions/download-artifact@v4
+        with:
+          name: Calque
+          path: programme
+      - uses: actions/cache@v4
+        with:
+          path: godot
+          key: godot-4.8-avec-modele
+      - name: Aller chercher Godot
+        shell: pwsh
+        run: |
+          $source = "https://github.com/godotengine/godot/releases/download/4.8-stable"
+          if (-not (Test-Path godot/modele.exe)) {
+            Invoke-WebRequest "$source/$env:GODOT.exe.zip" -OutFile godot.zip
+            Expand-Archive godot.zip godot
+            python essais/modele.py "$source/Godot_v4.8-stable_export_templates.tpz" templates/windows_release_x86_64.exe godot/modele.exe
+          }
+      # Le niveau d'essai est exporté comme ceux des fils : un programme, et ses données à côté.
+      - name: Exporter le niveau
+        shell: pwsh
+        run: |
+          $sortie = "$PWD/essais/livrables/cabane/2026-12-21-0900-levels"
+          & "godot/${env:GODOT}_console.exe" --headless --path essais/niveau --import
+          & "godot/${env:GODOT}_console.exe" --headless --path essais/niveau --export-pack Windows "$sortie/Cabane.pck"
+          Copy-Item godot/modele.exe "$sortie/Cabane.exe"
+          Get-ChildItem $sortie
+      - name: Essayer
+        shell: powershell
+        run: essais/windows.ps1 -Programme programme/Calque.exe -Sortie sortie
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai
+          path: sortie
+          retention-days: 14

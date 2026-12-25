@@ -3,29 +3,24 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.4.0"
 edition = "2024"
 publish = false
 
-# Same toolkit and version as Hideout's native workspace (see UPSTREAM.md):
-# the shell and the design system are duplicated from it and must keep
-# compiling against the same framework.
+# La même version que Hideout, d'où vient la collection de composants (`crates/ui`).
 [workspace.dependencies]
 gpui-kit = "0.13.0"
 
-# Disk: on 17 December 2026 the debug artifacts of one full check took
-# 60 GB, and other agents build on this machine. Workspace crates keep line
-# tables, so panics and backtraces still name files and lines; dependencies
-# carry no debug information. Hideout's workspace keeps the default.
+# Une fabrication complète a déjà pris 60 Go sur l'ordinateur de Kévin, où d'autres agents travaillent.
+# Nos programmes gardent les numéros de ligne, pour qu'une erreur dise où elle est ; les autres, rien.
 [profile.dev]
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
 
-# Debug builds leave the framework unoptimized, which makes the interface
-# feel far slower than it is. Optimize the rendering stack only; application
-# crates stay in debug mode.
+# Sans optimisation, l'interface paraît bien plus lente qu'elle ne l'est. Seul ce qui dessine est
+# optimisé ; nos programmes restent rapides à fabriquer.
 [profile.dev.package]
 gpui-pre = { opt-level = 3 }
 gpui-pre-platform = { opt-level = 3 }

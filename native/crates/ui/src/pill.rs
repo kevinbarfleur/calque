@@ -378,14 +378,14 @@ impl RenderOnce for Pill {
                 } else {
                     colors.text
                 };
-                let label = title_label(self.label, mix(rest, colors.text, emphasis));
+                let label = title_label(self.label.clone(), mix(rest, colors.text, emphasis));
                 match self.label_node {
                     Some(node) => label.automation(node).into_any_element(),
                     None => label.into_any_element(),
                 }
             }
             None if self.compact => div().into_any_element(),
-            None => label(self.label, color).into_any_element(),
+            None => label(self.label.clone(), color).into_any_element(),
         };
 
         Control::new(id)
@@ -396,6 +396,7 @@ impl RenderOnce for Pill {
             .gap(pill::GAP)
             .rounded(corner)
             .bg(colors.wash(alpha))
+            .accessibility_label(self.label)
             .disabled(self.disabled)
             .track_focus(&focus_handle)
             .when_some(tooltip, |control, tooltip| {

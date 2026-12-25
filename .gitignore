@@ -1,3 +1,12 @@
 /native/target/
-/native/.tools/
-/captures/
+# Ce que les fils livrent, et le programme fabriqué : sur l'ordinateur, jamais dans Git.
+/livrables/
+/livraisons/
+/Calque.exe
+/sortie/
+# Les images que Godot prépare en ouvrant le niveau d'essai.
+/essais/niveau/.godot/
+*.uid
+# Le niveau d’essai, exporté par la machine de GitHub.
+/essais/livrables/**/*.exe
+/essais/livrables/**/*.pck

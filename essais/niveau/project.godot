@@ -1,0 +1,20 @@
+; Un niveau minuscule, pour essayer Calque sans le jeu.
+config_version=5
+
+[application]
+
+config/name="Niveau d'essai"
+run/main_scene="res://niveau.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[autoload]
+
+Calque="*res://calque.gd"
+
+[display]
+
+window/size/mode=3
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

@@ -1,8 +1,9 @@
-//! The Windows side: the Godot process, its owned window and the keyboard's hotkey.
+//! The Windows side: the Godot process, its owned window and the keyboard's hotkeys.
 
 use crate::command::{Launch, arguments};
 use crate::fps::{Fps, last_fps};
-use crate::{Keyboard, LiveError, ScreenRect, State};
+use crate::{Hotkey, Keyboard, LiveError, ScreenRect, State};
+use std::cell::Cell;
 use std::fs::File;
 use std::os::windows::process::CommandExt as _;
 use std::process::{Child, Command, Stdio};
@@ -17,14 +18,16 @@ use windows_sys::Win32::System::JobObjects::{
 };
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey, UnregisterHotKey, VK_ESCAPE,
+    GetAsyncKeyState, HOT_KEY_MODIFIERS, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
+    UnregisterHotKey, VIRTUAL_KEY, VK_ESCAPE, VK_TAB,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GW_OWNER, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
-    GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, MSG, PM_NOREMOVE,
-    PeekMessageW, PostMessageW, PostThreadMessageW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE,
-    SWP_NOOWNERZORDER, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow, WM_CLOSE,
-    WM_HOTKEY, WM_QUIT,
+    EnumWindows, GW_OWNER, GetClassNameW, GetForegroundWindow, GetMessageW, GetSystemMetrics,
+    GetWindow, GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, MSG,
+    PM_NOREMOVE, PeekMessageW, PostMessageW, PostThreadMessageW, SM_XVIRTUALSCREEN,
+    SM_YVIRTUALSCREEN, SW_HIDE, SW_SHOWNA, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+    SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindowAsync, WM_APP, WM_CLOSE, WM_HOTKEY,
+    WM_QUIT,
 };
 
 /// No console window for the Godot child.
@@ -55,15 +58,25 @@ pub struct Session {
 impl Session {
     /// Starts Godot on `launch`, embedded in the host window `host` (its raw HWND).
     pub fn start(launch: &Launch, host: isize) -> Result<Self, LiveError> {
-        if !launch.godot.is_file() {
-            return Err(LiveError::NoGodot(launch.godot.clone()));
+        if !launch.program.is_file() {
+            return Err(LiveError::NoProgram(launch.program.clone()));
         }
         if let Some(dir) = launch.log.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let log = File::create(&launch.log)?;
-        let child = Command::new(&launch.godot)
-            .args(arguments(launch, host))
+        let origin = unsafe {
+            (
+                GetSystemMetrics(SM_XVIRTUALSCREEN),
+                GetSystemMetrics(SM_YVIRTUALSCREEN),
+            )
+        };
+        let mut command = Command::new(&launch.program);
+        if let Some(folder) = launch.program.parent() {
+            command.current_dir(folder);
+        }
+        let child = command
+            .args(arguments(launch, host, origin))
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)
@@ -134,6 +147,9 @@ impl Session {
 
     /// Keeps Godot's window exactly over `rect`, shown when the session is
     /// visible. Never activates it. Cheap when nothing moved.
+    ///
+    /// Asked, not waited for: a level that loads for several seconds does not
+    /// answer, and the host must not freeze with it.
     pub fn place(&mut self, rect: ScreenRect) {
         let Some(window) = self.window else { return };
         let window = hwnd(window);
@@ -159,13 +175,13 @@ impl Session {
                     rect.y,
                     rect.width,
                     rect.height,
-                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS,
                 )
             };
         }
         let shown = unsafe { IsWindowVisible(window) } != 0;
         if self.visible && !shown {
-            unsafe { ShowWindow(window, SW_SHOWNA) };
+            unsafe { ShowWindowAsync(window, SW_SHOWNA) };
         }
     }
 
@@ -174,7 +190,7 @@ impl Session {
     pub fn set_visible(&mut self, visible: bool) {
         self.visible = visible;
         if let Some(window) = self.window {
-            unsafe { ShowWindow(hwnd(window), if visible { SW_SHOWNA } else { SW_HIDE }) };
+            unsafe { ShowWindowAsync(hwnd(window), if visible { SW_SHOWNA } else { SW_HIDE }) };
         }
     }
 
@@ -306,52 +322,89 @@ fn find_window(pid: u32) -> Option<isize> {
     search.found
 }
 
-/// Shift+Escape gives the keyboard back to the host, wherever it is, while
-/// this lives. A thread of its own holds the hotkey and its message loop.
+/// The keys the host takes. A hotkey's id is its place here.
+const HOTKEYS: [(Hotkey, HOT_KEY_MODIFIERS, VIRTUAL_KEY); 2] = [
+    (Hotkey::Return, MOD_SHIFT, VK_ESCAPE),
+    (Hotkey::Switch, MOD_CONTROL, VK_TAB),
+];
+/// Asks the hotkeys' thread to take them (`wParam` 1) or give them back (0).
+const ARM: u32 = WM_APP + 1;
+
+/// Takes the [`Hotkey`]s while the game has the keyboard, and gives them
+/// back to the other programs the rest of the time. A thread of its own
+/// holds them and their message loop.
 pub struct Handover {
     thread: u32,
     join: Option<JoinHandle<()>>,
+    armed: Cell<bool>,
 }
 
 impl Handover {
-    /// Registers the hotkey for `host`. `None` when another program holds
-    /// Shift+Escape. `on_return` runs on the hotkey's thread after the host
-    /// took the foreground back.
-    pub fn start(host: isize, on_return: impl Fn() + Send + 'static) -> Option<Self> {
-        let (ready, registered) = mpsc::channel();
+    /// `on_key` runs on the hotkeys' thread, after the host took the
+    /// foreground back. Nothing is taken before [`Handover::arm`].
+    pub fn start(host: isize, on_key: impl Fn(Hotkey) + Send + 'static) -> Option<Self> {
+        let (ready, started) = mpsc::channel();
         let join = std::thread::Builder::new()
             .name("live-handover".into())
             .spawn(move || unsafe {
                 let mut msg: MSG = std::mem::zeroed();
                 // Makes the thread's message queue before anyone posts to it.
                 PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
-                let ok = RegisterHotKey(
-                    std::ptr::null_mut(),
-                    1,
-                    MOD_SHIFT | MOD_NOREPEAT,
-                    VK_ESCAPE as u32,
-                ) != 0;
-                let _ = ready.send(ok.then(|| GetCurrentThreadId()));
-                if !ok {
-                    return;
-                }
+                let _ = ready.send(GetCurrentThreadId());
                 while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
-                    if msg.message == WM_HOTKEY {
-                        SetForegroundWindow(hwnd(host));
-                        on_return();
+                    match msg.message {
+                        ARM => take(msg.wParam != 0),
+                        WM_HOTKEY => {
+                            if let Some((hotkey, ..)) = HOTKEYS.get(msg.wParam) {
+                                SetForegroundWindow(hwnd(host));
+                                on_key(*hotkey);
+                            }
+                        }
+                        _ => {}
                     }
                 }
-                UnregisterHotKey(std::ptr::null_mut(), 1);
+                take(false);
             })
             .ok()?;
-        match registered.recv_timeout(Duration::from_secs(2)) {
-            Ok(Some(thread)) => Some(Self {
-                thread,
-                join: Some(join),
-            }),
-            _ => {
-                let _ = join.join();
-                None
+        let thread = started.recv_timeout(Duration::from_secs(2)).ok()?;
+        Some(Self {
+            thread,
+            join: Some(join),
+            armed: Cell::new(false),
+        })
+    }
+
+    /// To call whenever the keyboard may have moved, with whether the game
+    /// has it. Cheap when nothing changed.
+    pub fn arm(&self, on: bool) {
+        // A key still down from the host's own Ctrl+Tab would come back as
+        // a new press: it has to go up first.
+        if on == self.armed.get() || on && HOTKEYS.iter().any(|(_, _, key)| is_down(*key)) {
+            return;
+        }
+        self.armed.set(on);
+        unsafe { PostThreadMessageW(self.thread, ARM, on as usize, 0) };
+    }
+}
+
+fn is_down(key: VIRTUAL_KEY) -> bool {
+    unsafe { GetAsyncKeyState(key as i32) < 0 }
+}
+
+/// Runs on the hotkeys' thread: Windows ties them to it.
+fn take(on: bool) {
+    for (id, (hotkey, modifier, key)) in (0..).zip(HOTKEYS) {
+        unsafe {
+            if !on {
+                UnregisterHotKey(std::ptr::null_mut(), id);
+            } else if RegisterHotKey(
+                std::ptr::null_mut(),
+                id,
+                modifier | MOD_NOREPEAT,
+                key as u32,
+            ) == 0
+            {
+                log::warn!("another program holds the key {hotkey:?}");
             }
         }
     }
