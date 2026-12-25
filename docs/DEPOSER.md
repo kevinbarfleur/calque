@@ -112,6 +112,7 @@ Le programme l'ouvre aux deux largeurs, dit ce qui manque, ce qui vient d'intern
 - **La largeur.** La page a 852 pixels de large quand Calque s'ouvre, et environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux.
 - **Le son.** Il ne part qu'après un premier clic dans la page : c'est la règle du moteur. Quand Kévin passe à une autre vue, Calque coupe le son de la page, et le rend au retour. Tu n'as rien à faire.
 - **Un film dans la page.** Il part aussitôt, même s'il pèse 20 Mo. Pour qu'il parte tout seul, donne-lui `muted`.
+- **La souris et le clavier.** Une page peut prendre la souris pour regarder autour de soi, avec `requestPointerLock()`, au moment d'un clic. Échap la rend, comme un changement de vue ou de programme : ta page doit accepter de la perdre. Ctrl + Tab, Ctrl + P et Ctrl + un chiffre restent à Calque ; toutes les autres touches vont à la page dès qu'on y a cliqué.
 - **La 3D.** WebGL 2 marche dans la fenêtre. Mais il arrive que Windows arrête ce qui dessine, puis le relance, et tout ce que la page lui avait donné est perdu. Écoute `webglcontextlost`, en appelant `preventDefault()`, et reconstruis ta scène à `webglcontextrestored`. Sans ça, il reste un carré blanc.
 
 ### `film` et `musique`
