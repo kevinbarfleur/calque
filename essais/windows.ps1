@@ -209,6 +209,7 @@ if ($page) {
     $avant = Moteur-De-Pages 'gpu-process'
     $avant | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
     $neuf = Attendre { Moteur-De-Pages 'gpu-process' | Where-Object { $_.ProcessId -notin $avant.ProcessId } } 10
+    Start-Sleep 2 # L'écran garde un instant l'ancienne image.
     Verifier 'la page reste quand son dessin repart de zéro' ($avant -and $neuf -and (Cube)); Photo 'page-redessinee'
     # Celui qui tient la page peut s'arrêter aussi : là, Calque le dit et propose de recommencer.
     Moteur-De-Pages 'renderer' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
