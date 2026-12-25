@@ -44,7 +44,7 @@
     lecteur.addEventListener(quand, () => { document.title = lecteur.currentTime.toFixed(1); });
   // La barre d'espace marche sans avoir à cliquer d'abord.
   addEventListener("keydown", (touche) => {
-    if (touche.code === "Space" && document.activeElement !== lecteur) {
+    if (touche.key === " " && document.activeElement !== lecteur) {
       touche.preventDefault();
       lecteur.paused ? lecteur.play() : lecteur.pause();
     }
