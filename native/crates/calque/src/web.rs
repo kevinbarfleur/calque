@@ -11,6 +11,7 @@ use crate::depot::Genre;
 use crate::raccourcis::Raccourci;
 use live::ScreenRect;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[cfg(windows)]
 mod windows;
@@ -71,6 +72,8 @@ enum Ordre {
 
 pub struct Web {
     moteur: Moteur,
+    /// De quoi avoir un moteur neuf.
+    demarrer: Box<dyn Fn() -> Moteur>,
     contenu: Option<(Contenu, Teintes)>,
     zone: Option<ScreenRect>,
     montre: bool,
@@ -84,15 +87,21 @@ impl Web {
     pub fn ouvrir(
         proprietaire: isize,
         muet: bool,
-        sur_raccourci: impl Fn(Raccourci) + Send + 'static,
+        sur_raccourci: impl Fn(Raccourci) + Send + Sync + 'static,
     ) -> Self {
-        Self {
-            moteur: Moteur::demarrer(
+        let sur_raccourci = Arc::new(sur_raccourci);
+        let demarrer = move || {
+            let sur_raccourci = sur_raccourci.clone();
+            Moteur::demarrer(
                 proprietaire,
                 crate::reglages::dossier().join("web"),
                 muet,
-                sur_raccourci,
-            ),
+                move |raccourci| sur_raccourci(raccourci),
+            )
+        };
+        Self {
+            moteur: demarrer(),
+            demarrer: Box::new(demarrer),
             contenu: None,
             zone: None,
             montre: false,
@@ -141,6 +150,16 @@ impl Web {
 
     pub fn recharger(&self) {
         self.moteur.ordonner(Ordre::Recharger);
+    }
+
+    /// Repart d'un moteur neuf, quand celui-ci s'est arrêté ou n'a pas su montrer la page. Le prochain
+    /// `aller` la rouvre.
+    pub fn reessayer(&mut self) {
+        self.moteur.ordonner(Ordre::Fermer);
+        self.moteur = (self.demarrer)();
+        self.contenu = None;
+        self.zone = None;
+        self.montre = false;
     }
 
     /// Pose la page exactement sur sa zone, et la montre.

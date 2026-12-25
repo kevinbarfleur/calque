@@ -22,9 +22,10 @@
 //!
 //! A click in the game gives it the keyboard and the mouse (the game
 //! captures the pointer to look around). While the game has the keyboard,
-//! two global hotkeys bring it back to the host ([`Handover`]): Shift+Escape,
-//! and Ctrl+Tab to show another view in the game's place. The rest of the
-//! time they belong to the other programs again. Escape alone stays the
+//! three global hotkeys are the host's ([`Handover`]): Shift+Escape brings the
+//! keyboard back, Ctrl+Tab does too and shows another view in the game's
+//! place, and Ctrl+P takes a picture without leaving the game. The rest of
+//! the time they belong to the other programs again. Escape alone stays the
 //! game's.
 //!
 //! Every call is cheap and never blocks for long, so the host can call
@@ -79,6 +80,15 @@ pub enum Hotkey {
     Return,
     /// Ctrl+Tab: it comes back too, and the host shows another view.
     Switch,
+    /// Ctrl+P: the host takes a picture, and the game keeps the keyboard.
+    Picture,
+}
+
+impl Hotkey {
+    /// Whether this key brings the keyboard back to the host.
+    pub fn leaves_the_game(self) -> bool {
+        self != Self::Picture
+    }
 }
 
 /// What a session is doing, as [`Session::poll`] finds it.

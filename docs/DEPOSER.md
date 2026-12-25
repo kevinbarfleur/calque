@@ -55,7 +55,7 @@ La première vue de la liste est celle qui s'ouvre quand Kévin choisit le sujet
 Calque lance `programme --wid <fenêtre> --windowed --position <x>,<y> --resolution <L>x<H> --print-fps`, puis tes arguments. Godot pose alors sa fenêtre dans celle de Calque. Le projet n'a rien à prévoir pour ça, mais :
 
 - Le niveau ne doit pas demander le plein écran lui-même, et doit accepter que sa fenêtre change de taille.
-- Échap rend la souris au lieu de quitter ; un clic la reprend. Maj + Échap et Ctrl + Tab appartiennent à Calque.
+- Échap rend la souris au lieu de quitter ; un clic la reprend. Maj + Échap, Ctrl + Tab et Ctrl + P (une photo pour l'avis) appartiennent à Calque.
 - Ne libère pas la souris toi-même quand la fenêtre perd le clavier. Ctrl + Tab passe du niveau à la carte, puis ramène au niveau, qui reprend alors la souris sans clic.
 - Pas d'écran de chargement figé : si l'ouverture dure plus de deux secondes, montrer que ça avance.
 
@@ -100,6 +100,9 @@ PNG, JPG ou WebP. Pour un niveau, commencer par le parcours du joueur, avec la h
 ```
 
 Mets la page et tout ce qu'elle charge dans le dossier du dépôt : elle s'ouvre dans la fenêtre, sans internet et sans connexion. Une page déjà en ligne se donne avec `"adresse": "https://…"` ; elle s'ouvre dans le navigateur de Kévin, parce que Calque n'est pas connecté à son compte Claude.
+
+- **La largeur.** La page a 852 pixels de large quand Calque s'ouvre, et environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux.
+- **La 3D.** WebGL 2 marche dans la fenêtre. Mais il arrive que Windows arrête ce qui dessine, puis le relance, et tout ce que la page lui avait donné est perdu. Écoute `webglcontextlost`, en appelant `preventDefault()`, et reconstruis ta scène à `webglcontextrestored`. Sans ça, il reste un carré blanc.
 
 ### `film` et `musique`
 

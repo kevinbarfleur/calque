@@ -29,10 +29,12 @@ use ui::{
 };
 
 const LARGEUR: Pixels = px(348.);
-/// Combien de photos un avis peut porter.
-const PHOTOS_MAX: usize = 8;
+/// Combien de photos un avis peut porter : de quoi faire le tour d'un niveau.
+const PHOTOS_MAX: usize = 20;
 /// Le texte s'écrit sur le disque après ce délai, pas à chaque lettre.
 const DELAI: Duration = Duration::from_millis(500);
+/// Le temps de lire ce que dit la barre du niveau.
+const ANNONCE: Duration = Duration::from_secs(4);
 
 /// Ce qui désigne le brouillon d'un dépôt.
 fn cle_du_brouillon(sujet: &Sujet, depot: &DepotLu) -> String {
@@ -186,10 +188,7 @@ impl Fenetre {
             .get(&cle)
             .map_or(0, |brouillon| brouillon.photos.len());
         if deja >= PHOTOS_MAX {
-            self.message = Some(Message::rate(format!(
-                "Un avis porte {PHOTOS_MAX} photos au plus."
-            )));
-            cx.notify();
+            self.rater_la_photo(format!("Un avis porte {PHOTOS_MAX} photos au plus."), cx);
             return;
         }
         let travail = cx.background_executor().spawn({
@@ -209,19 +208,47 @@ impl Fenetre {
         });
         cx.spawn(async move |this, cx| {
             let photo: Result<Photo, String> = travail.await;
-            let _ = this.update(cx, |this, cx| {
-                match photo {
-                    Ok(photo) => {
-                        this.brouillons.entry(cle).or_default().photos.push(photo);
-                        this.message = None;
-                    }
-                    Err(erreur) => {
-                        this.message = Some(Message::rate(format!(
-                            "La photo n'a pas pu être jointe : {erreur}"
-                        )));
-                    }
+            let _ = this.update(cx, |this, cx| match photo {
+                Ok(photo) => {
+                    let ou = match &photo.ou {
+                        Some(ou) if !ou.pres_de.is_empty() => {
+                            format!(", près de « {} »", ou.pres_de)
+                        }
+                        _ => " à ton avis".to_string(),
+                    };
+                    let photos = &mut this.brouillons.entry(cle).or_default().photos;
+                    photos.push(photo);
+                    let faite = format!("Photo {} jointe{ou}.", photos.len());
+                    this.message = None;
+                    this.annoncer(Message::fait(faite), cx);
                 }
-                cx.notify();
+                Err(erreur) => {
+                    this.rater_la_photo(format!("La photo n'a pas pu être jointe : {erreur}"), cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn rater_la_photo(&mut self, pourquoi: String, cx: &mut Context<Self>) {
+        let message = Message::rate(pourquoi);
+        self.message = Some(message.clone());
+        self.annoncer(message, cx);
+    }
+
+    /// Le dit dans la barre du niveau, quelques secondes : en jouant, on ne regarde pas l'avis, et sa
+    /// colonne peut être rangée.
+    fn annoncer(&mut self, message: Message, cx: &mut Context<Self>) {
+        self.annonce = Some(message.clone());
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(ANNONCE).await;
+            let _ = this.update(cx, |this, cx| {
+                // Une autre photo a pu être prise entre-temps.
+                if this.annonce.as_ref() == Some(&message) {
+                    this.annonce = None;
+                    cx.notify();
+                }
             });
         })
         .detach();
@@ -265,15 +292,15 @@ impl Fenetre {
             .and_then(systeme::photographier);
         match photo {
             Ok(png) => {
-                crate::reglages::changer(cx, |reglages| reglages.avis = true);
+                // En jouant, ouvrir la colonne de l'avis changerait la taille du niveau.
+                if !self.on_joue() {
+                    crate::reglages::changer(cx, |reglages| reglages.avis = true);
+                }
                 let biblio = self.biblio.clone();
                 let ou = self.montre(&biblio).and_then(|montre| self.ici(&montre));
                 self.joindre(png, ou, cx);
             }
-            Err(erreur) => {
-                self.message = Some(Message::rate(format!("Pas de photo : {erreur}")));
-                cx.notify();
-            }
+            Err(erreur) => self.rater_la_photo(format!("Pas de photo : {erreur}"), cx),
         }
     }
 

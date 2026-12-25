@@ -1,7 +1,26 @@
 // Un cube qui tourne, dessiné par la carte graphique (WebGL 2) : de quoi voir si une page en 3D marche
 // dans Calque. Le fond jaune vient de la 3D aussi : l'essai le cherche à l'écran.
 const dit = document.getElementById('dit');
-const gl = document.getElementById('cube').getContext('webgl2');
+const toile = document.getElementById('cube');
+const gl = toile.getContext('webgl2');
+let image = 0;
+
+// Le programme de Windows qui dessine peut s'arrêter et repartir : tout ce que la page lui avait donné est
+// perdu. Sans preventDefault(), le cube ne reviendrait jamais. La page dit ce qui lui est arrivé, pour l'essai.
+toile.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  cancelAnimationFrame(image);
+  noter(`dessin perdu (${e.statusMessage || 'sans raison donnée'})`);
+});
+toile.addEventListener('webglcontextrestored', () => {
+  noter('dessin revenu');
+  tourner();
+});
+
+function noter(quoi) {
+  dit.append(document.createElement('br'), `${(performance.now() / 1000).toFixed(1)} s : ${quoi}`);
+}
+
 if (gl) {
   const carte = gl.getExtension('WEBGL_debug_renderer_info');
   dit.textContent = `Un cube en 3D, dessiné par ${gl.getParameter(carte ? carte.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
@@ -45,10 +64,10 @@ void main() { couleur = vec4(teinte, 1.); }`],
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(240 / 255, 196 / 255, 94 / 255, 1);
   const temps = gl.getUniformLocation(programme, 't');
-  requestAnimationFrame(function image(ms) {
+  image = requestAnimationFrame(function dessiner(ms) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(temps, ms / 1500);
     gl.drawArrays(gl.TRIANGLES, 0, 36);
-    requestAnimationFrame(image);
+    image = requestAnimationFrame(dessiner);
   });
 }

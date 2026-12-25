@@ -196,6 +196,7 @@ impl Fenetre {
                 .fichier
                 .as_ref()
                 .is_some_and(|fichier| vue.depot.chemin(fichier).is_file());
+        let rate = pourquoi.is_some();
         let sous = pourquoi.unwrap_or_else(|| {
             match (present, vue.genre) {
                 (false, _) => "Le fichier n'est pas encore sur cet ordinateur.",
@@ -208,12 +209,26 @@ impl Fenetre {
             }
             .into()
         });
-        let bouton = self
+        let ailleurs = self
             .bouton_ailleurs(vue, element, cx)
-            .variant(ButtonVariant::Primary)
             .size(ControlSize::Large)
             .disabled(!present);
-        self.a_lancer(vue.genre, element, None, bouton, sous, cx)
+        let boutons = if rate {
+            let encore = Button::new("page.reessayer", "Réessayer")
+                .variant(ButtonVariant::Primary)
+                .size(ControlSize::Large)
+                .icon(IconName::RotateCcw)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(web) = &mut this.web {
+                        web.reessayer();
+                    }
+                    cx.notify();
+                }));
+            vec![encore, ailleurs]
+        } else {
+            vec![ailleurs.variant(ButtonVariant::Primary)]
+        };
+        self.a_lancer(vue.genre, element, None, boutons, sous, cx)
     }
 
     /// Redessine quand la page a changé d'état, et la garde sur sa zone.

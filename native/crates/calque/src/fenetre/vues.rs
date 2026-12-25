@@ -273,13 +273,24 @@ impl Fenetre {
             }
             Some(jeu) if jeu.clavier == Keyboard::Game => match self.en_face(montre) {
                 Some(vers) => format!(
-                    "Tu joues. Ctrl + Tab : « {} », puis retour. Maj + Échap : la souris.",
+                    "Ctrl + P : photo. Ctrl + Tab : « {} ». Maj + Échap : souris.",
                     vers.nom()
                 )
                 .into(),
-                None => "Tu joues. Maj + Échap te rend la souris.".into(),
+                None => "Tu joues. Ctrl + P : photo. Maj + Échap : souris.".into(),
             },
             Some(_) => "En pause pour toi : clique dans le niveau pour jouer.".into(),
+        };
+        let (etat, teinte) = match &self.annonce {
+            Some(annonce) => (
+                annonce.texte.clone(),
+                if annonce.rate {
+                    couleurs.hue(Status::Danger).solid
+                } else {
+                    couleurs.hue(Status::Success).solid
+                },
+            ),
+            None => (etat, couleurs.text_secondary),
         };
         let cadence = jeu
             .and_then(|jeu| jeu.cadence)
@@ -320,7 +331,7 @@ impl Fenetre {
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .text_color(couleurs.text_secondary)
+                            .text_color(teinte)
                             .child(etat),
                     )
                     .children(cadence.map(|cadence| {
@@ -460,34 +471,36 @@ impl Fenetre {
             Genre::Programme,
             element,
             affiche,
-            Button::new("programme.lancer", "Lancer")
-                .variant(ButtonVariant::Primary)
-                .size(ControlSize::Large)
-                .icon(IconName::Play)
-                .disabled(!peut)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(programme) = &programme
-                        && let Err(erreur) = systeme::lancer_a_part(programme, &arguments)
-                    {
-                        log::error!("{} : {erreur}", programme.display());
-                        this.message = Some(super::Message::rate(format!(
-                            "Le programme ne s'est pas lancé : {erreur}"
-                        )));
-                        cx.notify();
-                    }
-                })),
+            vec![
+                Button::new("programme.lancer", "Lancer")
+                    .variant(ButtonVariant::Primary)
+                    .size(ControlSize::Large)
+                    .icon(IconName::Play)
+                    .disabled(!peut)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(programme) = &programme
+                            && let Err(erreur) = systeme::lancer_a_part(programme, &arguments)
+                        {
+                            log::error!("{} : {erreur}", programme.display());
+                            this.message = Some(super::Message::rate(format!(
+                                "Le programme ne s'est pas lancé : {erreur}"
+                            )));
+                            cx.notify();
+                        }
+                    })),
+            ],
             sous,
             cx,
         )
     }
 
-    /// Une carte au centre, avec un seul bouton.
+    /// Une carte au centre, avec ses boutons.
     pub(super) fn a_lancer(
         &self,
         genre: Genre,
         element: &Element,
         affiche: Option<AnyElement>,
-        bouton: Button,
+        boutons: Vec<Button>,
         sous: SharedString,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -546,7 +559,7 @@ impl Fenetre {
                                         .child(element.texte.clone()),
                                 )
                             })
-                            .child(div().flex().child(bouton))
+                            .child(div().flex().flex_wrap().gap(space::SM).children(boutons))
                             .child(
                                 div()
                                     .text_size(text::SMALL.0)
