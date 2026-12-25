@@ -49,7 +49,7 @@ Une seule fenêtre à la fois : lancer Calque une seconde fois ramène celle qui
 
 Calque est installé dans `%LOCALAPPDATA%\Programs\Calque` : c'est lui qu'ouvrent les icônes du menu Démarrer et du bureau. Les livrables, eux, sont dans `Documents\GitHub\calque\livrables`.
 
-Pour donner une nouvelle version, il suffit de poser `Calque.exe` à côté de `livrables`. Le Calque installé la voit en quelques secondes et montre un bouton « Nouvelle version », en bas de la liste. Un clic la met à sa place et la rouvre ; si elle ne s'ouvre pas, l'ancienne reste.
+Pour donner une nouvelle version, il suffit de poser `Calque.exe` à côté de `livrables`. Le Calque installé la voit en quelques secondes et montre un bouton « Nouvelle version », en bas de la liste. Un clic la met à sa place et la rouvre. Si Windows refuse de la lancer, l'ancienne reprend sa place ; `Calque-avant.exe`, à côté, est l'ancienne tant que la nouvelle ne s'est pas ouverte.
 
 ## L'ancien Calque
 

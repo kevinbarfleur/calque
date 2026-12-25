@@ -137,6 +137,13 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Dire "rés
 Start-Sleep 2
 $ecran = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 Dire "écran : $($ecran.Width) x $($ecran.Height)"
+function Processeur { Get-CimInstance Win32_Processor | Select-Object -First 1 }
+$puce = Processeur
+Dire "processeur : $($puce.Name), $($puce.NumberOfLogicalProcessors) cœurs"
+
+# Sans carte graphique, c'est le processeur qui dessine le niveau. Il n'en reste parfois rien pour les
+# autres, et un simple lancement a déjà pris près d'une minute. Le niveau passe donc après tout le monde.
+function LaisserLaPlace($jeu) { (Get-Process -Id $jeu.ProcessId).PriorityClass = 'BelowNormal' }
 
 # --- L'ouverture
 $avant = Get-Date
@@ -196,9 +203,11 @@ Cliquer 'Y aller'
 $jeu = Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object Name -eq 'Cabane.exe' | Select-Object -First 1 } 15
 Verifier 'le niveau se lance' ([bool]$jeu) $(if ($jeu) { $jeu.CommandLine })
 if ($jeu) {
+    LaisserLaPlace $jeu
     $vue = Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } 60
     Verifier 'le niveau a sa fenêtre' ([bool]$vue) ("en {0:0.0} s" -f ((Get-Date) - $debut).TotalSeconds)
     Start-Sleep 8
+    Dire "pour information : processeur pris à $((Processeur).LoadPercentage) %"
     Photo 'niveau'; Noms 'noms-niveau.txt'
     $n = [Win]::Place($vue); $c = [Win]::Place($fenetre)
     Verifier 'le niveau appartient à Calque' ([Win]::GetWindow($vue, 4) -eq $fenetre)
@@ -296,6 +305,7 @@ if ($jeu) {
     Cliquer 'Jouer' 'Button'
     $jeu2 = Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object { $_.Name -eq 'Cabane.exe' -and $_.ProcessId -ne $jeu.ProcessId } | Select-Object -First 1 } 15
     if ($jeu2) {
+        LaisserLaPlace $jeu2
         $vue2 = Attendre { [Win]::Fenetres($jeu2.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } 40
         Start-Sleep 6; Photo 'direct3d'
         Dire "pour information : Direct3D 12, fenêtre $([bool]$vue2)"
@@ -305,8 +315,9 @@ if ($jeu) {
 
 # --- Un second lancement ramène la fenêtre déjà ouverte
 [Win]::ShowWindow($fenetre, 6) | Out-Null; Start-Sleep 1
+$debut = Get-Date
 $second = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--muet' -PassThru
-Verifier 'un second lancement ne reste pas' ($second.WaitForExit(8000))
+Verifier 'un second lancement ne reste pas' ($second.WaitForExit(8000)) ("{0:0.0} s" -f ((Get-Date) - $debut).TotalSeconds)
 Verifier 'il ramène la fenêtre déjà ouverte' ([bool](Attendre { [Win]::GetForegroundWindow() -eq $fenetre -and [Win]::Place($fenetre).D -gt 400 } 3))
 
 # --- L'arrêt : le niveau ne survit pas à Calque, un avis commencé, si
