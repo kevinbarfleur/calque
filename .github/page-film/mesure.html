@@ -24,6 +24,9 @@ async function essayer(nom, genre, lu_d_abord) {
   dit.textContent += `${nom}${lu_d_abord ? ' (fetch)' : ''} : ${joue ? 'joue' : 'NE JOUE PAS'} ${JSON.stringify(quand)} | saut ${saut} | parcours ${ou} | puis a ${e.currentTime.toFixed(2)} s sur ${(e.duration || 0).toFixed(1)}, ${e.paused ? 'ARRETE' : 'en marche'}\n`;
   e.pause();
 }
+// Comme chez Kévin : un son ne part qu'après un premier clic dans la page.
+dit.textContent = `animations ${matchMedia('(prefers-reduced-motion:reduce)').matches ? 'coupées' : 'permises'} dans Windows\n`;
+await new Promise((dire) => addEventListener('click', dire, { once: true }));
 for (const [nom, genre] of [['petit-fin.mp4', 'video'], ['debut-1.mp4', 'video'], ['fin-1.mp4', 'video'], ['debut-20.mp4', 'video'], ['fin-20.mp4', 'video'], ['petit.wav', 'audio'], ['gros.wav', 'audio']]) await essayer(nom, genre, false);
 await essayer('debut-20.mp4', 'video', true); await essayer('gros.wav', 'audio', true);
 document.getElementById('fini').style.background = '#14c878';
