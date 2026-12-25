@@ -101,6 +101,14 @@ PNG, JPG ou WebP. Pour un niveau, commencer par le parcours du joueur, avec la h
 
 Mets la page et tout ce qu'elle charge dans le dossier du dépôt : elle s'ouvre dans la fenêtre, sans internet et sans connexion. Une page déjà en ligne se donne avec `"adresse": "https://…"` ; elle s'ouvre dans le navigateur de Kévin, parce que Calque n'est pas connecté à son compte Claude.
 
+Avant de la déposer, regarde-la comme Calque la montre :
+
+```
+node /mnt/project-files/calque/regarder.cjs <ton dossier>
+```
+
+Le programme l'ouvre aux deux largeurs, dit ce qui manque, ce qui vient d'internet, les erreurs et ce qui dépasse, et range une image de chaque. Il ne clique sur rien : essaie toi-même les boutons.
+
 - **La largeur.** La page a 852 pixels de large quand Calque s'ouvre, et environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux.
 - **Le son.** Il ne part qu'après un premier clic dans la page : c'est la règle du moteur. Quand Kévin passe à une autre vue, Calque coupe le son de la page, et le rend au retour. Tu n'as rien à faire.
 - **Un film dans la page.** Il part aussitôt, même s'il pèse 20 Mo. Pour qu'il parte tout seul, donne-lui `muted`.
