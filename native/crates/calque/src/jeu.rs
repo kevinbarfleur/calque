@@ -44,7 +44,7 @@ impl Jeu {
         programme: PathBuf,
         projet: Option<PathBuf>,
         arguments: Vec<String>,
-        taille: (u32, u32),
+        zone: ScreenRect,
         fenetre: isize,
         muet: bool,
         sur_touche: impl Fn(Hotkey) + Send + 'static,
@@ -55,7 +55,7 @@ impl Jeu {
         let lancement = Launch {
             program: programme,
             project: projet,
-            size: taille,
+            zone,
             audible: !muet,
             log: journal(),
             link: lien.as_ref().map(Lien::port),

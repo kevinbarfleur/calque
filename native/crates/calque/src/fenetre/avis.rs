@@ -7,8 +7,9 @@
 use super::entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, HAUTEUR, vide};
 use super::{Brouillon, Fenetre, Message, Montre, Photo};
 use crate::bibliotheque::{Bibliotheque, DepotLu, Etat, Sujet, VueMontree};
+use crate::depot::Genre;
 use crate::images::Lecture;
-use crate::retours::{self, Avis, Nouveau, Retour};
+use crate::retours::{self, Avis, Endroit, Nouveau, Retour};
 use crate::{brouillons, images, systeme, temps};
 use gpui_kit::component::input::Paste;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -100,10 +101,10 @@ impl Fenetre {
             brouillons::relire(&brouillons::racine())
                 .into_iter()
                 .map(|garde| {
-                    let photos = garde.photos.into_iter().filter_map(|chemin| {
+                    let photos = garde.photos.into_iter().filter_map(|(chemin, ou)| {
                         let photo = std::fs::read(&chemin)
                             .map_err(|erreur| erreur.to_string())
-                            .and_then(preparer_la_photo)
+                            .and_then(|octets| preparer_la_photo(octets, ou))
                             .inspect_err(|erreur| log::warn!("{} : {erreur}", chemin.display()))
                             .ok()?;
                         Some(Photo {
@@ -175,8 +176,8 @@ impl Fenetre {
         cx.notify();
     }
 
-    /// Joint une image à l'avis en cours.
-    fn joindre(&mut self, octets: Vec<u8>, cx: &mut Context<Self>) {
+    /// Joint une image à l'avis en cours, avec l'endroit du niveau où elle a été prise.
+    fn joindre(&mut self, octets: Vec<u8>, ou: Option<Endroit>, cx: &mut Context<Self>) {
         let Some(cle) = self.brouillon_montre.clone() else {
             return;
         };
@@ -194,11 +195,15 @@ impl Fenetre {
         let travail = cx.background_executor().spawn({
             let cle = cle.clone();
             async move {
-                let mut photo = preparer_la_photo(octets)?;
-                photo.fichier =
-                    brouillons::ajouter_une_photo(&brouillons::racine(), &cle, &photo.png)
-                        .inspect_err(|erreur| log::warn!("photo non gardée : {erreur}"))
-                        .ok();
+                let mut photo = preparer_la_photo(octets, ou)?;
+                photo.fichier = brouillons::ajouter_une_photo(
+                    &brouillons::racine(),
+                    &cle,
+                    &photo.png,
+                    photo.ou.as_ref(),
+                )
+                .inspect_err(|erreur| log::warn!("photo non gardée : {erreur}"))
+                .ok();
                 Ok(photo)
             }
         });
@@ -231,7 +236,7 @@ impl Fenetre {
         for entree in contenu.entries {
             match entree {
                 ClipboardEntry::Image(image) => {
-                    self.joindre(image.bytes, cx);
+                    self.joindre(image.bytes, None, cx);
                     colle = true;
                 }
                 ClipboardEntry::ExternalPaths(chemins) => {
@@ -239,7 +244,7 @@ impl Fenetre {
                         if let Ok(octets) = std::fs::read(chemin)
                             && image::guess_format(&octets).is_ok()
                         {
-                            self.joindre(octets, cx);
+                            self.joindre(octets, None, cx);
                             colle = true;
                         }
                     }
@@ -261,7 +266,9 @@ impl Fenetre {
         match photo {
             Ok(png) => {
                 crate::reglages::changer(cx, |reglages| reglages.avis = true);
-                self.joindre(png, cx);
+                let biblio = self.biblio.clone();
+                let ou = self.montre(&biblio).and_then(|montre| self.ici(&montre));
+                self.joindre(png, ou, cx);
             }
             Err(erreur) => {
                 self.message = Some(Message::rate(format!("Pas de photo : {erreur}")));
@@ -270,15 +277,19 @@ impl Fenetre {
         }
     }
 
+    /// Où est le joueur, si c'est le niveau qu'on regarde.
+    fn ici(&self, montre: &Montre) -> Option<Endroit> {
+        montre.vue.filter(|vue| vue.genre == Genre::Jouer)?;
+        self.endroit(montre)
+    }
+
     /// Enregistre l'avis, le copie, et ouvre le fil.
     fn envoyer(&mut self, avis: Avis, window: &mut Window, cx: &mut Context<Self>) {
         let biblio = self.biblio.clone();
-        let Some(Montre {
-            sujet,
-            vue: Some(vue),
-            ..
-        }) = self.montre(&biblio)
-        else {
+        let Some(montre) = self.montre(&biblio) else {
+            return;
+        };
+        let (sujet, Some(vue)) = (montre.sujet, montre.vue) else {
             return;
         };
         let brouillon = self.brouillon().cloned().unwrap_or_default();
@@ -289,6 +300,12 @@ impl Fenetre {
             return;
         }
         let fil = vue.depot.depot.fil.clone();
+        // Le niveau dont parle l'avis : celui qui tourne, ou le dernier qui a tourné.
+        let cible = self.cible(&montre);
+        let jeu = self
+            .jeu
+            .as_ref()
+            .filter(|jeu| Some(&jeu.cible) == cible.as_ref());
         let nouveau = Nouveau {
             depot: vue.depot.cle.clone(),
             fil: fil.clone(),
@@ -298,8 +315,13 @@ impl Fenetre {
             photos: brouillon
                 .photos
                 .iter()
-                .map(|photo| photo.png.to_vec())
+                .map(|photo| (photo.png.to_vec(), photo.ou.clone()))
                 .collect(),
+            ou: self.ici(&montre),
+            images_par_seconde: jeu
+                .and_then(|jeu| jeu.cadence)
+                .map(|cadence| cadence.frames),
+            journal: (cible.is_some() && cible == self.dernier_lance).then(crate::jeu::journal),
         };
         let retour = match retours::enregistrer(&sujet.dossier, &nouveau, Timestamp::now()) {
             Ok(retour) => retour,
@@ -427,7 +449,7 @@ impl Fenetre {
                     .gap(space::XXL)
                     .children(self.version_ancienne(montre, cx))
                     .child(self.ce_qui_arrive(vue, cx))
-                    .child(self.ton_avis(vue, window, cx))
+                    .child(self.ton_avis(montre, vue, window, cx))
                     .children(self.echanges(montre.sujet, maintenant, cx))
                     .children(self.les_versions(montre.sujet, vue, maintenant, cx)),
             )
@@ -524,6 +546,7 @@ impl Fenetre {
 
     fn ton_avis(
         &mut self,
+        montre: &Montre,
         vue: VueMontree,
         _window: &mut Window,
         cx: &mut Context<Self>,
@@ -554,6 +577,15 @@ impl Fenetre {
                             .placeholder("Ce qui va, ce qui ne va pas…"),
                     ),
             )
+            .when(self.ici(montre).is_some(), |bloc| {
+                bloc.child(
+                    div()
+                        .text_size(text::SMALL.0)
+                        .line_height(text::SMALL.1)
+                        .text_color(couleurs.text_tertiary)
+                        .child("L'endroit où tu es part avec ton avis."),
+                )
+            })
             .when(!photos.is_empty(), |bloc| {
                 bloc.child(
                     div().flex().flex_wrap().gap(space::MD).children(
@@ -862,7 +894,7 @@ fn paragraphe(
 }
 
 /// Met une image au format PNG, avec une petite version à montrer dans la colonne.
-fn preparer_la_photo(octets: Vec<u8>) -> Result<Photo, String> {
+fn preparer_la_photo(octets: Vec<u8>, ou: Option<Endroit>) -> Result<Photo, String> {
     let dossier = std::env::temp_dir();
     // L'image passe par la même lecture que les autres : mêmes formats, mêmes refus.
     let mut provisoire = dossier.join(format!("calque-photo-{}", std::process::id()));
@@ -891,6 +923,7 @@ fn preparer_la_photo(octets: Vec<u8>) -> Result<Photo, String> {
     Ok(Photo {
         png: Arc::new(png),
         vignette: tailles.vignette(220.).clone(),
+        ou,
         fichier: None,
     })
 }

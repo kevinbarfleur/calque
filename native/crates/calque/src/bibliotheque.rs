@@ -432,6 +432,9 @@ mod tests {
                     texte: "Plus haut.".into(),
                     vue: Some(Genre::Carte),
                     photos: Vec::new(),
+                    ou: None,
+                    images_par_seconde: None,
+                    journal: None,
                 },
                 Timestamp::now(),
             )

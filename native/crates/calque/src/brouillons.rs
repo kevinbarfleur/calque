@@ -3,6 +3,7 @@
 //! Un dossier par avis, à côté des réglages : `brouillons/<sujet>/<dépôt>/`, avec son texte et ses
 //! photos. Fermer Calque, ou une panne, ne fait donc rien perdre. L'envoyer efface le dossier.
 
+use crate::retours::Endroit;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -14,7 +15,8 @@ pub struct Garde {
     /// Le sujet et le dépôt, séparés par une barre.
     pub cle: String,
     pub texte: String,
-    pub photos: Vec<PathBuf>,
+    /// Chaque photo, et l'endroit du niveau où elle a été prise.
+    pub photos: Vec<(PathBuf, Option<Endroit>)>,
 }
 
 pub fn racine() -> PathBuf {
@@ -35,8 +37,14 @@ pub fn ecrire(racine: &Path, cle: &str, texte: &str) -> std::io::Result<()> {
     std::fs::rename(provisoire, dossier.join(TEXTE))
 }
 
-/// Écrit une photo à la première place libre, et rend son chemin.
-pub fn ajouter_une_photo(racine: &Path, cle: &str, png: &[u8]) -> std::io::Result<PathBuf> {
+/// Écrit une photo à la première place libre, et rend son chemin. L'endroit où elle a été prise
+/// s'écrit à côté, sous le même nom.
+pub fn ajouter_une_photo(
+    racine: &Path,
+    cle: &str,
+    png: &[u8],
+    ou: Option<&Endroit>,
+) -> std::io::Result<PathBuf> {
     let dossier = racine.join(cle);
     std::fs::create_dir_all(&dossier)?;
     let mut rang = 1;
@@ -45,6 +53,9 @@ pub fn ajouter_une_photo(racine: &Path, cle: &str, png: &[u8]) -> std::io::Resul
         match std::fs::File::create_new(&chemin) {
             Ok(mut fichier) => {
                 fichier.write_all(png)?;
+                if let Some(ou) = ou {
+                    std::fs::write(chemin.with_extension("json"), serde_json::to_vec(ou)?)?;
+                }
                 return Ok(chemin);
             }
             Err(erreur) if erreur.kind() == std::io::ErrorKind::AlreadyExists => rang += 1,
@@ -55,6 +66,7 @@ pub fn ajouter_une_photo(racine: &Path, cle: &str, png: &[u8]) -> std::io::Resul
 
 pub fn retirer_une_photo(chemin: &Path) {
     let _ = std::fs::remove_file(chemin);
+    let _ = std::fs::remove_file(chemin.with_extension("json"));
     if let Some(dossier) = chemin.parent() {
         ranger(dossier);
     }
@@ -81,9 +93,15 @@ pub fn relire(racine: &Path) -> Vec<Garde> {
     for sujet in dans(racine) {
         for depot in dans(&sujet) {
             let texte = std::fs::read_to_string(depot.join(TEXTE)).unwrap_or_default();
-            let photos: Vec<PathBuf> = dans(&depot)
+            let photos: Vec<_> = dans(&depot)
                 .into_iter()
                 .filter(|chemin| chemin.extension().is_some_and(|fin| fin == "png"))
+                .map(|chemin| {
+                    let ou = std::fs::read(chemin.with_extension("json"))
+                        .ok()
+                        .and_then(|lu| serde_json::from_slice(&lu).ok());
+                    (chemin, ou)
+                })
                 .collect();
             if texte.is_empty() && photos.is_empty() {
                 continue;
@@ -127,19 +145,28 @@ mod tests {
         assert_eq!(relire(&racine), []);
         ecrire(&racine, CLE, "Trop b").unwrap();
         ecrire(&racine, CLE, "Trop bas.").unwrap();
-        let premiere = ajouter_une_photo(&racine, CLE, b"un").unwrap();
-        let seconde = ajouter_une_photo(&racine, CLE, b"deux").unwrap();
+        let ou = Endroit {
+            x: 63.2,
+            y: 25.,
+            z: -44.,
+            cap: 90.,
+            pres_de: "Le phare".into(),
+        };
+        let premiere = ajouter_une_photo(&racine, CLE, b"un", Some(&ou)).unwrap();
+        let seconde = ajouter_une_photo(&racine, CLE, b"deux", None).unwrap();
         assert_eq!(std::fs::read(&seconde).unwrap(), b"deux");
         let garde = Garde {
             cle: CLE.into(),
             texte: "Trop bas.".into(),
-            photos: vec![premiere.clone(), seconde.clone()],
+            photos: vec![(premiere.clone(), Some(ou)), (seconde.clone(), None)],
         };
         assert_eq!(relire(&racine), [garde]);
         // La place d'une photo retirée resservira, sans écraser l'autre.
         retirer_une_photo(&premiere);
-        assert_eq!(relire(&racine)[0].photos, [seconde.clone()]);
-        assert_eq!(ajouter_une_photo(&racine, CLE, b"trois").unwrap(), premiere);
+        assert_eq!(relire(&racine)[0].photos, [(seconde.clone(), None)]);
+        let troisieme = ajouter_une_photo(&racine, CLE, b"trois", None).unwrap();
+        assert_eq!(troisieme, premiere);
+        assert_eq!(relire(&racine)[0].photos[0], (troisieme, None));
         assert_eq!(std::fs::read(&seconde).unwrap(), b"deux");
     }
 
@@ -151,14 +178,14 @@ mod tests {
         ecrire(&racine, CLE, "").unwrap();
         assert!(!racine.join("aubepine").exists());
         // Sans texte, une photo suffit à garder l'avis.
-        let photo = ajouter_une_photo(&racine, CLE, b"un").unwrap();
+        let photo = ajouter_une_photo(&racine, CLE, b"un", None).unwrap();
         ecrire(&racine, CLE, "").unwrap();
         assert_eq!(relire(&racine).len(), 1);
         retirer_une_photo(&photo);
         assert!(!racine.join("aubepine").exists());
         ecrire(&racine, CLE, "Trop bas.").unwrap();
         ecrire(&racine, "aubepine/autre", "Bien.").unwrap();
-        ajouter_une_photo(&racine, CLE, b"un").unwrap();
+        ajouter_une_photo(&racine, CLE, b"un", None).unwrap();
         oublier(&racine, CLE);
         assert_eq!(relire(&racine).len(), 1, "l'autre avis du sujet reste");
         oublier(&racine, "aubepine/autre");

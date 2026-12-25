@@ -22,11 +22,12 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     UnregisterHotKey, VIRTUAL_KEY, VK_ESCAPE, VK_TAB,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GW_OWNER, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
-    GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, MSG, PM_NOREMOVE,
-    PeekMessageW, PostMessageW, PostThreadMessageW, SW_HIDE, SW_SHOWNA, SWP_ASYNCWINDOWPOS,
-    SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetForegroundWindow, SetWindowPos,
-    ShowWindowAsync, WM_APP, WM_CLOSE, WM_HOTKEY, WM_QUIT,
+    EnumWindows, GW_OWNER, GetClassNameW, GetForegroundWindow, GetMessageW, GetSystemMetrics,
+    GetWindow, GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, MSG,
+    PM_NOREMOVE, PeekMessageW, PostMessageW, PostThreadMessageW, SM_XVIRTUALSCREEN,
+    SM_YVIRTUALSCREEN, SW_HIDE, SW_SHOWNA, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+    SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindowAsync, WM_APP, WM_CLOSE, WM_HOTKEY,
+    WM_QUIT,
 };
 
 /// No console window for the Godot child.
@@ -64,12 +65,18 @@ impl Session {
             std::fs::create_dir_all(dir)?;
         }
         let log = File::create(&launch.log)?;
+        let origin = unsafe {
+            (
+                GetSystemMetrics(SM_XVIRTUALSCREEN),
+                GetSystemMetrics(SM_YVIRTUALSCREEN),
+            )
+        };
         let mut command = Command::new(&launch.program);
         if let Some(folder) = launch.program.parent() {
             command.current_dir(folder);
         }
         let child = command
-            .args(arguments(launch, host))
+            .args(arguments(launch, host, origin))
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)

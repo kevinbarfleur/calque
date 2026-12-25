@@ -9,7 +9,8 @@ extends Node
 ## Pour s'en servir, une seule chose : l'ajouter aux chargements automatiques du projet, sous le nom
 ## « Calque ». Le joueur est trouvé tout seul : c'est le CharacterBody3D qui porte la caméra, ses
 ## pieds à l'origine. S'il a une méthode « poser(pieds: Vector3, vers: Vector3) », elle sert à le
-## déplacer. Pour désigner un autre nœud : « Calque.suivre(noeud) ».
+## déplacer et à le tourner : il arrive face à la chose demandée, ou là où la vue porte le plus loin.
+## Pour désigner un autre nœud : « Calque.suivre(noeud) ».
 ##
 ## Les positions sont en mètres, dans les axes du niveau : x vers l'est, y vers le haut, z vers le sud.
 ## Un cap se lit comme sur une boussole : 0 au nord (-z), 90 à l'est.
@@ -144,9 +145,9 @@ func _physics_process(_dt: float) -> void:
 	_aller = null
 	var joueur := _joueur(camera)
 	var pieds := _place_libre(joueur, ou)
-	var devant := -camera.global_basis.z
-	var vers := ou if Vector2(ou.x - pieds.x, ou.z - pieds.z).length() > 0.3 else pieds + devant * 5.0
-	vers.y = pieds.y + OEIL
+	var vers := ou + Vector3.UP * 0.9
+	if Vector2(ou.x - pieds.x, ou.z - pieds.z).length() < 0.3:
+		vers = _la_plus_longue_vue(joueur, pieds + Vector3.UP * OEIL)
 	if joueur.has_method("poser"):
 		joueur.call("poser", pieds, vers)
 	elif joueur == camera:
@@ -159,23 +160,56 @@ func _physics_process(_dt: float) -> void:
 	emmene.emit(pieds)
 
 
-## Un sol où le joueur tient debout, à l'endroit demandé ou juste à côté.
+## Un sol où le joueur tient debout : à l'endroit demandé ou, si une chose le prend, à deux pas, d'où on
+## la voit. À défaut, le sol le plus proche, même le dessus de cette chose.
 func _place_libre(joueur: Node3D, ou: Vector3) -> Vector3:
-	for rayon: float in [0.0, 0.8, 1.5, 2.5]:
-		for i in (1 if rayon == 0.0 else 8):
-			var p := ou + Vector3(rayon, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 8.0)
-			var sol := _sol(joueur, p)
-			if sol.is_finite() and _tient(joueur, sol):
-				return sol
+	for bien: bool in [true, false]:
+		for rayon: float in ([0.0, 1.8, 2.5, 1.2] if bien else [0.0, 0.8, 1.5, 2.5]):
+			for i in (1 if rayon == 0.0 else 16):
+				var p := ou + Vector3(rayon, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 16.0)
+				var sol := _sol(joueur, p)
+				if not sol.is_finite() or not _tient(joueur, sol):
+					continue
+				if not bien or absf(sol.y - ou.y) < 0.5 and _voit(joueur, sol, ou):
+					return sol
 	return ou
 
 
-func _sol(joueur: Node3D, p: Vector3) -> Vector3:
-	var rayon := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, p + Vector3.DOWN * 3.0)
+## Le premier obstacle entre deux points, ou l'infini.
+func _obstacle(joueur: Node3D, de: Vector3, a: Vector3) -> Vector3:
+	var rayon := PhysicsRayQueryParameters3D.create(de, a)
 	if joueur is CollisionObject3D:
 		rayon.exclude = [joueur.get_rid()]
 	var touche := joueur.get_world_3d().direct_space_state.intersect_ray(rayon)
 	return touche["position"] if touche else Vector3.INF
+
+
+func _sol(joueur: Node3D, p: Vector3) -> Vector3:
+	return _obstacle(joueur, p + Vector3.UP * 1.2, p + Vector3.DOWN * 3.0)
+
+
+## Debout ici, on voit cet endroit. La chose qui s'y trouve n'est pas un obstacle.
+func _voit(joueur: Node3D, pieds: Vector3, ou: Vector3) -> bool:
+	var but := ou + Vector3.UP * 0.9
+	var arret := _obstacle(joueur, pieds + Vector3.UP * OEIL, but)
+	return not arret.is_finite() or arret.distance_to(but) < 1.0
+
+
+## Un point droit devant, là où la vue porte le plus loin : jamais le nez contre un mur.
+func _la_plus_longue_vue(joueur: Node3D, oeil: Vector3) -> Vector3:
+	const PORTEE := 45.0
+	var mieux := Vector3.FORWARD
+	var loin := 0.0
+	for i in 24:
+		var devant := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 24.0)
+		var vue := 0.0
+		for ecart: float in [-0.3, 0.0, 0.3]:
+			var arret := _obstacle(joueur, oeil, oeil + devant.rotated(Vector3.UP, ecart) * PORTEE)
+			vue += minf(oeil.distance_to(arret), PORTEE)
+		if vue > loin + 0.5:
+			loin = vue
+			mieux = devant
+	return oeil + mieux * 5.0
 
 
 func _tient(joueur: Node3D, pieds: Vector3) -> bool:

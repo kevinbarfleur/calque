@@ -106,16 +106,12 @@ impl Fenetre {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let cible = self.cible(montre);
-        if self
-            .jeu
-            .as_ref()
-            .is_some_and(|jeu| Some(&jeu.cible) == cible.as_ref())
-        {
+        if cible.is_some() && self.en_jeu() == cible.as_ref() {
             return self.niveau_en_marche(montre, cx);
         }
         let couleurs = cx.theme().colors;
         let affiche = self.affiche(vue, element, window, cx);
-        // La taille de la zone sert à lancer le niveau à la bonne taille.
+        // Une photo de la vue a besoin de sa place.
         let zone = self.zone.clone();
         let mesure = canvas(move |place, _, _| zone.set(Some(place)), |_, (), _, _| {})
             .absolute()
@@ -171,7 +167,7 @@ impl Fenetre {
                         .size(ControlSize::Large)
                         .icon(IconName::Play)
                         .disabled(!peut)
-                        .on_click(cx.listener(|this, _, window, cx| this.jouer(window, cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.jouer(cx))),
                 ),
             )
             .child(
@@ -263,21 +259,19 @@ impl Fenetre {
         )
     }
 
-    /// Le niveau qui tourne : une barre de commandes, et sa zone en dessous.
+    /// Le niveau qui tourne ou qui s'ouvre : une barre de commandes, et sa zone en dessous.
     fn niveau_en_marche(&mut self, montre: &Montre, cx: &mut Context<Self>) -> AnyElement {
         let couleurs = cx.theme().colors;
-        let Some(jeu) = &self.jeu else {
-            return div().into_any_element();
-        };
-        let demarre = jeu.etat == State::Starting;
+        let jeu = self.jeu.as_ref().filter(|jeu| jeu.etat != State::Starting);
+        let demarre = jeu.is_none();
         let depasse = self.versions.contains_key(&montre.sujet.cle);
-        let etat: SharedString = match (&jeu.etat, jeu.clavier) {
-            (State::Starting, _) => "Le niveau s'ouvre…".into(),
-            _ if jeu.est_sourd() => {
+        let etat: SharedString = match jeu {
+            None => "Le niveau s'ouvre…".into(),
+            Some(jeu) if jeu.est_sourd() => {
                 "Ce niveau ne sait pas t'emmener à un endroit du plan : il commence à son départ."
                     .into()
             }
-            (_, Keyboard::Game) => match self.en_face(montre) {
+            Some(jeu) if jeu.clavier == Keyboard::Game => match self.en_face(montre) {
                 Some(vers) => format!(
                     "Tu joues. Ctrl + Tab : « {} », puis retour. Maj + Échap : la souris.",
                     vers.nom()
@@ -285,16 +279,20 @@ impl Fenetre {
                 .into(),
                 None => "Tu joues. Maj + Échap te rend la souris.".into(),
             },
-            _ => "En pause pour toi : clique dans le niveau pour jouer.".into(),
+            Some(_) => "En pause pour toi : clique dans le niveau pour jouer.".into(),
         };
         let cadence = jeu
-            .cadence
-            .filter(|_| !demarre)
+            .and_then(|jeu| jeu.cadence)
             .map(|cadence| format!("{} images/s", cadence.frames));
         let vue = cx.entity().downgrade();
         let zone = canvas(
             move |place, window, cx| {
-                let _ = vue.update(cx, |this, _| this.poser_le_jeu(place, window));
+                let _ = vue.update(cx, |this, cx| {
+                    this.poser_le_jeu(place, window);
+                    if this.a_lancer.is_some() {
+                        cx.defer_in(window, Self::lancer);
+                    }
+                });
             },
             |_, (), _, _| {},
         )
@@ -337,8 +335,8 @@ impl Fenetre {
                         barre.child(
                             Button::new("niveau.derniere", "Jouer la dernière version")
                                 .icon(IconName::Play)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.jouer_la_derniere(window, cx);
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.jouer_la_derniere(cx);
                                 })),
                         )
                     })
@@ -353,7 +351,7 @@ impl Fenetre {
                     .child(
                         Button::new("niveau.relancer", "Relancer")
                             .icon(IconName::RotateCcw)
-                            .on_click(cx.listener(|this, _, window, cx| this.jouer(window, cx))),
+                            .on_click(cx.listener(|this, _, _, cx| this.jouer(cx))),
                     )
                     .child(
                         Button::new("niveau.arreter", "Arrêter")
@@ -381,11 +379,11 @@ impl Fenetre {
     }
 
     /// Quitte la version regardée pour la dernière, et y joue tout de suite.
-    fn jouer_la_derniere(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn jouer_la_derniere(&mut self, cx: &mut Context<Self>) {
         if let Some(sujet) = &self.ouvert {
             self.versions.remove(sujet);
         }
-        self.jouer(window, cx);
+        self.jouer(cx);
     }
 
     fn vue_fiche(

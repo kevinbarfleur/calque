@@ -1,5 +1,6 @@
 //! The command line of a game run in the window.
 
+use crate::ScreenRect;
 use std::path::PathBuf;
 
 /// What to run and how.
@@ -9,8 +10,8 @@ pub struct Launch {
     pub program: PathBuf,
     /// With the Godot editor: the folder holding `project.godot`.
     pub project: Option<PathBuf>,
-    /// The viewport's size in pixels, the game's first window size.
-    pub size: (u32, u32),
+    /// Where the viewport stands on the screen: the game opens right there.
+    pub zone: ScreenRect,
     /// Kévin's own launch is heard. Anything a tool launches is silent.
     pub audible: bool,
     /// Where the game's output goes; its frame rate is read from it.
@@ -27,8 +28,12 @@ pub struct Launch {
 /// `--windowed` matters: a project that opens in full screen would otherwise
 /// leave the host's viewport. `--print-fps` makes Godot print its frame rate
 /// every second, which the host shows beside the game.
-pub fn arguments(launch: &Launch, host: isize) -> Vec<String> {
+///
+/// `origin` is the top left corner of all the screens together, from which
+/// Godot counts: it is not (0, 0) when a screen stands left of the main one.
+pub fn arguments(launch: &Launch, host: isize, origin: (i32, i32)) -> Vec<String> {
     let mut args = Vec::new();
+    let zone = launch.zone;
     if let Some(project) = &launch.project {
         args.extend(["--path".to_string(), project.display().to_string()]);
     }
@@ -36,8 +41,10 @@ pub fn arguments(launch: &Launch, host: isize) -> Vec<String> {
         "--wid".to_string(),
         host.to_string(),
         "--windowed".to_string(),
+        "--position".to_string(),
+        format!("{},{}", zone.x - origin.0, zone.y - origin.1),
         "--resolution".to_string(),
-        format!("{}x{}", launch.size.0.max(1), launch.size.1.max(1)),
+        format!("{}x{}", zone.width.max(1), zone.height.max(1)),
         "--print-fps".to_string(),
     ]);
     if !launch.audible {
@@ -62,7 +69,12 @@ mod tests {
         Launch {
             program: PathBuf::from(r"C:\niveaux\niveaux.exe"),
             project: None,
-            size: (1452, 869),
+            zone: ScreenRect {
+                x: 320,
+                y: 84,
+                width: 1452,
+                height: 869,
+            },
             audible: true,
             log: PathBuf::from(r"C:\tmp\jeu.log"),
             link: None,
@@ -73,11 +85,13 @@ mod tests {
     #[test]
     fn an_exported_game_takes_the_deposit_s_arguments_last() {
         assert_eq!(
-            arguments(&launch(), 4400270),
+            arguments(&launch(), 4400270, (0, 0)),
             [
                 "--wid",
                 "4400270",
                 "--windowed",
+                "--position",
+                "320,84",
                 "--resolution",
                 "1452x869",
                 "--print-fps",
@@ -92,7 +106,7 @@ mod tests {
     fn the_editor_takes_the_project_first() {
         let mut editor = launch();
         editor.project = Some(PathBuf::from("niveaux"));
-        let args = arguments(&editor, 7);
+        let args = arguments(&editor, 7, (0, 0));
         assert_eq!(&args[..2], ["--path", "niveaux"]);
     }
 
@@ -100,19 +114,20 @@ mod tests {
     fn a_tool_s_launch_is_silent() {
         let mut silent = launch();
         silent.audible = false;
-        let args = arguments(&silent, 7);
+        let args = arguments(&silent, 7, (0, 0));
         let driver = args.iter().position(|arg| arg == "--audio-driver").unwrap();
         assert_eq!(args[driver + 1], "Dummy");
         let end = args.iter().position(|arg| arg == "--").unwrap();
         assert!(driver < end, "the engine reads nothing after `--`");
-        assert!(!arguments(&launch(), 7).iter().any(|arg| arg == "Dummy"));
+        let heard = arguments(&launch(), 7, (0, 0));
+        assert!(!heard.iter().any(|arg| arg == "Dummy"));
     }
 
     #[test]
     fn the_link_is_the_level_s_own_argument() {
         let mut linked = launch();
         linked.link = Some(50123);
-        assert!(arguments(&linked, 7).ends_with(&[
+        assert!(arguments(&linked, 7, (0, 0)).ends_with(&[
             "--".into(),
             "--lieu".into(),
             "aubepine".into(),
@@ -120,14 +135,20 @@ mod tests {
             "50123".into()
         ]));
         linked.extra.clear();
-        let args = arguments(&linked, 7);
+        let args = arguments(&linked, 7, (0, 0));
         assert!(args.ends_with(&["--".into(), "--calque".into(), "50123".into()]));
     }
 
     #[test]
     fn a_collapsed_viewport_still_asks_for_a_pixel() {
         let mut collapsed = launch();
-        collapsed.size = (0, 0);
-        assert!(arguments(&collapsed, 1).contains(&"1x1".to_string()));
+        collapsed.zone = ScreenRect::default();
+        assert!(arguments(&collapsed, 1, (0, 0)).contains(&"1x1".to_string()));
+    }
+
+    #[test]
+    fn a_screen_on_the_left_shifts_godot_s_count() {
+        let args = arguments(&launch(), 7, (-1920, -40));
+        assert!(args.contains(&"2240,124".to_string()));
     }
 }

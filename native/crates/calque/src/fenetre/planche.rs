@@ -9,6 +9,7 @@ use crate::bibliotheque::VueMontree;
 use crate::depot::{Element, Genre, Lieu, Repere};
 use crate::images::{Lecture, Tailles};
 use crate::lien::Position;
+use crate::retours::Endroit;
 use gpui_kit::accesskit::Role;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -538,15 +539,49 @@ impl Fenetre {
             .filter(|joueur| est_a_l_etage(joueur, etage))
     }
 
+    /// Le joueur, et l'étage de la carte où il est.
+    fn joueur_et_etage(&self, sujet: &str, carte: VueMontree) -> Option<(Position, usize)> {
+        let joueur = self.joueur(sujet)?;
+        let taille = |etage: &Element| {
+            image::image_dimensions(carte.depot.chemin(etage.fichier.as_ref()?)).ok()
+        };
+        let rang = etage_du_joueur(&joueur, carte.elements, taille)?;
+        Some((joueur, rang))
+    }
+
+    /// Lit d'avance l'étage où est le joueur : passer du niveau à la carte n'attend pas.
+    pub(super) fn preparer_la_carte(&mut self, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let etage = self.montre(&biblio).and_then(|montre| {
+            let carte = montre.carte()?;
+            let (_, rang) = self.joueur_et_etage(&montre.sujet.cle, carte)?;
+            Some(carte.depot.chemin(carte.elements[rang].fichier.as_ref()?))
+        });
+        if let Some(etage) = etage {
+            self.image(&etage, cx);
+        }
+    }
+
+    /// Où est le joueur, avec le lieu de la carte à côté de lui : de quoi le dire dans un avis.
+    pub(super) fn endroit(&self, montre: &Montre) -> Option<Endroit> {
+        let joueur = self.joueur(&montre.sujet.cle)?;
+        let pres_de = montre
+            .carte()
+            .and_then(|carte| lieu_a_cote(&joueur, carte.elements))
+            .unwrap_or_default();
+        let au_decimetre = |metres: f64| (metres * 10.).round() / 10.;
+        Some(Endroit {
+            x: au_decimetre(joueur.x),
+            y: au_decimetre(joueur.y),
+            z: au_decimetre(joueur.z),
+            cap: joueur.cap.round(),
+            pres_de: pres_de.to_string(),
+        })
+    }
+
     /// Montre la carte là où est le joueur : son étage, et lui au milieu si on regardait de près.
     pub(super) fn suivre_le_joueur(&mut self, sujet: &str, vue: VueMontree) {
-        let Some(joueur) = self.joueur(sujet) else {
-            return;
-        };
-        let taille = |etage: &Element| {
-            image::image_dimensions(vue.depot.chemin(etage.fichier.as_ref()?)).ok()
-        };
-        let Some(rang) = etage_du_joueur(&joueur, vue.elements, taille) else {
+        let Some((joueur, rang)) = self.joueur_et_etage(sujet, vue) else {
             return;
         };
         self.rangs.insert((sujet.to_string(), vue.genre), rang);
@@ -792,7 +827,7 @@ impl Fenetre {
             .map(|ou| {
                 Button::new("lieu.y-aller", "Y aller")
                     .icon(IconName::Footprints)
-                    .on_click(cx.listener(move |this, _, window, cx| this.y_aller(ou, window, cx)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.y_aller(ou, cx)))
             });
         let sorte = sortes
             .iter()
@@ -1061,6 +1096,24 @@ fn etage_du_joueur(
         .map(|(rang, _)| rang)
 }
 
+/// Le nom du lieu le plus proche, s'il est à côté : même étage, à quelques pas.
+fn lieu_a_cote<'a>(joueur: &Position, etages: &'a [Element]) -> Option<&'a str> {
+    const PAS_PLUS_LOIN: f64 = 8.;
+    const PAS_PLUS_HAUT: f64 = 2.5;
+    etages
+        .iter()
+        .flat_map(|etage| etage.lieux.iter().map(move |lieu| (etage, lieu)))
+        .filter(|(_, lieu)| !lieu.nom.is_empty())
+        .filter_map(|(etage, lieu)| {
+            let [x, y, z] = lieu.dans_le_niveau(etage)?;
+            let loin = (x - joueur.x).hypot(z - joueur.z);
+            (loin <= PAS_PLUS_LOIN && (y - joueur.y).abs() <= PAS_PLUS_HAUT)
+                .then_some((loin, lieu.nom.as_str()))
+        })
+        .min_by(|(un, _), (autre, _)| un.total_cmp(autre))
+        .map(|(_, nom)| nom)
+}
+
 /// Le joueur est à cet étage : à sa hauteur, et sur son plan.
 fn est_a_l_etage(joueur: &Position, etage: &Element) -> bool {
     // Un saut ou une marche ne changent pas d'étage.
@@ -1230,6 +1283,29 @@ mod tests {
             "le plan des toits ne va pas si loin"
         );
         assert_eq!(ou(a(10., 60., 29.)), None);
+    }
+
+    #[test]
+    fn un_avis_nomme_le_lieu_a_cote() {
+        let etages: Vec<Element> = serde_json::from_str(
+            r#"[
+                { "lieux": [ { "nom": "la table", "x": 10, "y": 25, "z": 5 }, { "x": 11, "y": 25, "z": 5 },
+                             { "nom": "la porte", "x": 14, "y": 25, "z": 5 } ] },
+                { "hauteurs": [28, 31], "repere": { "pixel": [0, 0], "metres": [0, 0], "pas": [1, 1] },
+                  "lieux": [ { "nom": "le lit", "pixel": [10, 5] } ] }
+            ]"#,
+        )
+        .unwrap();
+        let a = |x, y| Position {
+            x,
+            y,
+            z: 5.,
+            cap: 0.,
+        };
+        assert_eq!(lieu_a_cote(&a(11., 25.), &etages), Some("la table"));
+        assert_eq!(lieu_a_cote(&a(12.5, 25.), &etages), Some("la porte"));
+        assert_eq!(lieu_a_cote(&a(10., 28.), &etages), Some("le lit"));
+        assert_eq!(lieu_a_cote(&a(23., 25.), &etages), None);
     }
 
     #[test]

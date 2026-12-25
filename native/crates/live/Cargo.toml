@@ -5,10 +5,8 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
-[dependencies]
-log = "0.4"
-
 [target.'cfg(windows)'.dependencies]
+log = "0.4"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

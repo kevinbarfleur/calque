@@ -25,6 +25,7 @@ use crate::paquet;
 use crate::programme::{self, Programme};
 use crate::raccourcis::Raccourci;
 use crate::reglages::{self, Cadre};
+use crate::retours::Endroit;
 use crate::systeme;
 use crate::web::Web;
 use gpui_kit::component::TitleBar;
@@ -59,6 +60,8 @@ const TAILLE_MINIMALE: (f32, f32) = (900., 560.);
 const RELECTURE: Duration = Duration::from_secs(2);
 /// À quel rythme le niveau est surveillé.
 const RYTHME_DU_JEU: Duration = Duration::from_millis(100);
+/// Tous les combien de tours on regarde à quel étage est le joueur.
+const TOURS_PAR_ETAGE: u32 = 10;
 
 /// Une zone de la fenêtre, mesurée quand elle se dessine.
 type Zone = Rc<Cell<Option<Bounds<Pixels>>>>;
@@ -91,6 +94,8 @@ impl Message {
 struct Photo {
     png: Arc<Vec<u8>>,
     vignette: Arc<gpui_kit::RenderImage>,
+    /// L'endroit du niveau où elle a été prise.
+    ou: Option<Endroit>,
     /// Où elle attend que l'avis parte. `None` si elle n'a pas pu s'écrire.
     fichier: Option<PathBuf>,
 }
@@ -140,7 +145,11 @@ pub struct Fenetre {
 
     /// Les raccourcis pressés dans un niveau ou dans une page arrivent par là.
     raccourcis: UnboundedSender<Raccourci>,
+    /// Le niveau qu'on vient de demander, tant que sa zone n'est pas dessinée.
+    a_lancer: Option<ALancer>,
     jeu: Option<Jeu>,
+    /// Le dernier niveau lancé : c'est de lui que parle le journal, même une fois fermé.
+    dernier_lance: Option<Cible>,
     erreur_du_jeu: Option<(Cible, SharedString)>,
     /// Le moteur de pages, dès qu'une page, un film ou une musique a été montré.
     web: Option<Web>,
@@ -151,6 +160,13 @@ pub struct Fenetre {
     programme: Option<Programme>,
     /// Une nouvelle version de Calque attend à la place de celle-ci.
     nouvelle_version: bool,
+}
+
+/// Un niveau demandé : il part dès qu'on sait où il s'ouvre, donc tout de suite à sa place.
+struct ALancer {
+    cible: Cible,
+    /// Où emmener le joueur en arrivant.
+    vers: Option<[f64; 3]>,
 }
 
 /// Un avis pas encore envoyé.
@@ -181,7 +197,14 @@ struct Montre<'a> {
     rang: usize,
 }
 
-impl Montre<'_> {
+impl<'a> Montre<'a> {
+    fn carte(&self) -> Option<VueMontree<'a>> {
+        self.vues
+            .iter()
+            .find(|vue| vue.genre == Genre::Carte)
+            .copied()
+    }
+
     /// L'autre côté de Ctrl + Tab : le niveau ; depuis lui, ce qu'on regardait avant, sinon la carte,
     /// sinon la première autre vue.
     fn en_face(&self, avant_le_niveau: Option<Genre>) -> Option<Genre> {
@@ -316,6 +339,10 @@ impl Fenetre {
             }
         })
         .detach();
+        // Le bouton qu'on vient de cliquer peut disparaître avec sa vue, comme « Jouer » quand le niveau
+        // s'ouvre. Sans cela, plus aucune touche n'arriverait à Calque.
+        cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx))
+            .detach();
         // Le niveau ne survit pas à Calque.
         cx.on_app_quit(|this, _| {
             this.ecrire_le_brouillon();
@@ -351,7 +378,9 @@ impl Fenetre {
             a_ecrire: None,
             message: None,
             raccourcis: Self::suivre_les_raccourcis(cx),
+            a_lancer: None,
             jeu: None,
+            dernier_lance: None,
             erreur_du_jeu: None,
             web: None,
             a_jouer: demandes.jouer,
@@ -452,7 +481,7 @@ impl Fenetre {
         }
         self.deplier(cx);
         if std::mem::take(&mut self.a_jouer) {
-            self.jouer(window, cx);
+            self.jouer(cx);
         }
         cx.notify();
     }
@@ -614,9 +643,9 @@ impl Fenetre {
                 // En quittant le niveau pour la carte, on se retrouve où l'on était.
                 if avant == Genre::Jouer
                     && genre == Genre::Carte
-                    && let Some(carte) = montre.vues.iter().find(|vue| vue.genre == genre)
+                    && let Some(carte) = montre.carte()
                 {
-                    self.suivre_le_joueur(&sujet, *carte);
+                    self.suivre_le_joueur(&sujet, carte);
                 }
             }
             self.genres.insert(sujet, genre);
@@ -804,24 +833,48 @@ impl Fenetre {
         })
     }
 
-    fn jouer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Le niveau dont la zone est montrée : celui qui tourne, ou celui qui va partir.
+    fn en_jeu(&self) -> Option<&Cible> {
+        let demande = self.a_lancer.as_ref().map(|demande| &demande.cible);
+        demande.or_else(|| self.jeu.as_ref().map(|jeu| &jeu.cible))
+    }
+
+    /// Demande le niveau montré, à la place de celui qui tourne.
+    fn jouer(&mut self, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let Some(cible) = self.montre(&biblio).and_then(|montre| self.cible(&montre)) else {
+            return;
+        };
+        self.arreter_le_jeu(cx);
+        self.erreur_du_jeu = None;
+        self.a_lancer = Some(ALancer { cible, vers: None });
+    }
+
+    /// Lance le niveau demandé, une fois sa zone dessinée.
+    fn lancer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ALancer { cible, vers }) = self.a_lancer.take() else {
+            return;
+        };
         let biblio = self.biblio.clone();
         let Some(montre) = self.montre(&biblio) else {
             return;
         };
-        let (Some(cible), Some(vue)) = (self.cible(&montre), montre.vue) else {
+        let Some(vue) = montre
+            .vue
+            .filter(|_| self.cible(&montre) == Some(cible.clone()))
+        else {
             return;
         };
         let element = &vue.elements[montre.rang];
-        if let Some(jeu) = self.jeu.take() {
-            jeu.arreter();
-        }
-        self.erreur_du_jeu = None;
         let raccourcis = self.raccourcis.clone();
         let lance = systeme::trouver_programme(&vue.depot.dossier, &element.programme)
-            .ok_or_else(|| "le programme de ce niveau n'est pas sur cet ordinateur".to_string())
+            .ok_or_else(|| "Le programme de ce niveau n'est pas sur cet ordinateur.".to_string())
             .and_then(|programme| {
-                let fenetre = systeme::poignee(window)
+                let (fenetre, zone) = systeme::poignee(window)
+                    .zip(systeme::sur_ecran(
+                        window,
+                        self.zone.get().unwrap_or_default(),
+                    ))
                     .ok_or_else(|| live::LiveError::Unsupported.to_string())?;
                 let projet = element
                     .projet
@@ -832,7 +885,7 @@ impl Fenetre {
                     programme,
                     projet,
                     element.arguments.clone(),
-                    self.taille_du_jeu(window),
+                    zone,
                     fenetre,
                     self.muet,
                     move |touche| {
@@ -845,34 +898,28 @@ impl Fenetre {
             });
         match lance {
             Ok(jeu) => {
+                if let Some(ou) = vers {
+                    jeu.aller(ou);
+                }
+                self.dernier_lance = Some(cible);
                 self.jeu = Some(jeu);
                 self.surveiller_le_jeu(window, cx);
             }
             Err(erreur) => {
                 log::error!("le niveau ne s'est pas lancé : {erreur}");
-                self.erreur_du_jeu = Some((cible, erreur.into()));
+                self.erreur_du_jeu = Some((
+                    cible,
+                    format!("Le niveau ne s'est pas lancé : {erreur}").into(),
+                ));
             }
         }
         cx.notify();
     }
 
-    /// La taille de la zone du centre, en pixels de l'écran.
-    fn taille_du_jeu(&self, window: &Window) -> (u32, u32) {
-        let echelle = window.scale_factor();
-        let taille = self
-            .zone
-            .get()
-            .map_or(window.viewport_size(), |zone| zone.size);
-        (
-            (taille.width.as_f32() * echelle).round() as u32,
-            (taille.height.as_f32() * echelle).round() as u32,
-        )
-    }
-
     fn surveiller_le_jeu(&self, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
             let mut donner_la_main = true;
-            loop {
+            for tour in 1_u32.. {
                 cx.background_executor().timer(RYTHME_DU_JEU).await;
                 let encore = this.update_in(cx, |this, window, cx| {
                     let Some(jeu) = &mut this.jeu else {
@@ -886,12 +933,12 @@ impl Fenetre {
                             let cible = jeu.cible.clone();
                             this.jeu = None;
                             if let Some(code) = code.filter(|code| *code != 0) {
-                                let erreur = format!(
-                                    "le niveau s'est arrêté tout seul (code {code}). Ce qu'il a dit \
-                                     est dans {}",
+                                log::error!(
+                                    "le niveau s'est arrêté tout seul (code {code}) : {}",
                                     crate::jeu::journal().display()
                                 );
-                                log::error!("{erreur}");
+                                let erreur = "Le niveau s'est arrêté tout seul. Dis-le dans ton \
+                                              avis : ce qu'il a écrit partira avec.";
                                 this.erreur_du_jeu = Some((cible, erreur.into()));
                             }
                             cx.notify();
@@ -902,6 +949,9 @@ impl Fenetre {
                                 jeu.donner_la_main();
                             }
                             this.replacer_le_jeu(window);
+                            if tour.is_multiple_of(TOURS_PAR_ETAGE) {
+                                this.preparer_la_carte(cx);
+                            }
                             true
                         }
                         live::State::Starting => true,
@@ -932,27 +982,30 @@ impl Fenetre {
     }
 
     /// Passe au niveau, à cet endroit. Le lance s'il ne tourne pas.
-    fn y_aller(&mut self, ou: [f64; 3], window: &mut Window, cx: &mut Context<Self>) {
+    fn y_aller(&mut self, ou: [f64; 3], cx: &mut Context<Self>) {
         let Some(sujet) = self.ouvert.clone() else {
             return;
         };
         self.choisir_vue(Genre::Jouer, cx);
-        if self.jeu.as_ref().is_none_or(|jeu| jeu.cible.sujet != sujet) {
-            self.jouer(window, cx);
-        }
-        if let Some(jeu) = &self.jeu {
+        if let Some(jeu) = self.jeu.as_ref().filter(|jeu| jeu.cible.sujet == sujet) {
             jeu.aller(ou);
             if !self.muet {
                 jeu.donner_la_main();
             }
+            return;
+        }
+        self.jouer(cx);
+        if let Some(demande) = &mut self.a_lancer {
+            demande.vers = Some(ou);
         }
     }
 
     fn arreter_le_jeu(&mut self, cx: &mut Context<Self>) {
+        self.a_lancer = None;
         if let Some(jeu) = self.jeu.take() {
             jeu.arreter();
-            cx.notify();
         }
+        cx.notify();
     }
 
     /// Pose le niveau sur sa zone. Appelé à chaque dessin de la vue « Jouer ».

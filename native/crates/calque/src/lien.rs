@@ -74,7 +74,7 @@ impl Lien {
         self.dire(serde_json::json!({ "aller": [x, y, z] }).to_string());
     }
 
-    /// Dit au niveau si on le voit : caché, il se tait et ralentit.
+    /// Dit au niveau si on le voit : caché, il se tait et ne dessine plus.
     pub fn montrer(&self, oui: bool) {
         self.dire(serde_json::json!({ "montre": oui }).to_string());
     }

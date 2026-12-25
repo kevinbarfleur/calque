@@ -52,7 +52,7 @@ La première vue de la liste est celle qui s'ouvre quand Kévin choisit le sujet
 - `affiche` : une image montrée avant de jouer, en 1920 × 1080 de préférence.
 - Plusieurs éléments font plusieurs boutons : par exemple un départ à l'auberge, et un autre sur la plage.
 
-Calque lance `programme --wid <fenêtre> --windowed --resolution <L>x<H> --print-fps`, puis tes arguments. Godot pose alors sa fenêtre dans celle de Calque. Le projet n'a rien à prévoir pour ça, mais :
+Calque lance `programme --wid <fenêtre> --windowed --position <x>,<y> --resolution <L>x<H> --print-fps`, puis tes arguments. Godot pose alors sa fenêtre dans celle de Calque. Le projet n'a rien à prévoir pour ça, mais :
 
 - Le niveau ne doit pas demander le plein écran lui-même, et doit accepter que sa fenêtre change de taille.
 - Échap rend la souris au lieu de quitter ; un clic la reprend. Maj + Échap et Ctrl + Tab appartiennent à Calque.
