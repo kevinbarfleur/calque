@@ -59,7 +59,7 @@ Calque lance `programme --wid <fenêtre> --windowed --position <x>,<y> --resolut
 - Ne libère pas la souris toi-même quand la fenêtre perd le clavier. Ctrl + Tab passe du niveau à la carte, puis ramène au niveau, qui reprend alors la souris sans clic.
 - Pas d'écran de chargement figé : si l'ouverture dure plus de deux secondes, montrer que ça avance.
 
-**Pour que la carte et le niveau se parlent**, ajoute `calque.gd` (à côté de ce guide dans `/mnt/project-files/calque/`, ou dans [`godot/`](../godot/calque.gd)) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et le bouton « Y aller » de chaque lieu l'y emmène, tourné vers la chose qui s'y trouve. Pendant que Kévin regarde la carte, le niveau ne dessine plus rien. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes.
+**Pour que la carte et le niveau se parlent**, ajoute `calque.gd` (à côté de ce guide dans `/mnt/project-files/calque/`, ou dans [`godot/`](../godot/calque.gd)) aux chargements automatiques du projet, sous le nom `Calque`. La carte montre alors où est le joueur, et le bouton « Y aller » de chaque lieu l'y emmène, tourné vers la chose qui s'y trouve. Pendant que Kévin regarde la carte, le niveau ne dessine plus rien. Le script trouve le joueur tout seul, et ne fait rien quand le niveau est lancé sans Calque. Les positions du niveau et de la carte doivent être dans les mêmes axes. Un niveau peut n'être qu'un morceau de la carte, du moment qu'il garde ces axes : « Y aller » vers un lieu pas encore bâti laisse le joueur où il est, et le niveau l'écrit à l'écran.
 
 ### `carte` : des plans vus de haut
 

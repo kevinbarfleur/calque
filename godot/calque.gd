@@ -12,6 +12,9 @@ extends Node
 ## déplacer et à le tourner : il arrive face à la chose demandée, ou là où la vue porte le plus loin.
 ## Pour désigner un autre nœud : « Calque.suivre(noeud) ».
 ##
+## Un niveau peut n'être qu'un morceau de la carte : vers un endroit sans sol, le joueur ne part pas, et
+## le niveau l'écrit à l'écran.
+##
 ## Les positions sont en mètres, dans les axes du niveau : x vers l'est, y vers le haut, z vers le sud.
 ## Un cap se lit comme sur une boussole : 0 au nord (-z), 90 à l'est.
 
@@ -33,6 +36,7 @@ var _aller = null
 var _cache := false
 var _images_avant := 0
 var _muet_avant := false
+var _ecrit: CanvasLayer
 
 
 func _ready() -> void:
@@ -144,6 +148,9 @@ func _physics_process(_dt: float) -> void:
 	var ou := Vector3(_aller[0], _aller[1], _aller[2])
 	_aller = null
 	var joueur := _joueur(camera)
+	if _pas_bati(joueur, ou):
+		_ecrire("Cet endroit n'est pas encore bâti dans ce niveau.")
+		return
 	var pieds := _place_libre(joueur, ou)
 	var vers := ou + Vector3.UP * 0.9
 	if Vector2(ou.x - pieds.x, ou.z - pieds.z).length() < 0.3:
@@ -158,6 +165,36 @@ func _physics_process(_dt: float) -> void:
 			joueur.velocity = Vector3.ZERO
 		joueur.reset_physics_interpolation()
 	emmene.emit(pieds)
+
+
+## Le niveau a des sols, puisque le joueur en a un sous les pieds, mais aucun autour de cet endroit.
+func _pas_bati(joueur: Node3D, ou: Vector3) -> bool:
+	if not _sol(joueur, joueur.global_position).is_finite():
+		return false
+	for rayon: float in [0.0, 1.2, 2.5]:
+		for i in (1 if rayon == 0.0 else 16):
+			if _sol(joueur, ou + Vector3(rayon, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 16.0)).is_finite():
+				return false
+	return true
+
+
+## Une phrase en haut de l'image, le temps de la lire.
+func _ecrire(phrase: String) -> void:
+	if is_instance_valid(_ecrit):
+		_ecrit.queue_free()
+	_ecrit = CanvasLayer.new()
+	_ecrit.layer = 100
+	add_child(_ecrit)
+	var texte := Label.new()
+	texte.text = phrase
+	texte.label_settings = LabelSettings.new()
+	texte.label_settings.font_size = 24
+	texte.label_settings.outline_size = 10
+	texte.label_settings.outline_color = Color(0.0, 0.0, 0.0, 0.8)
+	texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	texte.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 48)
+	_ecrit.add_child(texte)
+	get_tree().create_timer(5.0).timeout.connect(_ecrit.queue_free)
 
 
 ## Un sol où le joueur tient debout : à l'endroit demandé ou, si une chose le prend, à deux pas, d'où on
