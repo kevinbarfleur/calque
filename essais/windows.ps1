@@ -128,6 +128,22 @@ function Noms($fichier) {
 }
 # La fenêtre du moteur de pages, si elle est montrée.
 function Page { [Win]::Fenetres($script:calque.Id) | Where-Object { [Win]::Classe($_) -eq 'CalquePage' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 }
+# La part d'une couleur dans une fenêtre, d'après ce que l'écran montre vraiment.
+function Part($h, $r, $v, $b) {
+    $c = [Win]::Place($h)
+    $image = New-Object System.Drawing.Bitmap ($c.D - $c.G), ($c.B - $c.H)
+    $g = [System.Drawing.Graphics]::FromImage($image)
+    $g.CopyFromScreen($c.G, $c.H, 0, 0, $image.Size)
+    $vus = 0; $tous = 0
+    for ($x = 0; $x -lt $image.Width; $x += 8) {
+        for ($y = 0; $y -lt $image.Height; $y += 8) {
+            $p = $image.GetPixel($x, $y); $tous++
+            if ([Math]::Abs($p.R - $r) + [Math]::Abs($p.G - $v) + [Math]::Abs($p.B - $b) -lt 12) { $vus++ }
+        }
+    }
+    $g.Dispose(); $image.Dispose()
+    100 * $vus / $tous
+}
 function DansLaFenetre($h) {
     $d = [Win]::Place($h); $c = [Win]::Place($script:fenetre)
     $d.G -ge $c.G -and $d.D -le $c.D -and $d.H -ge $c.H -and $d.B -le $c.B -and ($d.D - $d.G) -gt 600
@@ -179,6 +195,8 @@ Start-Sleep 2; Photo 'page'
 if ($page) {
     Verifier 'la page appartient à Calque' ([Win]::GetWindow($page, 4) -eq $fenetre)
     Verifier 'la page tient dans la fenêtre' (DansLaFenetre $page)
+    $jaune = Part $page 240 196 94
+    Verifier 'la page dessine en 3D' ($jaune -gt 5) ("{0:0} % du jaune de la 3D" -f $jaune)
     Cliquer 'Photo pour ton avis'; Start-Sleep 1; Photo 'photo-de-la-page'
     # Un raccourci de Calque marche aussi quand la page a le clavier.
     $p = [Win]::Place($page)
