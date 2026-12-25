@@ -36,6 +36,8 @@ Pour chaque sorte de vue, Calque montre le dépôt le plus récent qui l'apporte
 
 `sujet` et `fil` sont obligatoires. `date` est en temps universel. `a_regarder` dit à Kévin sur quoi son avis compte : une à quatre phrases.
 
+Kévin lit le `change` du dernier dépôt, pas ceux d'avant. S'il n'a pas regardé tes versions précédentes, la nuit par exemple, dis aussi ce qu'elles apportaient.
+
 Chaque vue a une sorte (`vue`), et soit un seul élément écrit directement dedans, soit une liste `elements`. Un élément peut avoir un `titre` et un `texte`.
 
 La première vue de la liste est celle qui s'ouvre quand Kévin choisit le sujet.

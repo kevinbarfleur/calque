@@ -81,6 +81,9 @@ def verifier(dossier):
             erreurs.append(f"la date « {depot['date']} » ne se lit pas : écrire 2026-12-24T22:10:00Z")
     if not depot.get("change"):
         remarques.append("« change » est vide : Kévin ne saura pas ce qui est nouveau")
+    elif not erreurs and (avant := deja_deposes(depot, dossier)):
+        remarques.append(f"« change » : tu as déjà déposé {', '.join(avant)} depuis un jour. Kévin ne lira que ce dépôt-ci : "
+                         "s'il n'a pas regardé les autres, dis aussi ce qu'ils apportaient")
     if not depot.get("a_regarder"):
         remarques.append("« a_regarder » est vide : Kévin ne saura pas sur quoi donner son avis")
 
@@ -143,6 +146,18 @@ def verifier(dossier):
         if inutiles:
             remarques.append(f"{len(inutiles)} fichiers ne servent à aucune vue, dont « {inutiles[0]} »")
     return depot, erreurs, remarques
+
+
+def deja_deposes(depot, dossier):
+    """Les titres des dépôts du même fil, dans le même sujet, arrivés depuis un jour."""
+    date = lire_date(depot["date"]) if depot.get("date") else datetime.datetime.now(datetime.timezone.utc)
+    titres = []
+    for fichier in sorted((LIVRABLES / cle(depot["sujet"])).glob("*/depot.json")):
+        autre = json.loads(fichier.read_text(encoding="utf-8"))
+        meme = fichier.parent.resolve() == dossier.resolve()
+        if not meme and autre["fil"] == depot["fil"] and datetime.timedelta() <= date - lire_date(autre["date"]) < datetime.timedelta(days=1):
+            titres.append(f"« {autre.get('titre') or fichier.parent.name} »")
+    return list(dict.fromkeys(titres))
 
 
 def verifier_programme(element, ou, presents, cites, erreurs, remarques):
