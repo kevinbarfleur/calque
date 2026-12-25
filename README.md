@@ -2,7 +2,7 @@
 
 Un seul endroit pour essayer ce que les fils livrent, et leur répondre.
 
-Chaque fil dépose son travail dans un dossier. Calque le montre : la liste des sujets à gauche, le sujet ouvert au centre, l'avis de Kévin à droite. En haut, un bouton passe d'une vue à l'autre du même sujet : **Jouer** (le niveau, dans la fenêtre), **Carte**, **Dessins**, **Fiche**, et aussi Page, Film, Musique ou Programme. Pendant qu'on joue, Ctrl + Tab passe à la carte, puis ramène au même endroit, et Ctrl + P joint une photo à l'avis sans quitter le niveau. Un avis donné en jouant dit où on était dans le niveau.
+Chaque fil dépose son travail dans un dossier. Calque le montre : la liste des sujets à gauche, le sujet ouvert au centre, l'avis de Kévin à droite. En haut, un bouton passe d'une vue à l'autre du même sujet : **Jouer** (le niveau, dans la fenêtre), **Carte**, **Dessins**, **Fiche**, et aussi Page, Film, Musique ou Programme. Pendant qu'on joue, Ctrl + Tab passe à la carte, puis ramène au même endroit, et Ctrl + P joint une photo à l'avis sans quitter le niveau. Un avis donné en jouant dit où on était dans le niveau ; sur un film ou un morceau, « Noter le moment » y écrit où on en est.
 
 C'est une application Windows, en Rust avec GPUI, dans un seul fichier : `Calque.exe`. Elle ne demande pas internet.
 

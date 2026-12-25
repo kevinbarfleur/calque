@@ -82,13 +82,8 @@ impl Fenetre {
             .border_b_1()
             .border_color(couleurs.hairline())
             .overflow_x_scroll()
-            .children(vue.elements.iter().enumerate().map(|(index, element)| {
-                let nom = if element.titre.is_empty() {
-                    format!("{} {}", genre.nom(), index + 1)
-                } else {
-                    element.titre.clone()
-                };
-                Pill::new(format!("choix.{index}"), nom)
+            .children((0..vue.elements.len()).map(|index| {
+                Pill::new(format!("choix.{index}"), vue.nom_de_l_element(index))
                     .selected(index == rang)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.choisir_element(genre, index, cx);

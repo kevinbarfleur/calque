@@ -79,6 +79,16 @@ pub struct VueMontree<'a> {
     pub elements: &'a [Element],
 }
 
+impl VueMontree<'_> {
+    /// Le titre d'un élément, ou son rang s'il n'en a pas : « Musique 2 ».
+    pub fn nom_de_l_element(&self, rang: usize) -> String {
+        match self.elements.get(rang) {
+            Some(element) if !element.titre.is_empty() => element.titre.clone(),
+            _ => format!("{} {}", self.genre.nom(), rang + 1),
+        }
+    }
+}
+
 /// Un sujet : un lieu, un film, une musique, un programme…
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sujet {

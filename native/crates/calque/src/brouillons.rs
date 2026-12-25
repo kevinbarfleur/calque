@@ -3,7 +3,7 @@
 //! Un dossier par avis, à côté des réglages : `brouillons/<sujet>/<dépôt>/`, avec son texte et ses
 //! photos. Fermer Calque, ou une panne, ne fait donc rien perdre. L'envoyer efface le dossier.
 
-use crate::retours::Endroit;
+use crate::retours::Ou;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -15,8 +15,8 @@ pub struct Garde {
     /// Le sujet et le dépôt, séparés par une barre.
     pub cle: String,
     pub texte: String,
-    /// Chaque photo, et l'endroit du niveau où elle a été prise.
-    pub photos: Vec<(PathBuf, Option<Endroit>)>,
+    /// Chaque photo, et l'endroit où elle a été prise.
+    pub photos: Vec<(PathBuf, Option<Ou>)>,
 }
 
 pub fn racine() -> PathBuf {
@@ -43,7 +43,7 @@ pub fn ajouter_une_photo(
     racine: &Path,
     cle: &str,
     png: &[u8],
-    ou: Option<&Endroit>,
+    ou: Option<&Ou>,
 ) -> std::io::Result<PathBuf> {
     let dossier = racine.join(cle);
     std::fs::create_dir_all(&dossier)?;
@@ -135,6 +135,7 @@ fn dans(dossier: &Path) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::retours::Endroit;
 
     const CLE: &str = "aubepine/2026-12-24-2000-world";
 
@@ -145,13 +146,13 @@ mod tests {
         assert_eq!(relire(&racine), []);
         ecrire(&racine, CLE, "Trop b").unwrap();
         ecrire(&racine, CLE, "Trop bas.").unwrap();
-        let ou = Endroit {
+        let ou = Ou::Niveau(Endroit {
             x: 63.2,
             y: 25.,
             z: -44.,
             cap: 90.,
             pres_de: "Le phare".into(),
-        };
+        });
         let premiere = ajouter_une_photo(&racine, CLE, b"un", Some(&ou)).unwrap();
         let seconde = ajouter_une_photo(&racine, CLE, b"deux", None).unwrap();
         assert_eq!(std::fs::read(&seconde).unwrap(), b"deux");

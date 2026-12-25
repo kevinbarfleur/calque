@@ -12,15 +12,15 @@ use live::ScreenRect;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     AcceleratorKeyPressedEventHandler, CreateCoreWebView2ControllerCompletedHandler,
-    CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, ProcessFailedEventHandler,
-    take_pwstr,
+    CreateCoreWebView2EnvironmentCompletedHandler, DocumentTitleChangedEventHandler,
+    NavigationCompletedEventHandler, NavigationStartingEventHandler,
+    NewWindowRequestedEventHandler, ProcessFailedEventHandler, take_pwstr,
 };
 use windows::Win32::Foundation::{
     COLORREF, E_POINTER, HMODULE, HWND, LPARAM, LRESULT, RECT, WPARAM,
@@ -69,6 +69,8 @@ pub struct Moteur {
     /// La fenêtre du moteur, zéro tant qu'elle n'existe pas.
     fenetre: Arc<AtomicIsize>,
     etat: EtatPartage,
+    /// Où en est le film ou le morceau, en millisecondes.
+    moment: Arc<AtomicU64>,
 }
 
 impl Moteur {
@@ -81,12 +83,14 @@ impl Moteur {
         let (ordres, a_faire) = channel();
         let fenetre = Arc::new(AtomicIsize::new(0));
         let etat = Arc::new(Mutex::new(Etat::Ouverture));
+        let moment = Arc::new(AtomicU64::new(0));
         let lance = std::thread::Builder::new().name("page".into()).spawn({
-            let (fenetre, etat) = (fenetre.clone(), etat.clone());
+            let (fenetre, etat, moment) = (fenetre.clone(), etat.clone(), moment.clone());
             move || {
                 let demande = Demande {
                     proprietaire: HWND(proprietaire as _),
                     muet,
+                    moment,
                     sur_raccourci: Box::new(sur_raccourci),
                 };
                 if let Err(erreur) = tourner(demande, &profil, a_faire, &fenetre, etat.clone()) {
@@ -102,6 +106,7 @@ impl Moteur {
             ordres,
             fenetre,
             etat,
+            moment,
         }
     }
 
@@ -118,13 +123,19 @@ impl Moteur {
         }
     }
 
-    /// Une autre page est demandée : l'échec de la précédente ne compte plus.
+    /// Une autre page est demandée : l'échec de la précédente ne compte plus, ni où elle en était.
     pub fn recommencer(&self) {
         noter(&self.etat, Etat::Ouverture);
+        self.moment.store(0, Ordering::Relaxed);
     }
 
     pub fn rater(&self, raison: String) {
         noter(&self.etat, Etat::Rate(raison));
+    }
+
+    /// Où en est le film ou le morceau, en secondes.
+    pub fn moment(&self) -> f64 {
+        self.moment.load(Ordering::Relaxed) as f64 / 1000.
     }
 
     pub fn etat(&self) -> Etat {
@@ -145,6 +156,7 @@ struct Demande {
     /// Sa fenêtre.
     proprietaire: HWND,
     muet: bool,
+    moment: Arc<AtomicU64>,
     sur_raccourci: Box<dyn Fn(Raccourci)>,
 }
 
@@ -165,6 +177,8 @@ struct Hote {
     /// Calque veut la page à l'écran, et elle a quelque chose à montrer.
     voulue: Cell<bool>,
     prete: Cell<bool>,
+    /// La page ne fait aucun bruit. `None` : rien ne lui a encore été dit.
+    silence: Cell<Option<bool>>,
 }
 
 thread_local! {
@@ -197,6 +211,7 @@ fn tourner(
             fond: Cell::new(0),
             voulue: Cell::new(false),
             prete: Cell::new(false),
+            silence: Cell::new(None),
         });
         HOTE.set(Some(ici.clone()));
         let fenetre = creer_la_fenetre(proprietaire)?;
@@ -321,10 +336,18 @@ impl Hote {
             reglages.SetIsStatusBarEnabled(false)?;
             reglages.SetAreHostObjectsAllowed(false)?;
             reglages.SetIsWebMessageEnabled(false)?;
-            if self.demande.muet {
-                vue.cast::<ICoreWebView2_8>()?.SetIsMuted(true)?;
-            }
             let mut jeton = 0;
+
+            let ici = self.clone();
+            vue.add_DocumentTitleChanged(
+                &DocumentTitleChangedEventHandler::create(Box::new(move |vue, _| {
+                    if let Some(vue) = vue {
+                        ici.suivre_la_lecture(&vue)?;
+                    }
+                    Ok(())
+                })),
+                &mut jeton,
+            )?;
 
             let ici = self.clone();
             vue.add_NavigationCompleted(
@@ -449,6 +472,16 @@ impl Hote {
             );
         }
         self.montrer_ou_cacher();
+        Ok(())
+    }
+
+    /// Le lecteur écrit dans son titre où il en est. Avant de lire, ce n'est pas un nombre.
+    fn suivre_la_lecture(&self, vue: &ICoreWebView2) -> Result<()> {
+        let mut titre = PWSTR::null();
+        unsafe { vue.DocumentTitle(&mut titre)? };
+        let secondes: f64 = take_pwstr(titre).parse().unwrap_or(0.);
+        let moment = (secondes * 1000.) as u64;
+        self.demande.moment.store(moment, Ordering::Relaxed);
         Ok(())
     }
 
@@ -582,16 +615,18 @@ impl Hote {
         if let Some(controleur) = self.controleur.borrow().clone() {
             let _ = unsafe { controleur.SetIsVisible(montrer) };
         }
-        if !self.voulue.get()
-            && let Some(vue) = self.vue.borrow().clone()
-        {
-            // Un film ou une musique qu'on ne voit plus ne pourrait pas s'arrêter.
-            let _ = unsafe {
-                vue.ExecuteScript(
-                    w!("document.querySelectorAll('video, audio').forEach((m) => m.pause())"),
-                    None,
-                )
-            };
+        if let Some(vue) = self.vue.borrow().clone() {
+            // Une fois la page cachée, on ne pourrait plus rien y arrêter. Un film ou un morceau se met
+            // en pause ; une page qui fait ses sons elle-même se tait, et se réentend au retour.
+            if !self.voulue.get() {
+                let _ = unsafe {
+                    vue.ExecuteScript(
+                        w!("document.querySelectorAll('video, audio').forEach((m) => m.pause())"),
+                        None,
+                    )
+                };
+            }
+            self.taire(&vue, self.demande.muet || !self.voulue.get());
         }
         let _ = unsafe {
             ShowWindow(
@@ -599,6 +634,31 @@ impl Hote {
                 if montrer { SW_SHOWNA } else { SW_HIDE },
             )
         };
+    }
+
+    /// Coupe tout le son de la page, ou le rend.
+    fn taire(&self, vue: &ICoreWebView2, silence: bool) {
+        if self.silence.get() == Some(silence) {
+            return;
+        }
+        let fait = unsafe {
+            vue.cast::<ICoreWebView2_8>()
+                .and_then(|vue| vue.SetIsMuted(silence))
+        };
+        match fait {
+            Ok(()) => {
+                self.silence.set(Some(silence));
+                log::info!(
+                    "page : {}",
+                    if silence {
+                        "elle se tait"
+                    } else {
+                        "elle s'entend"
+                    }
+                );
+            }
+            Err(erreur) => log::warn!("le son de la page n'a pas changé : {}", dire(&erreur)),
+        }
     }
 }
 

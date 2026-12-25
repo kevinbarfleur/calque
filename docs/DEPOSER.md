@@ -102,6 +102,7 @@ PNG, JPG ou WebP. Pour un niveau, commencer par le parcours du joueur, avec la h
 Mets la page et tout ce qu'elle charge dans le dossier du dépôt : elle s'ouvre dans la fenêtre, sans internet et sans connexion. Une page déjà en ligne se donne avec `"adresse": "https://…"` ; elle s'ouvre dans le navigateur de Kévin, parce que Calque n'est pas connecté à son compte Claude.
 
 - **La largeur.** La page a 852 pixels de large quand Calque s'ouvre, et environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux.
+- **Le son.** Il ne part qu'après un premier clic dans la page : c'est la règle du moteur. Quand Kévin passe à une autre vue, Calque coupe le son de la page, et le rend au retour. Tu n'as rien à faire.
 - **La 3D.** WebGL 2 marche dans la fenêtre. Mais il arrive que Windows arrête ce qui dessine, puis le relance, et tout ce que la page lui avait donné est perdu. Écoute `webglcontextlost`, en appelant `preventDefault()`, et reconstruis ta scène à `webglcontextrestored`. Sans ça, il reste un carré blanc.
 
 ### `film` et `musique`
@@ -111,7 +112,7 @@ Mets la page et tout ce qu'elle charge dans le dossier du dépôt : elle s'ouvre
 { "vue": "musique", "elements": [ { "titre": "La Place vide", "fichier": "la-place-vide.mp3", "texte": "Troisième version." } ] }
 ```
 
-MP4 (H.264) ou WebM ; MP3, OGG ou WAV.
+MP4 (H.264) ou WebM ; MP3, OGG ou WAV. Donne un titre à chaque morceau : l'avis de Kévin le reprend. Un bouton « Noter le moment » y écrit où il en est : « À 0 min 47 de « La Place vide » : ».
 
 ### `programme` : un programme qui s'ouvre dans sa propre fenêtre
 
@@ -123,7 +124,7 @@ MP4 (H.264) ou WebM ; MP3, OGG ou WAV.
 
 Kévin écrit son avis dans Calque, avec des photos s'il veut, puis l'envoie. Calque le range sur son ordinateur, dans `livrables/<sujet>/retours/<date>/retour.json`, et le copie : Kévin le colle dans ton fil.
 
-Son message finit par « Depuis Calque » : le sujet, la vue et le dépôt dont il parle. S'il jouait, il dit aussi où il était, vers où il regardait, et combien d'images par seconde le niveau montrait. Puis viennent les fichiers : ses photos, chacune avec l'endroit où elle a été prise, et `niveau.txt`, ce que le niveau a écrit pendant sa visite, erreurs comprises.
+Son message finit par « Depuis Calque » : le sujet, la vue et le dépôt dont il parle. S'il jouait, il dit aussi où il était, vers où il regardait, et combien d'images par seconde le niveau montrait. Si la vue montrait plusieurs dessins ou plusieurs morceaux, il dit lequel. Puis viennent les fichiers : ses photos, chacune avec l'endroit du niveau, ou le moment du film, où elle a été prise, et `niveau.txt`, ce que le niveau a écrit pendant sa visite, erreurs comprises.
 
 Regarde-les avant de répondre. Ils se lisent avec `device_stage_files` si le dossier `calque` de son ordinateur t'est ouvert ; sinon, demande-les au fil Tools.
 

@@ -25,7 +25,7 @@ use crate::paquet;
 use crate::programme::{self, Programme, Veille};
 use crate::raccourcis::Raccourci;
 use crate::reglages::{self, Cadre};
-use crate::retours::Endroit;
+use crate::retours::Ou;
 use crate::systeme;
 use crate::web::Web;
 use gpui_kit::component::TitleBar;
@@ -94,8 +94,8 @@ impl Message {
 struct Photo {
     png: Arc<Vec<u8>>,
     vignette: Arc<gpui_kit::RenderImage>,
-    /// L'endroit du niveau où elle a été prise.
-    ou: Option<Endroit>,
+    /// L'endroit où elle a été prise.
+    ou: Option<Ou>,
     /// Où elle attend que l'avis parte. `None` si elle n'a pas pu s'écrire.
     fichier: Option<PathBuf>,
 }

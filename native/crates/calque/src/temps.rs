@@ -56,6 +56,12 @@ pub fn court(quand: Timestamp, maintenant: Timestamp) -> String {
     }
 }
 
+/// Un moment d'un film ou d'un morceau, comme le montre son lecteur : « 1 min 05 ».
+pub fn moment(secondes: f64) -> String {
+    let secondes = secondes.max(0.) as u64;
+    format!("{} min {:02}", secondes / 60, secondes % 60)
+}
+
 /// Le jour et l'heure, dans le fuseau de l'ordinateur.
 pub fn long(quand: Timestamp, maintenant: Timestamp) -> String {
     let fuseau = TimeZone::system();
@@ -128,6 +134,13 @@ mod tests {
         assert_eq!(depuis("2026-12-20T20:00:00Z"), "4 j");
         // Une horloge en avance ne donne pas un âge négatif.
         assert_eq!(depuis("2026-12-24T23:00:00Z"), "à l'instant");
+    }
+
+    #[test]
+    fn un_moment_se_dit_comme_dans_un_lecteur() {
+        assert_eq!(moment(0.), "0 min 00");
+        assert_eq!(moment(47.9), "0 min 47");
+        assert_eq!(moment(3_725.), "62 min 05");
     }
 
     #[test]

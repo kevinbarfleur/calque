@@ -101,6 +101,7 @@ impl Fenetre {
         .size_full();
         let ailleurs = self.bouton_ailleurs(vue, element, cx);
         let est_une_page = vue.genre == Genre::Page;
+        let se_joue = matches!(vue.genre, Genre::Film | Genre::Musique);
         div()
             .flex_1()
             .min_h_0()
@@ -125,6 +126,14 @@ impl Fenetre {
                             .text_color(couleurs.text_secondary)
                             .child(titre),
                     )
+                    .children(se_joue.then(|| {
+                        Button::new("page.moment", "Noter le moment")
+                            .icon(IconName::Clock)
+                            .disabled(!prete)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.noter_le_moment(window, cx);
+                            }))
+                    }))
                     .child(
                         Button::new("page.photo", "Photo pour ton avis")
                             .icon(IconName::Camera)

@@ -1,8 +1,8 @@
 //! Les avis de Kévin : un dossier par avis, avec son texte et ses photos.
 //!
 //! Calque les écrit à côté du sujet, dans `retours/<date>/retour.json`. Le texte à envoyer au fil dit
-//! de quel dépôt il parle, où Kévin était dans le niveau, et où sont les photos : le fil sait les lire
-//! sur l'ordinateur.
+//! de quel dépôt il parle, où Kévin était dans le niveau ou ce qu'il regardait, et où sont les photos :
+//! le fil sait les lire sur l'ordinateur.
 
 use crate::depot::Genre;
 use crate::temps;
@@ -64,6 +64,61 @@ impl fmt::Display for Endroit {
     }
 }
 
+/// Ce qui était montré, quand ce n'est pas le niveau.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Devant {
+    /// Son nom, si la vue montre plusieurs choses.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub titre: String,
+    /// Où en était le film ou le morceau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secondes: Option<f64>,
+}
+
+impl fmt::Display for Devant {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let titre = format!("« {} »", self.titre);
+        match (self.secondes.map(temps::moment), self.titre.is_empty()) {
+            (Some(moment), true) => write!(f, "à {moment}"),
+            (Some(moment), false) => write!(f, "à {moment} de {titre}"),
+            (None, _) => f.write_str(&titre),
+        }
+    }
+}
+
+/// D'où un avis est donné, ou une photo prise. Les deux s'écrivent sans rien pour les distinguer : un
+/// endroit du niveau a toujours ses mètres.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Ou {
+    Niveau(Endroit),
+    Devant(Devant),
+}
+
+impl Ou {
+    /// Le même, sans le moment du film ou du morceau. `None` s'il ne reste rien à dire.
+    pub fn sans_moment(self) -> Option<Self> {
+        match self {
+            Self::Devant(Devant { titre, .. }) => {
+                (!titre.is_empty()).then_some(Self::Devant(Devant {
+                    titre,
+                    secondes: None,
+                }))
+            }
+            niveau => Some(niveau),
+        }
+    }
+}
+
+impl fmt::Display for Ou {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Niveau(endroit) => endroit.fmt(f),
+            Self::Devant(devant) => devant.fmt(f),
+        }
+    }
+}
+
 /// Un avis, comme il est écrit sur le disque.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Retour {
@@ -83,12 +138,12 @@ pub struct Retour {
     pub vue: Option<Genre>,
     #[serde(default)]
     pub photos: Vec<String>,
-    /// Où il était dans le niveau en l'envoyant.
+    /// Où il était en l'envoyant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ou: Option<Endroit>,
-    /// Où il était en prenant chaque photo du niveau.
+    pub ou: Option<Ou>,
+    /// Où il était en prenant chaque photo.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub ou_des_photos: BTreeMap<String, Endroit>,
+    pub ou_des_photos: BTreeMap<String, Ou>,
     /// Combien d'images par seconde le niveau montrait alors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub images_par_seconde: Option<u32>,
@@ -105,8 +160,8 @@ impl Retour {
     }
 }
 
-/// Un avis à écrire. Les photos sont des images PNG déjà prêtes, chacune avec l'endroit du niveau où
-/// elle a été prise.
+/// Un avis à écrire. Les photos sont des images PNG déjà prêtes, chacune avec l'endroit où elle a été
+/// prise.
 #[derive(Clone, Debug)]
 pub struct Nouveau {
     pub depot: String,
@@ -114,8 +169,8 @@ pub struct Nouveau {
     pub avis: Avis,
     pub texte: String,
     pub vue: Option<Genre>,
-    pub photos: Vec<(Vec<u8>, Option<Endroit>)>,
-    pub ou: Option<Endroit>,
+    pub photos: Vec<(Vec<u8>, Option<Ou>)>,
+    pub ou: Option<Ou>,
     pub images_par_seconde: Option<u32>,
     /// Le journal du niveau dont il parle.
     pub journal: Option<PathBuf>,
@@ -230,7 +285,12 @@ pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String 
     }
     message.push_str(&format!(", dépôt {}.", retour.depot));
     if let Some(ou) = &retour.ou {
-        message.push_str(&format!("\nJ'étais {ou}."));
+        let verbe = match (ou, retour.vue) {
+            (Ou::Niveau(_), _) => "J'étais",
+            (_, Some(Genre::Musique)) => "J'écoutais",
+            _ => "Je regardais",
+        };
+        message.push_str(&format!("\n{verbe} {ou}."));
     }
     if let Some(images) = retour.images_par_seconde {
         message.push_str(&format!("\n{images} images par seconde."));
@@ -278,14 +338,21 @@ mod tests {
         }
     }
 
-    fn endroit(cap: f64, pres_de: &str) -> Endroit {
-        Endroit {
+    fn endroit(cap: f64, pres_de: &str) -> Ou {
+        Ou::Niveau(Endroit {
             x: 63.2,
             y: 25.,
             z: -44.04,
             cap,
             pres_de: pres_de.into(),
-        }
+        })
+    }
+
+    fn devant(titre: &str, secondes: Option<f64>) -> Ou {
+        Ou::Devant(Devant {
+            titre: titre.into(),
+            secondes,
+        })
     }
 
     #[test]
@@ -370,6 +437,47 @@ mod tests {
             retour.dossier.display()
         );
         assert_eq!(details, attendu);
+    }
+
+    #[test]
+    fn un_avis_sur_un_morceau_dit_lequel_et_a_quel_moment() {
+        let dossier = tempfile::tempdir().unwrap();
+        let mut nouveau = nouveau("Trop fort.", Avis::AReprendre, 0);
+        nouveau.vue = Some(Genre::Musique);
+        nouveau.photos = vec![
+            (b"un".to_vec(), Some(devant("Le combat", Some(47.9)))),
+            (b"deux".to_vec(), Some(devant("", Some(65.)))),
+            (b"trois".to_vec(), Some(devant("Le village", None))),
+        ];
+        nouveau.ou = devant("Le combat", Some(90.)).sans_moment();
+        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
+        let retour = enregistrer(dossier.path(), &nouveau, quand).unwrap();
+        assert_eq!(lire(&retour.dossier).unwrap().unwrap(), retour);
+        let message = en_message("Le son", "", &retour);
+        let (_, details) = message.split_once("-world.\n").unwrap();
+        let attendu = format!(
+            "J'écoutais « Le combat ».\n\
+             Dans {} :\n\
+             - photo-1.png, à 0 min 47 de « Le combat »\n\
+             - photo-2.png, à 1 min 05\n\
+             - photo-3.png, « Le village »)",
+            retour.dossier.display()
+        );
+        assert_eq!(details, attendu);
+        // Seul dans sa vue, un morceau est déjà nommé par le dépôt.
+        assert_eq!(devant("", Some(90.)).sans_moment(), None);
+    }
+
+    #[test]
+    fn un_endroit_du_niveau_se_relit_comme_avant() {
+        let ecrit = r#"{"x":63.2,"y":25.0,"z":-44.04,"cap":90.0,"pres_de":"Le phare"}"#;
+        let lu: Ou = serde_json::from_str(ecrit).unwrap();
+        assert_eq!(lu, endroit(90., "Le phare"));
+        assert_eq!(serde_json::to_string(&lu).unwrap(), ecrit);
+        let morceau = devant("Le combat", Some(47.3));
+        let ecrit = serde_json::to_string(&morceau).unwrap();
+        assert_eq!(ecrit, r#"{"titre":"Le combat","secondes":47.3}"#);
+        assert_eq!(serde_json::from_str::<Ou>(&ecrit).unwrap(), morceau);
     }
 
     #[test]

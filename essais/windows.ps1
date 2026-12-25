@@ -225,11 +225,22 @@ if ($page) {
     Verifier 'depuis la page, Ctrl + P joint une photo et laisse le clavier' ((Photos-Jointes 'chanson') -eq 2 -and [Win]::GetForegroundWindow() -eq $page)
     Touches 0x11, 0x32; Start-Sleep 3
     Verifier 'depuis la page, Ctrl + 2 passe au film' ([bool](Select-String -Path "$env:CALQUE_PROFIL\journal.txt" -Pattern 'lecteur.html' -Quiet) -and [Win]::GetForegroundWindow() -eq $fenetre)
-    foreach ($nom in 'Film', 'Musique') {
-        Cliquer $nom; Start-Sleep 3
-        Verifier "« $nom » se montre dans Calque" ([bool](Page))
-        Photo $nom.ToLower()
-    }
+    # Un clic lance le film. Sa photo dit à quel moment elle a été prise.
+    Cliquer 'Film'; Start-Sleep 3
+    Verifier 'le film se montre dans Calque' ([bool](Page))
+    $p = [Win]::Place((Page))
+    Cliquer-A ([int](($p.G + $p.D) / 2)) ([int](($p.H + $p.B) / 2)); Start-Sleep 1
+    Touches 0x11, 0x50; Start-Sleep 1; Photo 'film'
+    $ou = Get-Content "$env:CALQUE_PROFIL\brouillons\chanson\*\photo-03.json" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json
+    Verifier "la photo d'un film dit à quel moment" ($ou.secondes -gt 0) "à $($ou.secondes) s"
+    # La barre d'espace lance la musique. « Noter le moment » l'écrit dans l'avis, qui attend la suite.
+    Cliquer 'Musique'; Start-Sleep 3
+    Verifier 'la musique se montre dans Calque' ([bool](Page))
+    $p = [Win]::Place((Page))
+    Cliquer-A ($p.G + 40) ($p.H + 40); Touches 0x20; Start-Sleep 2
+    Cliquer 'Noter le moment'; [System.Windows.Forms.SendKeys]::SendWait('un peu fort.'); Start-Sleep 1; Photo 'musique'
+    $note = Get-Content "$env:CALQUE_PROFIL\brouillons\chanson\*\avis.txt" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+    Verifier "l'avis dit à quel moment du morceau" ($note -match '^À 0 min 0[1-3] : un peu fort\.$') $note
 }
 Cliquer 'La cabane'; Start-Sleep 1
 Verifier 'la page se cache quand on la quitte' (-not (Page))
@@ -373,15 +384,20 @@ if ($jeu) {
     Verifier 'le niveau se ferme avec lui' (-not (Get-Process -Id $jeu.ProcessId -ErrorAction SilentlyContinue))
 }
 if (-not $calque.HasExited) { $calque.Kill() }
-$garde = Get-ChildItem -Recurse "$env:CALQUE_PROFIL\brouillons" -Filter 'avis.txt' -ErrorAction SilentlyContinue | Select-Object -First 1
+$garde = Get-ChildItem -Recurse "$env:CALQUE_PROFIL\brouillons\cabane" -Filter 'avis.txt' -ErrorAction SilentlyContinue | Select-Object -First 1
 Verifier "l'avis commencé est gardé" ($garde -and (Get-Content $garde.FullName -Raw -Encoding UTF8) -eq 'Il manque une porte.')
 
 # --- Une nouvelle version, posée à côté des livrables
 function LaFenetre($pid_) { [Win]::Fenetres($pid_) | Where-Object { [Win]::IsWindowVisible($_) -and [Win]::Place($_).D - [Win]::Place($_).G -gt 400 } | Select-Object -First 1 }
 Copy-Item "$env:CALQUE_PROFIL\journal.txt" (Join-Path $Sortie 'journal-premier.txt')
-$calque = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--sujet', 'cabane', '--vue', 'jouer', '--muet' -PassThru
+$calque = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--sujet', 'cabane', '--vue', 'jouer' -PassThru
 $fenetre = Attendre { LaFenetre $calque.Id } 30
 [Win]::SetForegroundWindow($fenetre) | Out-Null; Start-Sleep 3; Photo 'avis-retrouve'
+# Cette fois Calque n'est pas muet : une page s'entend tant qu'on la voit, et se tait quand on la quitte.
+function Son { Select-String -Path "$env:CALQUE_PROFIL\journal.txt" -Pattern "page : elle (s'entend|se tait)" | Select-Object -Last 1 | ForEach-Object { $_.Matches[0].Groups[1].Value } }
+Cliquer 'La chanson'; Attendre { Page } 30 | Out-Null; Start-Sleep 1; $montree = Son
+Cliquer 'La cabane'; Start-Sleep 1; $quittee = Son
+Verifier "une page s'entend, puis se tait quand on la quitte" ($montree -eq "s'entend" -and $quittee -eq 'se tait') "$montree, puis $quittee"
 # Le même programme avec un octet de plus : Windows l'ouvre pareil, et ce n'est plus le même fichier.
 $arrivee = Join-Path $Sortie 'Calque.exe'
 Copy-Item $Programme $arrivee; $flux = [IO.File]::Open($arrivee, 'Append'); $flux.WriteByte(0); $flux.Close()
