@@ -19,7 +19,7 @@ use windows_sys::Win32::System::JobObjects::{
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, HOT_KEY_MODIFIERS, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
-    UnregisterHotKey, VIRTUAL_KEY, VK_ESCAPE, VK_TAB,
+    UnregisterHotKey, VIRTUAL_KEY, VK_ESCAPE, VK_P, VK_TAB,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GW_OWNER, GetClassNameW, GetForegroundWindow, GetMessageW, GetSystemMetrics,
@@ -323,9 +323,10 @@ fn find_window(pid: u32) -> Option<isize> {
 }
 
 /// The keys the host takes. A hotkey's id is its place here.
-const HOTKEYS: [(Hotkey, HOT_KEY_MODIFIERS, VIRTUAL_KEY); 2] = [
+const HOTKEYS: [(Hotkey, HOT_KEY_MODIFIERS, VIRTUAL_KEY); 3] = [
     (Hotkey::Return, MOD_SHIFT, VK_ESCAPE),
     (Hotkey::Switch, MOD_CONTROL, VK_TAB),
+    (Hotkey::Picture, MOD_CONTROL, VK_P),
 ];
 /// Asks the hotkeys' thread to take them (`wParam` 1) or give them back (0).
 const ARM: u32 = WM_APP + 1;
@@ -341,7 +342,8 @@ pub struct Handover {
 
 impl Handover {
     /// `on_key` runs on the hotkeys' thread, after the host took the
-    /// foreground back. Nothing is taken before [`Handover::arm`].
+    /// foreground back if the key asks for it. Nothing is taken before
+    /// [`Handover::arm`].
     pub fn start(host: isize, on_key: impl Fn(Hotkey) + Send + 'static) -> Option<Self> {
         let (ready, started) = mpsc::channel();
         let join = std::thread::Builder::new()
@@ -356,7 +358,9 @@ impl Handover {
                         ARM => take(msg.wParam != 0),
                         WM_HOTKEY => {
                             if let Some((hotkey, ..)) = HOTKEYS.get(msg.wParam) {
-                                SetForegroundWindow(hwnd(host));
+                                if hotkey.leaves_the_game() {
+                                    SetForegroundWindow(hwnd(host));
+                                }
                                 on_key(*hotkey);
                             }
                         }

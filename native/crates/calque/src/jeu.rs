@@ -32,12 +32,13 @@ pub struct Jeu {
     lien: Option<Lien>,
     /// Depuis quand le joueur attend d'être emmené quelque part, tant que le niveau n'est pas relié.
     attente: Cell<Option<Instant>>,
-    /// Maj + Échap et Ctrl + Tab, prises au niveau tant qu'il a le clavier.
+    /// Maj + Échap, Ctrl + Tab et Ctrl + P, prises au niveau tant qu'il a le clavier.
     touches: Option<Handover>,
 }
 
 impl Jeu {
-    /// `sur_touche` est appelé hors du fil de l'interface, une fois le clavier revenu à Calque.
+    /// `sur_touche` est appelé hors du fil de l'interface, une fois le clavier revenu à Calque si la
+    /// touche le demande.
     #[allow(clippy::too_many_arguments)]
     pub fn lancer(
         cible: Cible,

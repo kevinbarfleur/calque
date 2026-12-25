@@ -148,10 +148,14 @@ func _physics_process(_dt: float) -> void:
 	var ou := Vector3(_aller[0], _aller[1], _aller[2])
 	_aller = null
 	var joueur := _joueur(camera)
-	if _pas_bati(joueur, ou):
-		_ecrire("Cet endroit n'est pas encore bâti dans ce niveau.")
-		return
 	var pieds := _place_libre(joueur, ou)
+	if not pieds.is_finite():
+		# Le niveau a des sols, puisqu'il y en a un sous le joueur, même loin : là-bas, il tomberait.
+		var ici := joueur.global_position
+		if _obstacle(joueur, ici + Vector3.UP, ici + Vector3.DOWN * 500.0).is_finite():
+			_ecrire("Cet endroit n'est pas encore bâti dans ce niveau.")
+			return
+		pieds = ou
 	var vers := ou + Vector3.UP * 0.9
 	if Vector2(ou.x - pieds.x, ou.z - pieds.z).length() < 0.3:
 		vers = _la_plus_longue_vue(joueur, pieds + Vector3.UP * OEIL)
@@ -165,17 +169,6 @@ func _physics_process(_dt: float) -> void:
 			joueur.velocity = Vector3.ZERO
 		joueur.reset_physics_interpolation()
 	emmene.emit(pieds)
-
-
-## Le niveau a des sols, puisque le joueur en a un sous les pieds, mais aucun autour de cet endroit.
-func _pas_bati(joueur: Node3D, ou: Vector3) -> bool:
-	if not _sol(joueur, joueur.global_position).is_finite():
-		return false
-	for rayon: float in [0.0, 1.2, 2.5]:
-		for i in (1 if rayon == 0.0 else 16):
-			if _sol(joueur, ou + Vector3(rayon, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 16.0)).is_finite():
-				return false
-	return true
 
 
 ## Une phrase en haut de l'image, le temps de la lire.
@@ -198,7 +191,7 @@ func _ecrire(phrase: String) -> void:
 
 
 ## Un sol où le joueur tient debout : à l'endroit demandé ou, si une chose le prend, à deux pas, d'où on
-## la voit. À défaut, le sol le plus proche, même le dessus de cette chose.
+## la voit. À défaut, le sol le plus proche, même le dessus de cette chose. Sans aucun sol, l'infini.
 func _place_libre(joueur: Node3D, ou: Vector3) -> Vector3:
 	for bien: bool in [true, false]:
 		for rayon: float in ([0.0, 1.8, 2.5, 1.2] if bien else [0.0, 0.8, 1.5, 2.5]):
@@ -209,7 +202,7 @@ func _place_libre(joueur: Node3D, ou: Vector3) -> Vector3:
 					continue
 				if not bien or absf(sol.y - ou.y) < 0.5 and _voit(joueur, sol, ou):
 					return sol
-	return ou
+	return Vector3.INF
 
 
 ## Le premier obstacle entre deux points, ou l'infini.

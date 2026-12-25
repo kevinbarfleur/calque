@@ -4,5 +4,8 @@
 <h1>Une page d'essai</h1>
 <p>Elle lit son style dans un autre fichier, et compte tes clics.</p>
 <button id="b">0 clic</button>
+<p id="dit">La 3D s'ouvre…</p>
+<canvas id="cube" width="400" height="300"></canvas>
 <script>let n = 0; b.onclick = () => { n++; b.textContent = n + (n > 1 ? ' clics' : ' clic') }</script>
+<script type="module" src="cube.js"></script>
 </html>

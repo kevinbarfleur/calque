@@ -142,6 +142,8 @@ pub struct Fenetre {
     /// Le brouillon dont le texte a changé depuis sa dernière écriture sur le disque.
     a_ecrire: Option<String>,
     message: Option<Message>,
+    /// Ce que devient la photo prise en jouant, dit au-dessus du niveau le temps de le lire.
+    annonce: Option<Message>,
 
     /// Les raccourcis pressés dans un niveau ou dans une page arrivent par là.
     raccourcis: UnboundedSender<Raccourci>,
@@ -377,7 +379,8 @@ impl Fenetre {
             brouillon_montre: None,
             a_ecrire: None,
             message: None,
-            raccourcis: Self::suivre_les_raccourcis(cx),
+            annonce: None,
+            raccourcis: Self::suivre_les_raccourcis(window, cx),
             a_lancer: None,
             jeu: None,
             dernier_lance: None,
@@ -701,9 +704,10 @@ impl Fenetre {
         }
     }
 
-    fn suivre(&mut self, raccourci: Raccourci, cx: &mut Context<Self>) {
+    fn suivre(&mut self, raccourci: Raccourci, window: &mut Window, cx: &mut Context<Self>) {
         match raccourci {
             Raccourci::Basculer => self.basculer(cx),
+            Raccourci::Photo => self.photographier_la_vue(window, cx),
             Raccourci::Vue(rang) => {
                 let biblio = self.biblio.clone();
                 if let Some(vue) = self.montre(&biblio).and_then(|m| m.vues.get(rang).copied()) {
@@ -714,12 +718,15 @@ impl Fenetre {
     }
 
     /// Prépare l'arrivée des raccourcis qui ne passent pas par la fenêtre.
-    fn suivre_les_raccourcis(cx: &mut Context<Self>) -> UnboundedSender<Raccourci> {
+    fn suivre_les_raccourcis(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> UnboundedSender<Raccourci> {
         let (envoi, mut arrivee) = unbounded();
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             while let Some(raccourci) = arrivee.next().await {
                 if this
-                    .update(cx, |this, cx| this.suivre(raccourci, cx))
+                    .update_in(cx, |this, window, cx| this.suivre(raccourci, window, cx))
                     .is_err()
                 {
                     break;
@@ -737,7 +744,7 @@ impl Fenetre {
             if let Some(raccourci) = Raccourci::du_nom(touche) {
                 // Une touche gardée enfoncée ne compte qu'une fois.
                 if !evenement.is_held {
-                    self.suivre(raccourci, cx);
+                    self.suivre(raccourci, window, cx);
                 }
                 cx.stop_propagation();
             }
@@ -832,6 +839,13 @@ impl Fenetre {
         })
     }
 
+    /// Le niveau a le clavier et la souris.
+    fn on_joue(&self) -> bool {
+        self.jeu
+            .as_ref()
+            .is_some_and(|jeu| jeu.clavier == live::Keyboard::Game)
+    }
+
     /// Le niveau dont la zone est montrée : celui qui tourne, ou celui qui va partir.
     fn en_jeu(&self) -> Option<&Cible> {
         let demande = self.a_lancer.as_ref().map(|demande| &demande.cible);
@@ -888,10 +902,13 @@ impl Fenetre {
                     fenetre,
                     self.muet,
                     move |touche| {
-                        // Maj + Échap a déjà fait son travail : le clavier est revenu.
-                        if touche == Hotkey::Switch {
-                            let _ = raccourcis.unbounded_send(Raccourci::Basculer);
-                        }
+                        let raccourci = match touche {
+                            // Elle a déjà fait son travail : le clavier est revenu.
+                            Hotkey::Return => return,
+                            Hotkey::Switch => Raccourci::Basculer,
+                            Hotkey::Picture => Raccourci::Photo,
+                        };
+                        let _ = raccourcis.unbounded_send(raccourci);
                     },
                 )
             });

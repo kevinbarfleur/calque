@@ -128,6 +128,28 @@ function Noms($fichier) {
 }
 # La fenêtre du moteur de pages, si elle est montrée.
 function Page { [Win]::Fenetres($script:calque.Id) | Where-Object { [Win]::Classe($_) -eq 'CalquePage' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 }
+# La part d'une couleur dans une fenêtre, d'après ce que l'écran montre vraiment.
+function Part($h, $r, $v, $b) {
+    $c = [Win]::Place($h)
+    $image = New-Object System.Drawing.Bitmap ($c.D - $c.G), ($c.B - $c.H)
+    $g = [System.Drawing.Graphics]::FromImage($image)
+    $g.CopyFromScreen($c.G, $c.H, 0, 0, $image.Size)
+    $vus = 0; $tous = 0
+    for ($x = 0; $x -lt $image.Width; $x += 8) {
+        for ($y = 0; $y -lt $image.Height; $y += 8) {
+            $p = $image.GetPixel($x, $y); $tous++
+            if ([Math]::Abs($p.R - $r) + [Math]::Abs($p.G - $v) + [Math]::Abs($p.B - $b) -lt 12) { $vus++ }
+        }
+    }
+    $g.Dispose(); $image.Dispose()
+    100 * $vus / $tous
+}
+# Le cube de la page d'essai se voit : son fond jaune vient de la 3D.
+function Cube($secondes = 10) { Attendre { $p = Page; if ($p) { $part = Part $p 240 196 94; if ($part -gt 5) { $part } } } $secondes }
+# Les programmes du moteur de pages, par leur rôle : celui qui dessine, ceux qui tiennent une page.
+function Moteur-De-Pages($role) { @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object { $_.CommandLine -match "--type=$role" }) }
+# Les photos qui attendent dans l'avis commencé sur un sujet.
+function Photos-Jointes($sujet) { @(Get-ChildItem -Recurse "$env:CALQUE_PROFIL\brouillons\$sujet" -Filter 'photo-*.png' -ErrorAction SilentlyContinue).Count }
 function DansLaFenetre($h) {
     $d = [Win]::Place($h); $c = [Win]::Place($script:fenetre)
     $d.G -ge $c.G -and $d.D -le $c.D -and $d.H -ge $c.H -and $d.B -le $c.B -and ($d.D - $d.G) -gt 600
@@ -179,11 +201,28 @@ Start-Sleep 2; Photo 'page'
 if ($page) {
     Verifier 'la page appartient à Calque' ([Win]::GetWindow($page, 4) -eq $fenetre)
     Verifier 'la page tient dans la fenêtre' (DansLaFenetre $page)
+    $jaune = Cube
+    Verifier 'la page dessine en 3D' ([bool]$jaune) ("{0:0} % du jaune de la 3D" -f $jaune)
     Cliquer 'Photo pour ton avis'; Start-Sleep 1; Photo 'photo-de-la-page'
+    Verifier 'la page a sa photo' ((Photos-Jointes 'chanson') -eq 1)
+    # Le programme du moteur qui dessine s'arrête parfois ; Windows en relance un autre, la page reste.
+    $avant = Moteur-De-Pages 'gpu-process'
+    $avant | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    $neuf = Attendre { Moteur-De-Pages 'gpu-process' | Where-Object { $_.ProcessId -notin $avant.ProcessId } } 10
+    Start-Sleep 2 # L'écran garde un instant l'ancienne image.
+    Verifier 'la page reste quand son dessin repart de zéro' ($avant -and $neuf -and (Cube)); Photo 'page-redessinee'
+    # Celui qui tient la page peut s'arrêter aussi : là, Calque le dit et propose de recommencer.
+    Moteur-De-Pages 'renderer' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Verifier "une page qui s'arrête le dit" ([bool](Trouver 'Réessayer') -and -not (Page)); Photo 'page-arretee'
+    Cliquer 'Réessayer'
+    Verifier 'Réessayer la ramène' ([bool](Cube 20)); Photo 'page-revenue'
+    $page = Page
     # Un raccourci de Calque marche aussi quand la page a le clavier.
     $p = [Win]::Place($page)
     Cliquer-A ([int](($p.G + $p.D) / 2)) ([int]($p.B - 40))
     Verifier 'un clic donne le clavier à la page' ([Win]::GetForegroundWindow() -eq $page)
+    Touches 0x11, 0x50; Start-Sleep 1
+    Verifier 'depuis la page, Ctrl + P joint une photo et laisse le clavier' ((Photos-Jointes 'chanson') -eq 2 -and [Win]::GetForegroundWindow() -eq $page)
     Touches 0x11, 0x32; Start-Sleep 3
     Verifier 'depuis la page, Ctrl + 2 passe au film' ([bool](Select-String -Path "$env:CALQUE_PROFIL\journal.txt" -Pattern 'lecteur.html' -Quiet) -and [Win]::GetForegroundWindow() -eq $fenetre)
     foreach ($nom in 'Film', 'Musique') {
@@ -238,6 +277,9 @@ if ($jeu) {
     Verifier 'un clic donne le clavier au niveau' ([Win]::GetForegroundWindow() -eq $vue)
     Touches 0x5A; Touches 0x51; Start-Sleep 1
     Photo 'on-joue'
+    # Ctrl + P prend une photo sans quitter le niveau, même quand la colonne de l'avis est rangée.
+    Touches 0x11, 0x50; Start-Sleep 1; Photo 'photo-en-jouant'
+    Verifier 'Ctrl + P joint une photo sans quitter le niveau' ((Photos-Jointes 'cabane') -eq 1 -and [Win]::GetForegroundWindow() -eq $vue)
     Touches 0x10, 0x1B; Start-Sleep 1
     Verifier 'Maj + Échap rend le clavier à Calque' ([Win]::GetForegroundWindow() -eq $fenetre)
     # Ctrl + Tab va du niveau à la carte et revient, sans la souris.
@@ -286,10 +328,10 @@ if ($retour) {
     $json = Get-Content $retour.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
     Dire (Get-Content $retour.FullName -Raw -Encoding UTF8)
     Verifier "l'avis dit ce qui a été écrit" ($json.texte -eq 'Les colonnes sont trop hautes.')
-    Verifier "l'avis a sa photo" ($json.photos.Count -eq 1 -and (Get-Item (Join-Path $retour.DirectoryName $json.photos[0])).Length -gt 10000)
+    Verifier "l'avis a ses photos" ($json.photos.Count -eq $(if ($jeu) { 2 } else { 0 }) -and -not ($json.photos | Where-Object { (Get-Item (Join-Path $retour.DirectoryName $_)).Length -lt 10000 }))
     if ($jeu) {
         $lieu = "Le bout de l'estrade"
-        Verifier "l'avis dit où il a été écrit, et où la photo a été prise" ($json.ou.pres_de -eq $lieu -and $json.ou_des_photos.'photo-1.png'.pres_de -eq $lieu)
+        Verifier "l'avis dit où il a été écrit, et où la photo a été prise" ($json.ou.pres_de -eq $lieu -and $json.ou_des_photos.'photo-1.png'.pres_de -eq $lieu -and $json.ou_des_photos.'photo-2.png'.pres_de -eq $lieu)
         $journal = Join-Path $retour.DirectoryName 'niveau.txt'
         Verifier "l'avis emporte ce que le niveau a écrit" ($json.journal -eq 'niveau.txt' -and (Test-Path $journal) -and (Get-Content $journal -Raw) -match 'Godot Engine')
     }

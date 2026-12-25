@@ -372,7 +372,22 @@ impl Hote {
 
             let ici = self.clone();
             vue.add_ProcessFailed(
-                &ProcessFailedEventHandler::create(Box::new(move |_, _| {
+                &ProcessFailedEventHandler::create(Box::new(move |_, panne| {
+                    let mut sorte = COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
+                    if let Some(panne) = panne {
+                        panne.ProcessFailedKind(&mut sorte)?;
+                    }
+                    // Le moteur a plusieurs programmes. Il relance tout seul les autres, dont celui qui
+                    // dessine, le plus fragile : la page est toujours là.
+                    if sorte != COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+                        && sorte != COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                    {
+                        log::warn!(
+                            "page : un programme du moteur a eu un accident ({})",
+                            sorte.0
+                        );
+                        return Ok(());
+                    }
                     noter(
                         &ici.etat,
                         Etat::Rate("le moteur de pages de Windows s'est arrêté".to_string()),
@@ -391,8 +406,10 @@ impl Hote {
                         && let Some(raccourci) = raccourci(&touche)?
                     {
                         touche.SetHandled(true)?;
-                        // La page se cachera : le clavier revient d'abord à Calque.
-                        let _ = SetForegroundWindow(ici.demande.proprietaire);
+                        // La page se cachera, sauf pour une photo : le clavier revient d'abord à Calque.
+                        if raccourci != Raccourci::Photo {
+                            let _ = SetForegroundWindow(ici.demande.proprietaire);
+                        }
                         (ici.demande.sur_raccourci)(raccourci);
                     }
                     Ok(())
