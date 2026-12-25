@@ -11,7 +11,7 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur répond
 
 ## Sur son ordinateur
 
-- Ne jamais ouvrir une fenêtre depuis un outil, ni celle de Calque, ni celle d'un niveau : elle passerait devant les siennes. On essaie sous Linux (Xvfb), ou sur le Windows de GitHub.
+- Ne jamais ouvrir une fenêtre depuis un outil, ni celle de Calque, ni celle d'un niveau : elle passerait devant les siennes. On essaie sous Linux (`essais/wine/`), ou sur le Windows de GitHub.
 - `essais/windows.ps1` prend la souris et le clavier. Il refuse de tourner ailleurs que chez GitHub.
 - Fabriquer passe par `native/build.ps1`, qui laisse de la place aux autres agents.
 

@@ -17,6 +17,7 @@
 //! reste se lit.
 
 use crate::depot::{self, Depot, Element, Genre};
+use crate::paquet;
 use crate::retours::{self, Avis, Retour};
 use crate::temps;
 use jiff::Timestamp;
@@ -249,12 +250,17 @@ fn lire_sujet(dossier: &Path, problemes: &mut Vec<String>) -> Option<Sujet> {
 fn lire_depot(dossier: &Path, fichier: &Path, texte: &str) -> Result<DepotLu, String> {
     let (depot, mut problemes) = Depot::lire(texte)?;
     let cle = nom_de(dossier);
+    // Ce qui est encore dans son paquet ne manque pas.
+    let arrive = depot
+        .paquet
+        .as_ref()
+        .is_none_or(|paquet| paquet::etat(dossier, paquet) == paquet::Etat::Deplie);
     for vue in &depot.vues {
         for element in &vue.elements {
             for fichier in [&element.fichier, &element.affiche].into_iter().flatten() {
                 if !reste_dans_le_depot(fichier) {
                     problemes.push(format!("« {fichier} » sort du dossier du dépôt"));
-                } else if !dossier.join(fichier).is_file() {
+                } else if arrive && !dossier.join(fichier).is_file() {
                     problemes.push(format!("il manque « {fichier} »"));
                 }
             }
@@ -490,6 +496,22 @@ mod tests {
                 "il manque « sang.mp4 »"
             ]
         );
+    }
+
+    #[test]
+    fn ce_qui_est_dans_son_paquet_ne_manque_pas() {
+        let dossier = tempfile::tempdir().unwrap();
+        let depot = deposer(
+            dossier.path(),
+            "sang",
+            "2026-12-24-2000-interfaces",
+            r#"{"sujet":"Le sang","fil":"Interfaces","vues":[{"vue":"film","fichier":"sang.mp4"}],
+                "paquet":{"morceaux":1,"octets":3,"deplie":3}}"#,
+        );
+        let problemes = || lire(dossier.path()).sujets[0].depots[0].problemes.clone();
+        assert_eq!(problemes(), Vec::<String>::new());
+        std::fs::write(depot.join(".deplie"), "").unwrap();
+        assert_eq!(problemes(), ["il manque « sang.mp4 »"]);
     }
 
     #[test]
