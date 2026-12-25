@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><title>Films dans une page</title>
+<style>
+  body { margin: 0; padding: 14px 14px 14px 40px; font: 13px/1.45 Consolas, monospace; background: #fff; color: #111; }
+  #fini { position: fixed; left: 0; top: 0; width: 26px; height: 100vh; background: #c8c8c8; }
+  video, audio { width: 150px; height: 84px; background: #888; margin: 0 6px 6px 0; }
+  pre { margin: 0; white-space: pre-wrap; }
+</style>
+<div id="fini"></div><div id="ecran"></div><pre id="dit"></pre>
+<script type="module">
+// Essaie chaque fichier comme une page ordinaire le ferait, et écrit ce qui se passe, en millisecondes.
+const ecran = document.getElementById('ecran'), dit = document.getElementById('dit');
+const une_fois = (e, quoi, ms) => new Promise((dire) => { const t = setTimeout(() => dire(false), ms); e.addEventListener(quoi, () => { clearTimeout(t); dire(true); }, { once: true }); });
+const pause = (ms) => new Promise((dire) => setTimeout(dire, ms));
+async function essayer(nom, genre, lu_d_abord) {
+  const e = document.createElement(genre); Object.assign(e, { muted: true, loop: true, playsInline: true, preload: 'none' }); ecran.append(e);
+  const t0 = performance.now(), quand = {};
+  for (const q of ['loadedmetadata', 'canplaythrough', 'playing', 'stalled', 'error']) e.addEventListener(q, () => { quand[q] ??= Math.round(performance.now() - t0); });
+  const part = une_fois(e, 'playing', 12000);
+  try { e.src = lu_d_abord ? URL.createObjectURL(await (await fetch(nom)).blob()) : nom; e.play().catch((x) => { quand.refus = x.name; }); } catch (x) { quand.lecture = String(x); }
+  const joue = await part; let saut = '-';
+  if (joue) { const s0 = performance.now(), arrive = une_fois(e, 'seeked', 8000); e.currentTime = e.duration * .8; saut = (await arrive) ? Math.round(performance.now() - s0) + ' ms' : 'JAMAIS'; await pause(1100); }
+  const ou = e.seekable.length ? e.seekable.start(0).toFixed(1) + '-' + e.seekable.end(0).toFixed(1) : 'non';
+  dit.textContent += `${nom}${lu_d_abord ? ' (fetch)' : ''} : ${joue ? 'joue' : 'NE JOUE PAS'} ${JSON.stringify(quand)} | saut ${saut} | parcours ${ou} | puis a ${e.currentTime.toFixed(2)} s sur ${(e.duration || 0).toFixed(1)}, ${e.paused ? 'ARRETE' : 'en marche'}\n`;
+  e.pause();
+}
+for (const [nom, genre] of [['petit-fin.mp4', 'video'], ['debut-1.mp4', 'video'], ['fin-1.mp4', 'video'], ['debut-20.mp4', 'video'], ['fin-20.mp4', 'video'], ['petit.wav', 'audio'], ['gros.wav', 'audio']]) await essayer(nom, genre, false);
+await essayer('debut-20.mp4', 'video', true); await essayer('gros.wav', 'audio', true);
+document.getElementById('fini').style.background = '#14c878';
+</script>
+</html>

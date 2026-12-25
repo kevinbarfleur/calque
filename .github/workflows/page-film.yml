@@ -1,0 +1,111 @@
+# Provisoire : est-ce qu'un film se lit dans une page, dans la vraie fenêtre de Calque, et en combien de temps.
+name: Film dans une page
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/page-film.yml", ".github/page-film/**"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  regarder:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/page-film
+            essais/livrables/chanson
+      - uses: actions/download-artifact@v4
+        with:
+          name: Calque
+          path: programme
+          run-id: 51743229156
+          github-token: ${{ github.token }}
+      - name: Regarder les films
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @'
+          using System; using System.Runtime.InteropServices; using System.Text;
+          public static class Win {
+              [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+              [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+              [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
+              [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+              [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+              [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Cadre c);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder t, int n);
+              delegate bool Chaque(IntPtr h, IntPtr l);
+              [DllImport("user32.dll")] static extern bool EnumWindows(Chaque f, IntPtr l);
+              [StructLayout(LayoutKind.Sequential)] public struct Cadre { public int G, H, D, B; }
+              public static Cadre Place(IntPtr h) { Cadre c; GetWindowRect(h, out c); return c; }
+              public static IntPtr Page(int pid) {
+                  IntPtr trouvee = IntPtr.Zero;
+                  EnumWindows((h, _) => { uint p; GetWindowThreadProcessId(h, out p); var t = new StringBuilder(64); GetClassName(h, t, 64);
+                      if (p == pid && t.ToString() == "CalquePage" && IsWindowVisible(h)) trouvee = h; return true; }, IntPtr.Zero);
+                  return trouvee;
+              }
+          }
+          '@
+          [Win]::SetProcessDPIAware() | Out-Null
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution : $_" }
+          $env:PYTHONUTF8 = 1
+          $sortie = (New-Item -ItemType Directory -Force sortie).FullName
+          $programme = (Resolve-Path programme/Calque.exe).Path
+          $sans = New-Object System.Text.UTF8Encoding $false
+          function Photo($nom) {
+              $e = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $b = New-Object System.Drawing.Bitmap $e.Width, $e.Height; $g = [System.Drawing.Graphics]::FromImage($b)
+              $g.CopyFromScreen($e.Location, [System.Drawing.Point]::Empty, $e.Size); $b.Save((Join-Path $sortie "$nom.png")); $g.Dispose(); $b.Dispose()
+          }
+          function Teinte($x, $y) {
+              $b = New-Object System.Drawing.Bitmap 1, 1; $g = [System.Drawing.Graphics]::FromImage($b)
+              $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $p = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose(); $p
+          }
+          function Ouvrir($nom) {
+              $env:CALQUE_PROFIL = Join-Path $PWD "essai\$nom\profil"
+              $p = Start-Process $programme -ArgumentList '--livrables', "`"$PWD\essai\$nom\livrables`"", '--sujet', 'films', '--vue', 'page', '--muet' -PassThru
+              $fin = (Get-Date).AddSeconds(30)
+              do { Start-Sleep -Milliseconds 200; $page = [Win]::Page($p.Id) } until ($page -ne [IntPtr]::Zero -or (Get-Date) -gt $fin)
+              Write-Host "$nom : page $page"
+              $p, $page
+          }
+          function Dossier($nom) {
+              $d = (New-Item -ItemType Directory -Force "essai\$nom\livrables\films\2026-12-19-1800-sound").FullName
+              [IO.File]::WriteAllText("$d\depot.json", '{"sujet": "Films", "fil": "Sound", "date": "2026-12-19T18:00:00Z", "titre": "Des films", "change": "Un essai.", "vues": [{"vue": "page", "fichier": "index.html", "titre": "La page"}]}', $sans)
+              $d
+          }
+          $source = "$PWD\essais\livrables\chanson\2026-12-19-1800-sound"
+
+          # Des fichiers de plusieurs poids, lus par une page ordinaire. Une bande verte dit que c'est fini.
+          $d = Dossier 'mesure'
+          Copy-Item .github\page-film\mesure.html "$d\index.html"
+          python .github\page-film\films.py $source $d
+          $p, $page = Ouvrir 'mesure'
+          $c = [Win]::Place($page); $fin = (Get-Date).AddSeconds(150)
+          do { Start-Sleep 1; $t = Teinte ($c.G + 12) ($c.H + 300) } until (($t.G -gt 180 -and $t.R -lt 60) -or (Get-Date) -gt $fin)
+          Photo 'mesure'; Stop-Process -Id $p.Id -Force
+
+          # La vitrine des objets, sans ses données en 3D : le bouton « Au combat ».
+          $d = Dossier 'vitrine'
+          Copy-Item .github\page-film\vitrine\* $d
+          Copy-Item "essai\mesure\livrables\films\2026-12-19-1800-sound\debut-1.mp4" "$d\encensoir.mp4"
+          $p, $page = Ouvrir 'vitrine'
+          Start-Sleep 2; Photo 'vitrine-avant'
+          $c = [Win]::Place($page)
+          [Win]::SetCursorPos($c.G + 349, $c.H + 769) | Out-Null; Start-Sleep -Milliseconds 80
+          [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+          Start-Sleep 2; Photo 'vitrine-2s'; Start-Sleep 10; Photo 'vitrine-12s'
+          Stop-Process -Id $p.Id -Force
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: page-film
+          path: sortie
+          retention-days: 7
