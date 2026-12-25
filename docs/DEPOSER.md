@@ -117,9 +117,9 @@ Avant de la déposer, regarde-la comme Calque la montre :
 node /mnt/project-files/calque/regarder.cjs <ton dossier>
 ```
 
-Le programme l'ouvre aux deux largeurs, dit ce qui manque, ce qui vient d'internet, les erreurs et ce qui dépasse, et range une image de chaque. Il ne clique sur rien : essaie toi-même les boutons.
+Le programme l'ouvre aux deux largeurs, dit ce qui manque, ce qui vient d'internet, les erreurs, ce qui dépasse et ce qui reste caché sur le côté, et range une image de chaque. Il ne clique sur rien : essaie toi-même les boutons.
 
-- **La largeur.** La page a 852 pixels de large quand Calque s'ouvre, et environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux.
+- **La largeur.** La page a 852 pixels de large quand Calque s'ouvre, et environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux. Une bande qu'on fait glisser du doigt ne glisse pas à la souris : mets-la sur plusieurs rangées.
 - **Le son.** Il ne part qu'après un premier clic dans la page : c'est la règle du moteur. Quand Kévin passe à une autre vue, Calque coupe le son de la page, et le rend au retour. Tu n'as rien à faire.
 - **Un film dans la page.** Il part aussitôt, même s'il pèse 20 Mo. Pour qu'il parte tout seul, donne-lui `muted`.
 - **La souris et le clavier.** Une page peut prendre la souris pour regarder autour de soi, avec `requestPointerLock()`, au moment d'un clic. Échap la rend, comme un changement de vue ou de programme : ta page doit accepter de la perdre. Ctrl + Tab, Ctrl + P et Ctrl + un chiffre restent à Calque ; toutes les autres touches vont à la page dès qu'on y a cliqué.

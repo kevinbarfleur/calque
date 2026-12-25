@@ -4,8 +4,9 @@
     node regarder.cjs <dossier du dépôt> [dossier des images]
 
 Sans internet, à la largeur de la fenêtre de Calque puis en plein écran. Il cherche les fichiers qui
-manquent, ce qui vient d'internet, les erreurs, et ce qui dépasse de la page. Il range une image de
-chaque : les regarder. Il ne clique sur rien : ce que font les boutons reste à essayer. */
+manquent, ce qui vient d'internet, les erreurs, ce qui dépasse de la page, et ce qu'une bande cache
+sur le côté sans qu'on puisse y aller. Il range une image de chaque : les regarder. Il ne clique sur
+rien : ce que font les boutons reste à essayer. */
 
 const fs = require("fs");
 const os = require("os");
@@ -41,6 +42,34 @@ function quiDepasse() {
     (dernier ? ` : ${nom(dernier)} « ${dernier.textContent.trim().slice(0, 40)} », dans ${nom(dernier.parentElement)}` : "");
 }
 
+/** Les bandes qui cachent une suite sur le côté, sans barre pour y aller. */
+function bandesSansBarre() {
+  return [...document.querySelectorAll("body *")].flatMap((e, rang) => {
+    const style = getComputedStyle(e);
+    const cache = e.scrollWidth - e.clientWidth;
+    const barre = e.offsetHeight - e.clientHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+    if (!/auto|scroll/.test(style.overflowX) || !e.clientWidth || cache < 9 || barre > 1) return [];
+    return [{ rang, cache, nom: `<${e.tagName.toLowerCase()}${e.id ? ` id="${e.id}"` : ""}${typeof e.className === "string" && e.className ? ` class="${e.className}"` : ""}>` }];
+  });
+}
+
+/** Celles que la molette ne fait pas glisser non plus : à la souris, leur suite est hors d'atteinte. */
+async function horsDAtteinte(page) {
+  const dites = [];
+  for (const { rang, cache, nom } of await page.evaluate(bandesSansBarre)) {
+    const bande = page.locator("body *").nth(rang);
+    const glisse = () => bande.evaluate((e) => e.scrollLeft);
+    await bande.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+    const [avant, boite] = [await glisse(), await bande.boundingBox()];
+    if (!boite) continue;
+    await page.mouse.move(boite.x + boite.width / 2, boite.y + boite.height / 2);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(600);
+    if ((await glisse()) === avant) dites.push(`${nom} cache ${cache} pixels sur le côté, sans barre : à la souris, on ne peut pas y aller`);
+  }
+  return dites;
+}
+
 async function regarder(navigateur, depot, fichier, taille, image) {
   const hote = `${path.basename(depot)}.${path.basename(path.dirname(depot))}.example`.toLowerCase().replace(/[^a-z0-9.-]/g, "-");
   const defauts = new Set();
@@ -74,6 +103,7 @@ async function regarder(navigateur, depot, fichier, taille, image) {
   const depasse = await page.evaluate(quiDepasse);
   if (depasse) defauts.add(depasse);
   await page.screenshot({ path: image });
+  for (const bande of await horsDAtteinte(page)) defauts.add(bande);
   await page.close();
   return { servis, defauts: [...defauts] };
 }
