@@ -16,6 +16,10 @@ impl Moteur {
 
     pub fn rater(&self, _: String) {}
 
+    pub fn moment(&self) -> f64 {
+        0.
+    }
+
     pub fn etat(&self) -> Etat {
         Etat::Absent("les pages ne se montrent dans Calque que sous Windows".to_string())
     }

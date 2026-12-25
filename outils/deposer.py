@@ -108,6 +108,9 @@ def verifier(dossier):
         elements = vue.get("elements", [vue])
         if not elements:
             erreurs.append(f"{genre} : la liste « elements » est vide")
+        if genre == "page" and any(e.get("fichier") for e in elements):
+            outil = pathlib.Path(__file__).absolute().with_name("regarder.cjs")
+            remarques.append(f"page : si ce n'est pas fait, regarde-la comme Calque la montre, avec « node {outil} <dossier> »")
         for rang, element in enumerate(elements, 1):
             ou = f"{genre} {rang}" if len(elements) > 1 else genre
             if element.get("fichier"):

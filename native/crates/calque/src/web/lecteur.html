@@ -39,9 +39,12 @@
     document.body.replaceChildren();
     ajouter(document.body, "p", "Ce fichier ne peut pas être lu ici.").className = "rate";
   });
+  // Calque lit ici où l'on en est, en secondes.
+  for (const quand of ["timeupdate", "seeked"])
+    lecteur.addEventListener(quand, () => { document.title = lecteur.currentTime.toFixed(1); });
   // La barre d'espace marche sans avoir à cliquer d'abord.
   addEventListener("keydown", (touche) => {
-    if (touche.code === "Space" && document.activeElement !== lecteur) {
+    if (touche.key === " " && document.activeElement !== lecteur) {
       touche.preventDefault();
       lecteur.paused ? lecteur.play() : lecteur.pause();
     }

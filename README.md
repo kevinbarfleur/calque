@@ -2,7 +2,7 @@
 
 Un seul endroit pour essayer ce que les fils livrent, et leur répondre.
 
-Chaque fil dépose son travail dans un dossier. Calque le montre : la liste des sujets à gauche, le sujet ouvert au centre, l'avis de Kévin à droite. En haut, un bouton passe d'une vue à l'autre du même sujet : **Jouer** (le niveau, dans la fenêtre), **Carte**, **Dessins**, **Fiche**, et aussi Page, Film, Musique ou Programme. Pendant qu'on joue, Ctrl + Tab passe à la carte, puis ramène au même endroit, et Ctrl + P joint une photo à l'avis sans quitter le niveau. Un avis donné en jouant dit où on était dans le niveau.
+Chaque fil dépose son travail dans un dossier. Calque le montre : la liste des sujets à gauche, le sujet ouvert au centre, l'avis de Kévin à droite. En haut, un bouton passe d'une vue à l'autre du même sujet : **Jouer** (le niveau, dans la fenêtre), **Carte**, **Dessins**, **Fiche**, et aussi Page, Film, Musique ou Programme. Pendant qu'on joue, Ctrl + Tab passe à la carte, puis ramène au même endroit, et Ctrl + P joint une photo à l'avis sans quitter le niveau. Un avis donné en jouant dit où on était dans le niveau ; sur un film ou un morceau, « Noter le moment » y écrit où on en est.
 
 C'est une application Windows, en Rust avec GPUI, dans un seul fichier : `Calque.exe`. Elle ne demande pas internet.
 
@@ -17,6 +17,7 @@ C'est une application Windows, en Rust avec GPUI, dans un seul fichier : `Calque
 | `native/webview2/` | De quoi joindre le moteur de pages de Windows, pour montrer une page, un film ou une musique dans la fenêtre. |
 | `godot/calque.gd` | À ajouter à un niveau : la carte montre où est le joueur, et peut l'emmener ailleurs. |
 | `outils/deposer.py` | Vérifie et range ce qu'un fil livre. |
+| `outils/regarder.cjs` | Ouvre les pages d'un dépôt comme Calque les montre, et dit ce qui n'irait pas. |
 | `branding/` | L'icône, et ce qui a mené à elle. |
 | `essais/` | Une petite bibliothèque de livrables, un niveau minuscule, et l'essai qui tourne sur la machine de GitHub. `essais/wine/` ouvre Calque sous Linux. |
 | `docs/DEPOSER.md` | Comment un fil dépose un livrable, et où il lit les avis. |

@@ -174,7 +174,14 @@ impl Web {
         }
     }
 
-    /// Range la page sans la fermer. Un film ou une musique s'arrête.
+    /// Où en est le film ou le morceau montré, en secondes.
+    pub fn moment(&self) -> Option<f64> {
+        let (contenu, _) = self.contenu.as_ref()?;
+        let se_joue = matches!(contenu.genre, Genre::Film | Genre::Musique);
+        (self.montre && se_joue && self.etat() == Etat::Pret).then(|| self.moteur.moment())
+    }
+
+    /// Range la page sans la fermer. Un film ou une musique s'arrête, et la page se tait.
     pub fn cacher(&mut self) {
         if self.montre {
             self.montre = false;

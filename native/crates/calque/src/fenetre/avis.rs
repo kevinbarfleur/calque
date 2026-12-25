@@ -9,7 +9,8 @@ use super::{Brouillon, Fenetre, Message, Montre, Photo};
 use crate::bibliotheque::{Bibliotheque, DepotLu, Etat, Sujet, VueMontree};
 use crate::depot::Genre;
 use crate::images::Lecture;
-use crate::retours::{self, Avis, Endroit, Nouveau, Retour};
+use crate::retours::{self, Avis, Devant, Nouveau, Ou, Retour};
+use crate::web::Web;
 use crate::{brouillons, images, systeme, temps};
 use gpui_kit::component::input::Paste;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -154,7 +155,8 @@ impl Fenetre {
         self.brouillons.get(self.brouillon_montre.as_ref()?)
     }
 
-    /// Ajoute quelques mots à l'avis en cours, et donne le clavier au champ.
+    /// Ajoute quelques mots à la fin de l'avis en cours, et donne le clavier au champ : il n'y a plus
+    /// qu'à continuer la phrase.
     pub(super) fn ajouter_au_brouillon(
         &mut self,
         mots: &str,
@@ -163,13 +165,15 @@ impl Fenetre {
     ) {
         crate::reglages::changer(cx, |reglages| reglages.avis = true);
         self.champ.update(cx, |champ, cx| {
-            let avant = champ.value().to_string();
+            let avant = champ.value();
             let separateur = if avant.is_empty() || avant.ends_with('\n') {
                 ""
             } else {
                 "\n"
             };
-            champ.set_value(format!("{avant}{separateur}{mots}"), window, cx);
+            // Remplacer tout le texte ramènerait le curseur au début.
+            champ.set_selected_range(avant.len()..avant.len(), cx);
+            champ.insert(format!("{separateur}{mots}"), window, cx);
         });
         // Le champ ne prévient que de ce qu'on y tape.
         self.retenir_le_brouillon(cx);
@@ -178,8 +182,20 @@ impl Fenetre {
         cx.notify();
     }
 
-    /// Joint une image à l'avis en cours, avec l'endroit du niveau où elle a été prise.
-    fn joindre(&mut self, octets: Vec<u8>, ou: Option<Endroit>, cx: &mut Context<Self>) {
+    /// Commence une ligne de l'avis par le moment du film ou du morceau : « À 0 min 47 : ».
+    pub(super) fn noter_le_moment(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let ici = self.montre(&biblio).and_then(|montre| self.ici(&montre));
+        if let Some(Ou::Devant(devant)) = ici
+            && devant.secondes.is_some()
+        {
+            let debut = devant.to_string().replacen('à', "À", 1);
+            self.ajouter_au_brouillon(&format!("{debut} : "), window, cx);
+        }
+    }
+
+    /// Joint une image à l'avis en cours, avec l'endroit où elle a été prise.
+    fn joindre(&mut self, octets: Vec<u8>, ou: Option<Ou>, cx: &mut Context<Self>) {
         let Some(cle) = self.brouillon_montre.clone() else {
             return;
         };
@@ -211,8 +227,8 @@ impl Fenetre {
             let _ = this.update(cx, |this, cx| match photo {
                 Ok(photo) => {
                     let ou = match &photo.ou {
-                        Some(ou) if !ou.pres_de.is_empty() => {
-                            format!(", près de « {} »", ou.pres_de)
+                        Some(Ou::Niveau(ici)) if !ici.pres_de.is_empty() => {
+                            format!(", près de « {} »", ici.pres_de)
                         }
                         _ => " à ton avis".to_string(),
                     };
@@ -304,10 +320,21 @@ impl Fenetre {
         }
     }
 
-    /// Où est le joueur, si c'est le niveau qu'on regarde.
-    fn ici(&self, montre: &Montre) -> Option<Endroit> {
-        montre.vue.filter(|vue| vue.genre == Genre::Jouer)?;
-        self.endroit(montre)
+    /// Où est le joueur, si c'est le niveau qu'on regarde ; sinon ce qui est montré, et où en est le film
+    /// ou le morceau. Seul dans sa vue, un dessin ou un morceau n'a pas besoin d'être nommé.
+    fn ici(&self, montre: &Montre) -> Option<Ou> {
+        let vue = montre.vue?;
+        if vue.genre == Genre::Jouer {
+            return self.endroit(montre).map(Ou::Niveau);
+        }
+        let plusieurs = vue.elements.len() > 1;
+        let devant = Devant {
+            titre: plusieurs
+                .then(|| vue.nom_de_l_element(montre.rang))
+                .unwrap_or_default(),
+            secondes: self.web.as_ref().and_then(Web::moment),
+        };
+        (devant != Devant::default()).then_some(Ou::Devant(devant))
     }
 
     /// Enregistre l'avis, le copie, et ouvre le fil.
@@ -344,7 +371,8 @@ impl Fenetre {
                 .iter()
                 .map(|photo| (photo.png.to_vec(), photo.ou.clone()))
                 .collect(),
-            ou: self.ici(&montre),
+            // Le moment de l'envoi ne dirait rien : le morceau a continué pendant qu'il écrivait.
+            ou: self.ici(&montre).and_then(Ou::sans_moment),
             images_par_seconde: jeu
                 .and_then(|jeu| jeu.cadence)
                 .map(|cadence| cadence.frames),
@@ -604,7 +632,7 @@ impl Fenetre {
                             .placeholder("Ce qui va, ce qui ne va pas…"),
                     ),
             )
-            .when(self.ici(montre).is_some(), |bloc| {
+            .when(matches!(self.ici(montre), Some(Ou::Niveau(_))), |bloc| {
                 bloc.child(
                     div()
                         .text_size(text::SMALL.0)
@@ -921,7 +949,7 @@ fn paragraphe(
 }
 
 /// Met une image au format PNG, avec une petite version à montrer dans la colonne.
-fn preparer_la_photo(octets: Vec<u8>, ou: Option<Endroit>) -> Result<Photo, String> {
+fn preparer_la_photo(octets: Vec<u8>, ou: Option<Ou>) -> Result<Photo, String> {
     let dossier = std::env::temp_dir();
     // L'image passe par la même lecture que les autres : mêmes formats, mêmes refus.
     let mut provisoire = dossier.join(format!("calque-photo-{}", std::process::id()));
