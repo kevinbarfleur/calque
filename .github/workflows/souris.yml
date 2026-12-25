@@ -1,0 +1,110 @@
+# Provisoire : une page peut-elle prendre la souris dans la vraie fenêtre de Calque, et la rend-elle toujours ?
+name: Souris dans une page
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/souris.yml", ".github/souris/**"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  regarder:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/souris
+      - uses: actions/download-artifact@v4
+        with:
+          name: Calque
+          path: programme
+          run-id: 51743229156
+          github-token: ${{ github.token }}
+      - name: Prendre et rendre la souris
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @'
+          using System; using System.Runtime.InteropServices; using System.Text;
+          public static class Win {
+              [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+              [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint quoi, uint a, IntPtr b, uint c);
+              [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+              [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
+              [DllImport("user32.dll")] static extern void keybd_event(byte t, byte s, uint f, IntPtr e);
+              [DllImport("user32.dll")] static extern uint MapVirtualKey(uint t, uint q);
+              [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+              [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+              [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Cadre c);
+              [DllImport("user32.dll")] static extern bool GetClipCursor(out Cadre c);
+              [DllImport("user32.dll")] static extern bool GetCursorInfo(ref Fleche f);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder t, int n);
+              delegate bool Chaque(IntPtr h, IntPtr l);
+              [DllImport("user32.dll")] static extern bool EnumWindows(Chaque f, IntPtr l);
+              [StructLayout(LayoutKind.Sequential)] public struct Cadre { public int G, H, D, B; }
+              [StructLayout(LayoutKind.Sequential)] public struct Fleche { public int Taille, Etat; public IntPtr Dessin; public int X, Y; }
+              public static Cadre Place(IntPtr h) { Cadre c; GetWindowRect(h, out c); return c; }
+              public static string Souris() { var f = new Fleche(); f.Taille = Marshal.SizeOf(f); GetCursorInfo(ref f); Cadre c; GetClipCursor(out c);
+                  return "fleche " + (f.Etat == 1 && f.Dessin != IntPtr.Zero ? "visible" : "cachee") + " en " + f.X + "," + f.Y + ", libre dans " + c.G + "," + c.H + "," + c.D + "," + c.B; }
+              public static void Touche(byte t, bool bas) { keybd_event(t, (byte)MapVirtualKey(t, 0), bas ? 0u : 2u, IntPtr.Zero); }
+              public static IntPtr Page(int pid) {
+                  IntPtr trouvee = IntPtr.Zero;
+                  EnumWindows((h, _) => { uint p; GetWindowThreadProcessId(h, out p); var t = new StringBuilder(64); GetClassName(h, t, 64);
+                      if (p == pid && t.ToString() == "CalquePage" && IsWindowVisible(h)) trouvee = h; return true; }, IntPtr.Zero);
+                  return trouvee;
+              }
+          }
+          '@
+          [Win]::SetProcessDPIAware() | Out-Null
+          [Win]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3) | Out-Null
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution : $_" }
+          $sortie = (New-Item -ItemType Directory -Force sortie).FullName
+          $programme = (Resolve-Path programme/Calque.exe).Path
+          $sans = New-Object System.Text.UTF8Encoding $false
+          function Photo($nom) {
+              $e = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $b = New-Object System.Drawing.Bitmap $e.Width, $e.Height; $g = [System.Drawing.Graphics]::FromImage($b)
+              $g.CopyFromScreen($e.Location, [System.Drawing.Point]::Empty, $e.Size); $b.Save((Join-Path $sortie "$nom.png")); $g.Dispose(); $b.Dispose()
+          }
+          function Bandes() {
+              $r = foreach ($y in 50, 150, 250) {
+                  $b = New-Object System.Drawing.Bitmap 1, 1; $g = [System.Drawing.Graphics]::FromImage($b)
+                  $g.CopyFromScreen($c.G + 12, $c.H + $y, 0, 0, $b.Size); $p = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose(); '{0:x2}{1:x2}{2:x2}' -f $p.R, $p.G, $p.B
+              }
+              "prise $(if ($r[0] -eq '1450e6') { 'OUI' } else { 'non' }), bouge $(if ($r[1] -eq '14c878') { 'OUI' } else { 'non' }), rendue $($r[2])"
+          }
+          function Dire($quoi) { $v = if ([Win]::Page($p.Id) -ne [IntPtr]::Zero) { Bandes } else { 'page cachee' }; Write-Host ("{0,-44} {1} | {2}" -f $quoi, $v, [Win]::Souris()) }
+          function Cliquer() { [Win]::SetCursorPos($c.G + 420, $c.H + 500) | Out-Null; Start-Sleep -Milliseconds 80; [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
+          function Bouger() { foreach ($i in 1..12) { [Win]::mouse_event(1, 30, 6, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 25 }; Start-Sleep -Milliseconds 300 }
+          function Taper([byte[]]$t) { foreach ($k in $t) { [Win]::Touche($k, $true); Start-Sleep -Milliseconds 30 }; foreach ($k in $t[($t.Length - 1)..0]) { [Win]::Touche($k, $false); Start-Sleep -Milliseconds 30 }; Start-Sleep -Milliseconds 1200 }
+
+          $d = (New-Item -ItemType Directory -Force "essai\livrables\souris\2026-12-19-1800-characters").FullName
+          [IO.File]::WriteAllText("$d\depot.json", '{"sujet": "Souris", "fil": "Characters", "date": "2026-12-19T18:00:00Z", "titre": "La souris", "change": "Un essai.", "vues": [{"vue": "page", "fichier": "index.html", "titre": "La page"}, {"vue": "fiche", "titre": "Une fiche", "texte": "Un texte."}]}', $sans)
+          Copy-Item .github\souris\* $d
+          $env:CALQUE_PROFIL = "$PWD\essai\profil"
+          $p = Start-Process $programme -ArgumentList '--livrables', "`"$PWD\essai\livrables`"", '--sujet', 'souris', '--vue', 'page', '--muet' -PassThru
+          $fin = (Get-Date).AddSeconds(30)
+          do { Start-Sleep -Milliseconds 200; $page = [Win]::Page($p.Id) } until ($page -ne [IntPtr]::Zero -or (Get-Date) -gt $fin)
+          $c = [Win]::Place($page); Start-Sleep 2; Dire 'ouverte'
+          Cliquer; Dire 'un clic'; Bouger; Dire 'la souris bouge'; Photo '1-prise'
+          Taper 0x1B; Dire 'Echap'; Bouger; Dire 'la souris bouge'; Photo '2-echap'
+          Start-Sleep 1; Cliquer; Bouger; Dire 'un clic, la souris bouge'
+          Taper 0x11, 0x32; Dire 'Ctrl + 2, la fiche'; Bouger; Dire 'la souris bouge'; Photo '3-fiche'
+          Taper 0x11, 0x31; Dire 'Ctrl + 1, la page'; Bouger; Dire 'la souris bouge'; Photo '4-retour'
+          Start-Sleep 1; Cliquer; Bouger; Dire 'un clic, la souris bouge'
+          Taper 0x11, 0x50; Dire 'Ctrl + P, une photo'; Bouger; Dire 'la souris bouge'; Photo '5-photo'
+          Start-Sleep 1; Cliquer; Bouger; Dire 'un clic, la souris bouge'; Photo '6-reprise'
+          $autre = Start-Process notepad -PassThru; Start-Sleep 3; Write-Host "un autre programme passe devant : $([Win]::Souris())"; Bouger; Write-Host "la souris bouge : $([Win]::Souris())"; Photo '7-autre'
+          Stop-Process -Id $autre.Id, $p.Id -Force -ErrorAction SilentlyContinue
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: souris
+          path: sortie
+          retention-days: 7
