@@ -22,7 +22,7 @@ use crate::depot::Genre;
 use crate::images::{self, Images, Lecture};
 use crate::jeu::{Cible, Jeu};
 use crate::paquet;
-use crate::programme::{self, Programme};
+use crate::programme::{self, Programme, Veille};
 use crate::raccourcis::Raccourci;
 use crate::reglages::{self, Cadre};
 use crate::retours::Endroit;
@@ -158,8 +158,8 @@ pub struct Fenetre {
     /// Les paquets qu'on déplie, par dossier de dépôt.
     depliages: HashMap<PathBuf, Depliage>,
     programme: Option<Programme>,
-    /// Une nouvelle version de Calque attend à la place de celle-ci.
-    nouvelle_version: bool,
+    /// Une nouvelle version de Calque attend ici.
+    nouvelle_version: Option<PathBuf>,
 }
 
 /// Un niveau demandé : il part dès qu'on sait où il s'ouvre, donc tout de suite à sa place.
@@ -386,7 +386,7 @@ impl Fenetre {
             a_jouer: demandes.jouer,
             depliages: HashMap::new(),
             programme: Programme::en_marche(),
-            nouvelle_version: false,
+            nouvelle_version: None,
         };
         log::info!("livrables : {}", this.racine.display());
         this.relire(window, cx);
@@ -396,6 +396,7 @@ impl Fenetre {
 
     /// Relit le dossier des livrables tant que la fenêtre vit, et ne redessine que s'il a changé.
     fn relire(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut veille = self.programme.clone().map(Veille::de);
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 let Ok((racine, connue)) =
@@ -403,19 +404,25 @@ impl Fenetre {
                 else {
                     break;
                 };
-                let lue = cx
+                let (lue, nouvelle);
+                (lue, nouvelle, veille) = cx
                     .background_executor()
                     .spawn(async move {
                         let empreinte = bibliotheque::empreinte(&racine);
-                        (empreinte != connue)
-                            .then(|| (empreinte, Arc::new(bibliotheque::lire(&racine))))
+                        let lue = (empreinte != connue)
+                            .then(|| (empreinte, Arc::new(bibliotheque::lire(&racine))));
+                        let nouvelle = veille.as_mut().and_then(|v| v.chercher(&racine));
+                        (lue, nouvelle, veille)
                     })
                     .await;
                 let _ = this.update_in(cx, |this, window, cx| {
                     if let Some((empreinte, biblio)) = lue {
                         this.recevoir(empreinte, biblio, window, cx);
                     }
-                    this.chercher_une_nouvelle_version(cx);
+                    if nouvelle != this.nouvelle_version {
+                        this.nouvelle_version = nouvelle;
+                        cx.notify();
+                    }
                 });
                 cx.background_executor().timer(RELECTURE).await;
             }
@@ -423,20 +430,12 @@ impl Fenetre {
         .detach();
     }
 
-    fn chercher_une_nouvelle_version(&mut self, cx: &mut Context<Self>) {
-        let nouvelle = self.programme.as_mut().is_some_and(Programme::est_remplace);
-        if nouvelle != self.nouvelle_version {
-            self.nouvelle_version = nouvelle;
-            cx.notify();
-        }
-    }
-
-    /// Ferme cette version de Calque et ouvre celle qui l'a remplacée.
+    /// Ferme cette version de Calque et ouvre la nouvelle.
     fn passer_la_releve(&mut self, cx: &mut Context<Self>) {
-        let Some(programme) = &self.programme else {
+        let (Some(programme), Some(nouvelle)) = (&self.programme, &self.nouvelle_version) else {
             return;
         };
-        match programme.passer_la_releve() {
+        match programme.passer_la_releve(nouvelle) {
             Ok(()) => cx.quit(),
             Err(erreur) => {
                 log::error!("la nouvelle version ne s'ouvre pas : {erreur}");

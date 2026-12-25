@@ -323,25 +323,28 @@ if (-not $calque.HasExited) { $calque.Kill() }
 $garde = Get-ChildItem -Recurse "$env:CALQUE_PROFIL\brouillons" -Filter 'avis.txt' -ErrorAction SilentlyContinue | Select-Object -First 1
 Verifier "l'avis commencé est gardé" ($garde -and (Get-Content $garde.FullName -Raw -Encoding UTF8) -eq 'Il manque une porte.')
 
-# --- Une nouvelle version, posée à la place de celle qui tourne
+# --- Une nouvelle version, posée à côté des livrables
 function LaFenetre($pid_) { [Win]::Fenetres($pid_) | Where-Object { [Win]::IsWindowVisible($_) -and [Win]::Place($_).D - [Win]::Place($_).G -gt 400 } | Select-Object -First 1 }
 Copy-Item "$env:CALQUE_PROFIL\journal.txt" (Join-Path $Sortie 'journal-premier.txt')
 $calque = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--sujet', 'cabane', '--vue', 'jouer', '--muet' -PassThru
 $fenetre = Attendre { LaFenetre $calque.Id } 30
 [Win]::SetForegroundWindow($fenetre) | Out-Null; Start-Sleep 3; Photo 'avis-retrouve'
-$ancienne = "$Programme.ancien"
-Move-Item $Programme $ancienne; Copy-Item $ancienne $Programme; (Get-Item $Programme).LastWriteTime = Get-Date
+# Le même programme avec un octet de plus : Windows l'ouvre pareil, et ce n'est plus le même fichier.
+$arrivee = Join-Path $Sortie 'Calque.exe'
+Copy-Item $Programme $arrivee; $flux = [IO.File]::Open($arrivee, 'Append'); $flux.WriteByte(0); $flux.Close()
 Verifier 'la nouvelle version se voit' ([bool](Trouver 'Nouvelle version' '' 10)); Photo 'nouvelle-version'
 Cliquer 'Nouvelle version'
 Verifier "l'ancienne se ferme" ($calque.WaitForExit(15000))
 $releve = Attendre { Get-Process | Where-Object { $_.Path -eq $Programme } | Select-Object -First 1 } 10
 $fenetre = if ($releve) { Attendre { LaFenetre $releve.Id } 20 }
-Verifier 'la nouvelle prend sa place' ([bool]$fenetre)
-Start-Sleep 3; Photo 'releve'
+Verifier 'la nouvelle prend sa place' ([bool]$fenetre -and (Get-Item $Programme).Length -eq (Get-Item $arrivee).Length)
+Verifier "l'ancienne s'efface" ([bool](Attendre { -not (Test-Path (Join-Path (Split-Path $Programme) 'Calque-avant.exe')) } 10))
+Start-Sleep 5; Photo 'releve'
+Verifier 'il ne reste rien à remplacer' (-not (Trouver 'Nouvelle version' '' 1))
 if ($releve) { $calque = $releve; $calque.CloseMainWindow() | Out-Null; $calque.WaitForExit(8000) | Out-Null }
 if (-not $calque.HasExited) { $calque.Kill() }
 Verifier 'Calque retient sa fenêtre' (Test-Path "$env:CALQUE_PROFIL\reglages.json")
 Copy-Item "$env:CALQUE_PROFIL\*" $Sortie -ErrorAction SilentlyContinue
-Remove-Item -Recurse -Force $livrables, (Join-Path $Sortie 'fils'), $env:CALQUE_PROFIL -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force $livrables, $arrivee, (Join-Path $Sortie 'fils'), $env:CALQUE_PROFIL -ErrorAction SilentlyContinue
 Dire "$rates essai(s) raté(s)"
 exit $rates

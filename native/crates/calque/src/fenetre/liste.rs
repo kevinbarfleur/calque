@@ -12,7 +12,7 @@ use gpui_kit::{
     Pixels, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use jiff::Timestamp;
-use ui::tokens::{space, text};
+use ui::tokens::{dot, radius, space, text};
 use ui::{
     ActiveTheme as _, Button, ControlSize, IconButton, IconName, ListRow, SectionLabel, Status,
 };
@@ -151,21 +151,27 @@ impl Fenetre {
             .icon(sujet.genre().map_or(IconName::File, |genre| genre.icone()))
             .second_line(
                 div()
+                    .flex()
+                    .items_center()
+                    .gap(space::SM)
                     .min_w_0()
-                    .truncate()
                     .text_size(text::SMALL.0)
                     .line_height(text::SMALL.1)
                     .text_color(couleurs.text_secondary)
-                    .child(detail),
+                    // Son niveau est ouvert, même quand on regarde autre chose.
+                    .when(joue, |ligne| {
+                        ligne.child(
+                            div()
+                                .flex_none()
+                                .size(dot::MEDIUM)
+                                .rounded(radius::PILL)
+                                .bg(couleurs.hue(Status::Success).solid),
+                        )
+                    })
+                    .child(div().flex_1().min_w_0().truncate().child(detail)),
             )
             .trailing(temps::court(sujet.date(), maintenant))
             .unread(etat == Etat::AVoir)
-            .when(joue, |ligne| {
-                ligne.indicator(couleurs.hue(Status::Success).solid)
-            })
-            .when(!joue && etat == Etat::AVoir, |ligne| {
-                ligne.indicator(couleurs.hue(Status::Waiting).solid)
-            })
             .selected(self.ouvert.as_deref() == Some(sujet.cle.as_str()))
             .on_click(cx.listener(move |this, _, _, cx| this.ouvrir_sujet(&cle, cx)))
             .into_any_element()
@@ -197,7 +203,7 @@ impl Fenetre {
             .child(bouton(Couleurs::Clair, IconName::Sun, "Clair"))
             .child(bouton(Couleurs::Sombre, IconName::Moon, "Sombre"))
             .child(div().flex_1())
-            .child(if self.nouvelle_version {
+            .child(if self.nouvelle_version.is_some() {
                 Button::new("version.nouvelle", "Nouvelle version")
                     .size(ControlSize::Small)
                     .icon(IconName::RotateCcw)

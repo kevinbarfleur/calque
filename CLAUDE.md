@@ -8,11 +8,13 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur répond
 - « Je veux une vraie application standalone avec la stack technique qu'on a actuellement. » Donc Rust et GPUI, dans un seul fichier, jamais une page web.
 - « j'aimerais bien pouvoir, du coup, switch toggle pour voir les spécifications, les dessins, les schémas qui ont été faits » : passer du niveau à sa carte est le cœur de l'application.
 - L'ancien Calque était « probablement trop complexe, même si toutes les features semblent intéressantes ». Avant d'ajouter une chose, se demander si le dépôt d'un fichier ne suffit pas.
+- Sur la version 0.3 : « C'est maintenant ça notre nouvelle application calque et on va itérer dessus petit à petit et l'améliorer. »
 
 ## Sur son ordinateur
 
 - Ne jamais ouvrir une fenêtre depuis un outil, ni celle de Calque, ni celle d'un niveau : elle passerait devant les siennes. On essaie sous Linux (`essais/wine/`), ou sur le Windows de GitHub.
 - `essais/windows.ps1` prend la souris et le clavier. Il refuse de tourner ailleurs que chez GitHub.
+- Ses icônes ouvrent le Calque installé dans `%LOCALAPPDATA%\Programs\Calque`. Une nouvelle version se pose à côté du dossier `livrables` : le Calque installé la propose, et se remplace lui-même.
 - Fabriquer passe par `native/build.ps1`, qui laisse de la place aux autres agents.
 
 ## Comment c'est monté

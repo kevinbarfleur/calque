@@ -4,7 +4,7 @@ Un seul endroit pour essayer ce que les fils livrent, et leur répondre.
 
 Chaque fil dépose son travail dans un dossier. Calque le montre : la liste des sujets à gauche, le sujet ouvert au centre, l'avis de Kévin à droite. En haut, un bouton passe d'une vue à l'autre du même sujet : **Jouer** (le niveau, dans la fenêtre), **Carte**, **Dessins**, **Fiche**, et aussi Page, Film, Musique ou Programme. Pendant qu'on joue, Ctrl + Tab passe à la carte, puis ramène au même endroit. Un avis donné en jouant dit où on était dans le niveau.
 
-C'est une application Windows, en Rust avec GPUI, dans un seul fichier : `Calque.exe`. Elle ne demande ni installation, ni internet.
+C'est une application Windows, en Rust avec GPUI, dans un seul fichier : `Calque.exe`. Elle ne demande pas internet.
 
 ## Où est quoi
 
@@ -43,7 +43,13 @@ Les essais du code : `cargo test -p calque -p live`, sous Linux ou Windows.
 
 Sans rien, Calque ouvre le dossier `livrables` à côté de lui, et le dernier sujet regardé. Ses réglages, son journal et les avis commencés sont dans `%LOCALAPPDATA%\Calque`.
 
-Une seule fenêtre à la fois : lancer Calque une seconde fois ramène celle qui est ouverte. Quand `Calque.exe` est remplacé par un plus récent, un bouton « Nouvelle version » passe à celui-ci.
+Une seule fenêtre à la fois : lancer Calque une seconde fois ramène celle qui est ouverte.
+
+## Sur l'ordinateur de Kévin
+
+Calque est installé dans `%LOCALAPPDATA%\Programs\Calque` : c'est lui qu'ouvrent les icônes du menu Démarrer et du bureau. Les livrables, eux, sont dans `Documents\GitHub\calque\livrables`.
+
+Pour donner une nouvelle version, il suffit de poser `Calque.exe` à côté de `livrables`. Le Calque installé la voit en quelques secondes et montre un bouton « Nouvelle version », en bas de la liste. Un clic la met à sa place et la rouvre ; si elle ne s'ouvre pas, l'ancienne reste.
 
 ## L'ancien Calque
 
