@@ -121,7 +121,7 @@ Le programme l'ouvre aux deux largeurs, dit ce qui manque, ce qui vient d'intern
 { "vue": "musique", "elements": [ { "titre": "La Place vide", "fichier": "la-place-vide.mp3", "texte": "Troisième version." } ] }
 ```
 
-MP4 (H.264) ou WebM ; MP3, OGG ou WAV. Donne un titre à chaque morceau : l'avis de Kévin le reprend. Un bouton « Noter le moment » y écrit où il en est : « À 0 min 47 de « La Place vide » : ».
+MP4 (H.264) ou WebM ; MP3, OGG, WAV, M4A ou FLAC. Une page lit les mêmes. Donne un titre à chaque morceau : l'avis de Kévin le reprend. Un bouton « Noter le moment » y écrit où il en est : « À 0 min 47 de « La Place vide » : ».
 
 ### `programme` : un programme qui s'ouvre dans sa propre fenêtre
 
