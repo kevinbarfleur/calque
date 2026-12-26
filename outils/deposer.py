@@ -16,6 +16,7 @@ import datetime
 import json
 import os
 import pathlib
+import posixpath
 import re
 import shutil
 import sys
@@ -44,6 +45,11 @@ MORCEAU = 24_000_000
 # Ce qu'un seul envoi accepte.
 FICHIERS_PAR_ENVOI, OCTETS_PAR_ENVOI = 50, 1_000_000_000
 MARQUE = ".copie"
+# Le style des documents, dans le dossier partagé des fils ou dans le dépôt de Calque.
+ICI = pathlib.Path(__file__).absolute().parent
+STYLE = next((d for d in (ICI / "skill/document", ICI.parent / "skill/document") if d.is_dir()), None)
+# Ce qu'une page écrit pour le demander.
+DEMANDE = re.compile(r"""["'=]((?:\.{1,2}/)*calque)/document\.css""")
 
 
 def cle(texte):
@@ -59,6 +65,19 @@ def fichiers_de(dossier):
         for chemin in dossier.rglob("*")
         if chemin.is_file() and not any(part.startswith(".") for part in chemin.relative_to(dossier).parts)
     )
+
+
+def dossier_du_style(dossier, page):
+    """Où cette page cherche le style des documents, dans le dossier du dépôt. Rien si elle ne le demande pas."""
+    demande = DEMANDE.search((dossier / page).read_text(encoding="utf-8", errors="replace"))
+    ou = demande and posixpath.normpath(posixpath.join(posixpath.dirname(page), demande[1]))
+    return None if not ou or ou.startswith("..") else ou
+
+
+def pages(depot):
+    """Les pages d'un dépôt."""
+    elements = [e for vue in depot.get("vues") or [] if vue.get("vue") == "page" for e in vue.get("elements", [vue])]
+    return [e["fichier"] for e in elements if e.get("fichier")]
 
 
 def verifier(dossier):
@@ -114,6 +133,10 @@ def verifier(dossier):
         if genre == "page" and any(e.get("fichier") for e in elements):
             outil = pathlib.Path(__file__).absolute().with_name("regarder.cjs")
             remarques.append(f"page : si ce n'est pas fait, regarde-la comme Calque la montre, avec « node {outil} <dossier> »")
+            libres = [e["fichier"] for e in elements if e.get("fichier") in presents and not dossier_du_style(dossier, e["fichier"])]
+            if libres:
+                remarques.append(f"page : « {' », « '.join(libres)} » n'a pas le style des documents. C'est normal pour une scène du jeu ; "
+                                 f"pour un document, lis {(STYLE or ICI).parent / 'document.md'}")
         if genre == "jouer":
             outil = pathlib.Path(__file__).absolute().with_name("ecouter.py")
             remarques.append(f"jouer : si le niveau a du son, écoute-le sans haut-parleur, avec « python3 {outil} <dossier> »")
@@ -225,6 +248,9 @@ def deposer(dossier):
         print(f"À savoir : le fil « {depot['fil']} » n'est pas dans fils.json. Dis-le à Tools.")
 
     copier([nom for nom in fichiers_de(dossier) if nom != "depot.json"], dossier, cible)
+    # Le style des documents voyage avec eux : ils se lisent pareil hors de Calque.
+    for ou in {dossier_du_style(dossier, page) for page in pages(depot)} - {None}:
+        copier([f.name for f in STYLE.iterdir() if f.suffix != ".html"], STYLE, cible / ou)
     # En dernier : tant qu'il n'est pas là, Calque ne montre pas le dépôt.
     cible.mkdir(parents=True, exist_ok=True)
     (cible / "depot.json").write_text(json.dumps(depot, ensure_ascii=False, indent=1), encoding="utf-8")
