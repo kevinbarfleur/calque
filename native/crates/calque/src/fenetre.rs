@@ -101,6 +101,14 @@ struct Photo {
     fichier: Option<PathBuf>,
 }
 
+/// Une version qu'on regarde à la place de la dernière.
+struct Ancienne {
+    depot: String,
+    /// Prise dans la liste des versions. Sinon, Calque l'a gardée parce qu'on s'en servait quand la nouvelle
+    /// est arrivée.
+    choisie: bool,
+}
+
 /// Un paquet en train d'être déplié, ou qui n'a pas pu l'être.
 enum Depliage {
     EnCours { fait: Arc<AtomicU64>, total: u64 },
@@ -116,7 +124,7 @@ pub struct Fenetre {
     empreinte: u64,
     ouvert: Option<String>,
     /// L'ancienne version regardée, par sujet.
-    versions: HashMap<String, String>,
+    versions: HashMap<String, Ancienne>,
     /// La vue choisie, par sujet.
     genres: HashMap<String, Genre>,
     /// Ce qu'on regardait avant de passer au niveau, par sujet.
@@ -484,8 +492,8 @@ impl Fenetre {
     }
 
     /// Un dépôt qui arrive ne dérange pas : la vue ouverte reste la même, et un niveau qui tourne ou un
-    /// avis commencé garde sa version tant qu'on n'a pas demandé la nouvelle. Ailleurs, la nouveauté
-    /// passe devant.
+    /// avis commencé garde sa version tant qu'on n'a pas demandé la nouvelle, ou quitté le sujet
+    /// (`rattraper`). Ailleurs, la nouveauté passe devant.
     fn garder_ce_qu_on_fait(&mut self, nouvelle: &Bibliotheque) {
         let connue = self.biblio.clone();
         if let Some(Montre {
@@ -511,7 +519,13 @@ impl Fenetre {
                 .iter()
                 .any(|vue| self.occupe(avant, vue) && !sujet.montre_encore(vue));
             if occupe && !self.versions.contains_key(&sujet.cle) {
-                self.versions.insert(sujet.cle.clone(), dernier.cle.clone());
+                self.versions.insert(
+                    sujet.cle.clone(),
+                    Ancienne {
+                        depot: dernier.cle.clone(),
+                        choisie: false,
+                    },
+                );
             } else if self.ouvert.as_ref() != Some(&sujet.cle) {
                 self.genres.remove(&sujet.cle);
             }
@@ -596,7 +610,7 @@ impl Fenetre {
     /// Le sujet ouvert et la vue choisie.
     fn montre<'a>(&self, biblio: &'a Bibliotheque) -> Option<Montre<'a>> {
         let sujet = biblio.sujet(self.ouvert.as_deref()?)?;
-        let vues = sujet.vues(self.versions.get(&sujet.cle).map(String::as_str));
+        let vues = sujet.vues(self.version(&sujet.cle));
         let choisie = self
             .genres
             .get(&sujet.cle)
@@ -619,13 +633,44 @@ impl Fenetre {
         })
     }
 
+    /// L'ancienne version regardée. `None` : la dernière.
+    fn version(&self, sujet: &str) -> Option<&str> {
+        self.versions
+            .get(sujet)
+            .map(|ancienne| ancienne.depot.as_str())
+    }
+
     fn ouvrir_sujet(&mut self, cle: &str, cx: &mut Context<Self>) {
+        self.rattraper(cle);
         self.ouvert = Some(cle.to_string());
         self.message = None;
         self.lieu = None;
         let garde = self.ouvert.clone();
         reglages::changer(cx, |reglages| reglages.sujet = garde);
         cx.notify();
+    }
+
+    /// En revenant à un sujet, on trouve sa dernière version, même si Calque en gardait une ancienne le
+    /// temps d'une partie ou d'un avis.
+    fn rattraper(&mut self, cle: &str) {
+        let gardee = self
+            .versions
+            .get(cle)
+            .is_some_and(|ancienne| !ancienne.choisie);
+        if !gardee || self.ouvert.as_deref() == Some(cle) {
+            return;
+        }
+        let biblio = self.biblio.clone();
+        let encore = biblio.sujet(cle).is_some_and(|sujet| {
+            sujet
+                .vues(self.version(cle))
+                .iter()
+                .any(|vue| self.occupe(sujet, vue))
+        });
+        if !encore {
+            self.versions.remove(cle);
+            self.genres.remove(cle);
+        }
     }
 
     fn choisir_vue(&mut self, genre: Genre, cx: &mut Context<Self>) {

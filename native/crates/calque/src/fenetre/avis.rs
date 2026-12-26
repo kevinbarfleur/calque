@@ -6,7 +6,7 @@
 
 use super::entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, HAUTEUR, vide};
 use super::reponses::une_reponse;
-use super::{Brouillon, Fenetre, Message, Montre, Photo};
+use super::{Ancienne, Brouillon, Fenetre, Message, Montre, Photo};
 use crate::bibliotheque::{Bibliotheque, DepotLu, Etat, Sujet, VueMontree};
 use crate::depot::Genre;
 use crate::images::Lecture;
@@ -926,7 +926,13 @@ impl Fenetre {
                             if rang == 0 {
                                 this.versions.remove(&sujet_cle);
                             } else {
-                                this.versions.insert(sujet_cle.clone(), cle.clone());
+                                this.versions.insert(
+                                    sujet_cle.clone(),
+                                    Ancienne {
+                                        depot: cle.clone(),
+                                        choisie: true,
+                                    },
+                                );
                             }
                             if let Some(genre) = genre {
                                 this.choisir_vue(genre, cx);
