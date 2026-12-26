@@ -2,7 +2,8 @@ extends Node
 ## Le lien entre un jeu et Calque, l'application où l'on essaie ce que les agents livrent.
 ##
 ## Calque lance le jeu avec « -- --calque <port> ». Ce script s'y connecte. Quand Calque montre autre
-## chose, le jeu se tait et ne dessine plus. Lancé sans Calque, il ne fait rien.
+## chose, ou que sa fenêtre est réduite, le jeu se tait et ne dessine plus. Lancé sans Calque, il ne fait
+## rien.
 ##
 ## Pour s'en servir, l'ajouter aux chargements automatiques du projet, sous le nom « Calque ». Ensuite,
 ## selon le jeu :
@@ -27,7 +28,7 @@ extends Node
 
 ## Le joueur vient d'être emmené quelque part par Calque : un Vector3, ou un Vector2 en 2D.
 signal emmene(ou)
-## Calque montre le jeu, ou montre autre chose à sa place : l'occasion de se mettre en pause.
+## On voit le jeu dans Calque, ou on ne le voit plus : l'occasion de se mettre en pause.
 signal montre(oui: bool)
 
 const RYTHME := 0.1

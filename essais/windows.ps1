@@ -233,13 +233,24 @@ if ($jeu) {
     Verifier "choisir un autre départ l'ouvre à la place de celui qui tourne" (Changer 'La cabane')
 }
 
-# --- Un second lancement ramène la fenêtre déjà ouverte
+# --- La fenêtre réduite, le niveau laisse l'ordinateur à ce qu'on fait pendant ce temps
 [Win]::ShowWindow($fenetre, 6) | Out-Null; Start-Sleep 1
+if ($jeu) {
+    $part = Sa-Part $jeu.ProcessId
+    Verifier 'la fenêtre réduite, le niveau ne dessine plus' ($part -lt 50) "$part % d'un cœur"
+}
 Qui-Travaille 'la fenêtre réduite'
+
+# --- Un second lancement ramène la fenêtre déjà ouverte
 $debut = Get-Date
 $second = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--muet' -PassThru
 Verifier 'un second lancement ne reste pas' ($second.WaitForExit(8000)) ("{0:0.0} s" -f ((Get-Date) - $debut).TotalSeconds)
 Verifier 'il ramène la fenêtre déjà ouverte' ([bool](Attendre { [Win]::GetForegroundWindow() -eq $fenetre -and [Win]::Place($fenetre).D -gt 400 } 3))
+if ($jeu) {
+    $part = Sa-Part $jeu.ProcessId
+    Verifier 'et le niveau redessine' ($part -gt 60) "$part % d'un cœur"
+    Photo 'revenue'
+}
 
 # --- L'arrêt : le niveau ne survit pas à Calque, un avis commencé, si
 Cliquer 'Jouer' 'RadioButton'

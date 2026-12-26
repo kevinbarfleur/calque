@@ -148,6 +148,13 @@ function LaisserLaPlace($jeu) { (Get-Process -Id $jeu.ProcessId).PriorityClass =
 function Le-Jeu($nom, $secondes = 30, $sauf = 0) { Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($script:calque.Id)" | Where-Object { $_.Name -eq $nom -and $_.ProcessId -ne $sauf } | Select-Object -First 1 } $secondes }
 function Sa-Fenetre($jeu, $secondes = 60) { Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } $secondes }
 
+# La part d'un cœur que prend un programme, pendant deux secondes.
+function Sa-Part($id) {
+    $avant = (Get-Process -Id $id).CPU
+    $debut = Get-Date; Start-Sleep 2
+    [int](100 * ((Get-Process -Id $id).CPU - $avant) / ((Get-Date) - $debut).TotalSeconds)
+}
+
 # Les programmes les plus occupés pendant deux secondes, en parts d'un cœur : de quoi comprendre un essai lent.
 function Qui-Travaille($quand) {
     $avant = @{}; Get-Process | ForEach-Object { $avant[$_.Id] = $_.CPU }

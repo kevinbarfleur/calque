@@ -74,7 +74,7 @@ L'avis se termine alors par « Le jeu disait « manche 5, combat 2, graine 7, à
 
 **Un jeu où l'on se promène**, en 2D ou en 3D, n'a rien à écrire. Calque trouve le personnage (le `CharacterBody2D` ou `CharacterBody3D` qui porte la caméra ; sinon, `Calque.suivre(noeud)`), le montre sur la vue `carte`, et l'y emmène quand on choisit un lieu. Il faut que la carte et le jeu comptent pareil : voir `repere` dans [depot.md](depot.md). Vers un lieu qui n'existe pas encore dans le jeu, le personnage reste où il est, et le jeu l'écrit à l'écran.
 
-Pendant que la personne regarde une autre vue, le jeu ne dessine plus et se tait, mais il continue. S'il se joue tout seul, mets-le en pause, pour qu'elle ne rate rien :
+Pendant que la personne regarde une autre vue, ou que la fenêtre de Calque est réduite, le jeu ne dessine plus et se tait, mais il continue. S'il se joue tout seul, mets-le en pause, pour qu'elle ne rate rien :
 
 ```gdscript
 Calque.montre.connect(func(oui: bool) -> void: get_tree().paused = not oui)

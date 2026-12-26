@@ -309,6 +309,13 @@ impl Fenetre {
             retenir_la_place(window, cx);
         })
         .detach();
+        // Réduite, ou laissée sur un autre bureau de Windows : personne ne voit plus le niveau.
+        cx.observe_window_visibility(window, |this, fenetre, _, _| {
+            if let Some(jeu) = &mut this.jeu {
+                jeu.a_l_ecran(fenetre.is_visible());
+            }
+        })
+        .detach();
         cx.subscribe(&champ, |this, _, evenement: &InputEvent, cx| {
             if matches!(evenement, InputEvent::Change) {
                 this.retenir_le_brouillon(cx);
