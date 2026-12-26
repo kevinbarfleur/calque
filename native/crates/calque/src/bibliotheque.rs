@@ -193,6 +193,14 @@ impl Bibliotheque {
         self.sujets.iter().find(|sujet| sujet.cle == cle)
     }
 
+    /// Le dépôt rangé dans ce dossier, et son sujet.
+    pub fn depot(&self, dossier: &Path) -> Option<(&Sujet, &DepotLu)> {
+        self.sujets.iter().find_map(|sujet| {
+            let depot = sujet.depots.iter().find(|depot| depot.dossier == dossier)?;
+            Some((sujet, depot))
+        })
+    }
+
     pub fn lien_du_fil(&self, fil: &str) -> Option<&str> {
         self.fils.get(fil).map(String::as_str)
     }
@@ -446,6 +454,7 @@ mod tests {
                     fil: "World".into(),
                     avis,
                     texte: "Plus haut.".into(),
+                    reponses: Vec::new(),
                     vue: Some(Genre::Carte),
                     photos: Vec::new(),
                     ou: None,

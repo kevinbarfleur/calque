@@ -1,10 +1,11 @@
 //! La colonne de droite : ce que le dépôt montré apporte, et l'avis qu'on en donne.
 //!
-//! L'avis s'écrit ici, avec des photos collées ou prises dans la vue. Il est gardé au fur et à mesure
-//! (`brouillons`). L'envoyer l'enregistre à côté du sujet, le met dans le presse-papiers et ouvre le fil
-//! concerné : il n'y a plus qu'à coller.
+//! L'avis s'écrit ici, avec des photos collées ou prises dans la vue, et ce qu'on a répondu dans les pages
+//! (`reponses`). Il est gardé au fur et à mesure (`brouillons`). L'envoyer l'enregistre à côté du sujet, le
+//! met dans le presse-papiers et ouvre le fil concerné : il n'y a plus qu'à coller.
 
 use super::entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, HAUTEUR, vide};
+use super::reponses::une_reponse;
 use super::{Brouillon, Fenetre, Message, Montre, Photo};
 use crate::bibliotheque::{Bibliotheque, DepotLu, Etat, Sujet, VueMontree};
 use crate::depot::Genre;
@@ -38,7 +39,7 @@ const DELAI: Duration = Duration::from_millis(500);
 const ANNONCE: Duration = Duration::from_secs(4);
 
 /// Ce qui désigne le brouillon d'un dépôt.
-fn cle_du_brouillon(sujet: &Sujet, depot: &DepotLu) -> String {
+pub(super) fn cle_du_brouillon(sujet: &Sujet, depot: &DepotLu) -> String {
     format!("{}/{}", sujet.cle, depot.cle)
 }
 
@@ -118,6 +119,12 @@ impl Fenetre {
                     let brouillon = Brouillon {
                         texte: garde.texte,
                         photos: photos.collect(),
+                        touchees: garde
+                            .reponses
+                            .iter()
+                            .map(|dite| dite.page.clone())
+                            .collect(),
+                        reponses: garde.reponses,
                     };
                     (garde.cle, brouillon)
                 })
@@ -138,6 +145,8 @@ impl Fenetre {
                     }
                     this.brouillons.insert(cle, brouillon);
                 }
+                // Une page a pu s'ouvrir avant qu'on les retrouve.
+                this.rappeler_a_la_page();
                 cx.notify();
             });
         })
@@ -151,7 +160,7 @@ impl Fenetre {
             .is_some_and(|brouillon| !brouillon.est_vide())
     }
 
-    fn brouillon(&self) -> Option<&Brouillon> {
+    pub(super) fn brouillon(&self) -> Option<&Brouillon> {
         self.brouillons.get(self.brouillon_montre.as_ref()?)
     }
 
@@ -347,8 +356,7 @@ impl Fenetre {
             return;
         };
         let brouillon = self.brouillon().cloned().unwrap_or_default();
-        let texte = brouillon.texte.trim().to_string();
-        if avis == Avis::AReprendre && texte.is_empty() && brouillon.photos.is_empty() {
+        if avis == Avis::AReprendre && brouillon.est_vide() {
             self.message = Some(Message::rate("Écris d'abord ton avis."));
             cx.notify();
             return;
@@ -364,7 +372,8 @@ impl Fenetre {
             depot: vue.depot.cle.clone(),
             fil: fil.clone(),
             avis,
-            texte,
+            texte: brouillon.texte,
+            reponses: brouillon.reponses,
             vue: Some(vue.genre),
             photos: brouillon
                 .photos
@@ -420,6 +429,7 @@ impl Fenetre {
             sujet.retours.insert(0, retour);
         }
         self.biblio = Arc::new(biblio);
+        self.rappeler_a_la_page();
         cx.notify();
     }
 
@@ -618,6 +628,7 @@ impl Fenetre {
             .flex_col()
             .gap(space::MD)
             .child(intitule(format!("Ton avis, pour {fil}"), cx))
+            .children(self.tes_reponses(cx))
             .child(
                 div()
                     // Ctrl + V avec une image dans le presse-papiers joint l'image ; avec du texte,
@@ -834,7 +845,12 @@ impl Fenetre {
             .bg(couleurs.wash(0.05))
             .flex()
             .flex_col()
-            .gap(space::XS)
+            // Une question et sa réponse se tiennent ; d'une question à l'autre, il faut de l'air.
+            .gap(if retour.reponses.is_empty() {
+                space::XS
+            } else {
+                space::MD
+            })
             .child(
                 div()
                     .text_size(text::MICRO.0)
@@ -842,6 +858,7 @@ impl Fenetre {
                     .text_color(couleurs.text_secondary)
                     .child(format!("Pour {}, {quand}", retour.fil)),
             )
+            .children(retour.reponses.iter().map(|dite| une_reponse(dite, cx)))
             .when(!texte.is_empty(), |bloc| bloc.child(texte))
             .when(!photos.is_empty(), |bloc| {
                 bloc.child(

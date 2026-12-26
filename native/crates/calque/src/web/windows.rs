@@ -7,7 +7,7 @@
 //! `WebView2Loader.dll`, voyage avec Calque (`native/webview2`). Il est écrit à côté des réglages au
 //! premier besoin, pour que Calque reste un seul fichier.
 
-use super::{Etat, Ordre, Raccourci};
+use super::{Chez, Etat, Evenement, Ordre, Raccourci, Teintes};
 use live::ScreenRect;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -20,7 +20,8 @@ use webview2_com::{
     AcceleratorKeyPressedEventHandler, CreateCoreWebView2ControllerCompletedHandler,
     CreateCoreWebView2EnvironmentCompletedHandler, DocumentTitleChangedEventHandler,
     NavigationCompletedEventHandler, NavigationStartingEventHandler,
-    NewWindowRequestedEventHandler, ProcessFailedEventHandler, take_pwstr,
+    NewWindowRequestedEventHandler, ProcessFailedEventHandler, WebMessageReceivedEventHandler,
+    take_pwstr,
 };
 use windows::Win32::Foundation::{
     COLORREF, E_POINTER, HMODULE, HWND, LPARAM, LRESULT, RECT, WPARAM,
@@ -78,7 +79,7 @@ impl Moteur {
         proprietaire: isize,
         profil: PathBuf,
         muet: bool,
-        sur_raccourci: impl Fn(Raccourci) + Send + 'static,
+        prevenir: impl Fn(Evenement) + Send + 'static,
     ) -> Self {
         let (ordres, a_faire) = channel();
         let fenetre = Arc::new(AtomicIsize::new(0));
@@ -91,7 +92,7 @@ impl Moteur {
                     proprietaire: HWND(proprietaire as _),
                     muet,
                     moment,
-                    sur_raccourci: Box::new(sur_raccourci),
+                    prevenir: Box::new(prevenir),
                 };
                 if let Err(erreur) = tourner(demande, &profil, a_faire, &fenetre, etat.clone()) {
                     noter(&etat, Etat::Absent(dire(&erreur)));
@@ -157,7 +158,7 @@ struct Demande {
     proprietaire: HWND,
     muet: bool,
     moment: Arc<AtomicU64>,
-    sur_raccourci: Box<dyn Fn(Raccourci)>,
+    prevenir: Box<dyn Fn(Evenement)>,
 }
 
 /// Ce que le fil retient. Chaque champ se prend et se rend tout de suite : Windows rappelle la
@@ -171,9 +172,9 @@ struct Hote {
     vue: RefCell<Option<ICoreWebView2>>,
     /// La page demandée avant que le moteur ne soit prêt.
     en_attente: RefCell<Option<Ordre>>,
-    /// Le nom sous lequel la page montrée voit son dossier.
-    hote: RefCell<Option<String>>,
-    fond: Cell<u32>,
+    /// D'où vient la page montrée, si c'est celle d'un dépôt.
+    chez: RefCell<Option<Chez>>,
+    teintes: Cell<Option<Teintes>>,
     /// Calque veut la page à l'écran, et elle a quelque chose à montrer.
     voulue: Cell<bool>,
     prete: Cell<bool>,
@@ -207,8 +208,8 @@ fn tourner(
             controleur: RefCell::new(None),
             vue: RefCell::new(None),
             en_attente: RefCell::new(None),
-            hote: RefCell::new(None),
-            fond: Cell::new(0),
+            chez: RefCell::new(None),
+            teintes: Cell::new(None),
             voulue: Cell::new(false),
             prete: Cell::new(false),
             silence: Cell::new(None),
@@ -335,7 +336,7 @@ impl Hote {
             reglages.SetAreDevToolsEnabled(false)?;
             reglages.SetIsStatusBarEnabled(false)?;
             reglages.SetAreHostObjectsAllowed(false)?;
-            reglages.SetIsWebMessageEnabled(false)?;
+            reglages.SetIsWebMessageEnabled(true)?;
             let mut jeton = 0;
 
             let ici = self.clone();
@@ -343,6 +344,28 @@ impl Hote {
                 &DocumentTitleChangedEventHandler::create(Box::new(move |vue, _| {
                     if let Some(vue) = vue {
                         ici.suivre_la_lecture(&vue)?;
+                    }
+                    Ok(())
+                })),
+                &mut jeton,
+            )?;
+
+            let ici = self.clone();
+            vue.add_WebMessageReceived(
+                &WebMessageReceivedEventHandler::create(Box::new(move |_, recu| {
+                    if let Some(recu) = recu {
+                        let mut adresse = PWSTR::null();
+                        recu.Source(&mut adresse)?;
+                        let adresse = take_pwstr(adresse);
+                        let mut message = PWSTR::null();
+                        recu.WebMessageAsJson(&mut message)?;
+                        let message = take_pwstr(message);
+                        let chez = ici.chez.borrow().clone();
+                        if let Some(parole) =
+                            chez.and_then(|chez| chez.entendre(&adresse, &message))
+                        {
+                            (ici.demande.prevenir)(Evenement::Parole(parole));
+                        }
                     }
                     Ok(())
                 })),
@@ -433,7 +456,7 @@ impl Hote {
                         if raccourci != Raccourci::Photo {
                             let _ = SetForegroundWindow(ici.demande.proprietaire);
                         }
-                        (ici.demande.sur_raccourci)(raccourci);
+                        (ici.demande.prevenir)(Evenement::Raccourci(raccourci));
                     }
                     Ok(())
                 })),
@@ -442,6 +465,7 @@ impl Hote {
 
             self.controleur.replace(Some(controleur));
             self.vue.replace(Some(vue));
+            self.teinter();
             self.remplir();
             if let Some(ordre) = self.en_attente.take() {
                 self.suivre(ordre);
@@ -489,10 +513,10 @@ impl Hote {
     fn est_chez_elle(&self, adresse: &str) -> bool {
         !adresse.starts_with("http")
             || self
-                .hote
+                .chez
                 .borrow()
                 .as_ref()
-                .is_some_and(|hote| adresse.starts_with(&format!("https://{hote}/")))
+                .is_some_and(|chez| chez.contient(adresse))
     }
 
     /// Fait tout ce qui est dans la file.
@@ -508,21 +532,30 @@ impl Hote {
             Ordre::Aller { .. } if vue.is_none() => {
                 self.en_attente.replace(Some(ordre));
             }
-            Ordre::Aller {
-                adresse,
-                hote,
-                fond,
-            } => {
+            Ordre::Aller { adresse, chez } => {
                 let Some(vue) = vue else { return };
-                self.fond.set(fond);
                 self.prete.set(false);
                 self.montrer_ou_cacher();
                 noter(&self.etat, Etat::Ouverture);
-                if let Err(erreur) = unsafe { self.aller(&vue, &adresse, hote) } {
+                if let Err(erreur) = unsafe { self.aller(&vue, &adresse, chez) } {
                     noter(&self.etat, Etat::Rate(dire(&erreur)));
                 }
             }
+            Ordre::Teinter(teintes) => {
+                self.teintes.set(Some(teintes));
+                self.teinter();
+            }
+            Ordre::Dire { chez, message } => {
+                if let Some(vue) = vue
+                    && let Err(erreur) = unsafe { self.dire(&vue, &chez, message) }
+                {
+                    log::warn!("la page n'a pas reçu ses réponses : {}", dire(&erreur));
+                }
+            }
             Ordre::Recharger => {
+                if let Some(chez) = &*self.chez.borrow() {
+                    chez.poser_le_style();
+                }
                 if let Some(vue) = vue
                     && let Err(erreur) = unsafe { vue.Reload() }
                 {
@@ -544,37 +577,70 @@ impl Hote {
         }
     }
 
-    unsafe fn aller(
-        &self,
-        vue: &ICoreWebView2,
-        adresse: &str,
-        hote: Option<(String, PathBuf)>,
-    ) -> Result<()> {
+    unsafe fn aller(&self, vue: &ICoreWebView2, adresse: &str, chez: Option<Chez>) -> Result<()> {
+        if let Some(chez) = &chez {
+            chez.poser_le_style();
+        }
+        let avant = self.chez.replace(chez.clone());
         unsafe {
-            if let Some(controleur) = self.controleur.borrow().clone() {
-                let [_, r, v, b] = self.fond.get().to_be_bytes();
-                controleur
-                    .cast::<ICoreWebView2Controller2>()?
-                    .SetDefaultBackgroundColor(COREWEBVIEW2_COLOR {
-                        A: 255,
-                        R: r,
-                        G: v,
-                        B: b,
-                    })?;
-            }
-            let avant = self.hote.replace(hote.as_ref().map(|(nom, _)| nom.clone()));
             let dossiers = vue.cast::<ICoreWebView2_3>()?;
             if let Some(avant) = avant {
-                dossiers.ClearVirtualHostNameToFolderMapping(&HSTRING::from(avant))?;
+                dossiers.ClearVirtualHostNameToFolderMapping(&HSTRING::from(avant.nom))?;
             }
-            if let Some((nom, dossier)) = hote {
+            if let Some(chez) = chez {
                 dossiers.SetVirtualHostNameToFolderMapping(
-                    &HSTRING::from(nom),
-                    &HSTRING::from(dossier.as_path()),
+                    &HSTRING::from(chez.nom),
+                    &HSTRING::from(chez.dossier.as_path()),
                     COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS,
                 )?;
             }
             vue.Navigate(&HSTRING::from(adresse))
+        }
+    }
+
+    /// Parle à cette page, si c'est encore elle qui est montrée.
+    unsafe fn dire(&self, vue: &ICoreWebView2, chez: &Chez, message: String) -> Result<()> {
+        let mut adresse = PWSTR::null();
+        unsafe {
+            vue.Source(&mut adresse)?;
+            if chez.fichier(&take_pwstr(adresse)).as_ref() == Some(&chez.page) {
+                vue.PostWebMessageAsJson(&HSTRING::from(message))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Le clair ou le sombre de Calque, plutôt que celui de Windows, pour la page et pour ce qu'on voit
+    /// avant elle. Le moteur le retient pour les pages suivantes.
+    fn teinter(&self) {
+        let (Some(teintes), Some(controleur), Some(vue)) = (
+            self.teintes.get(),
+            self.controleur.borrow().clone(),
+            self.vue.borrow().clone(),
+        ) else {
+            return;
+        };
+        let [_, r, v, b] = teintes.fond.to_be_bytes();
+        let fond = COREWEBVIEW2_COLOR {
+            A: 255,
+            R: r,
+            G: v,
+            B: b,
+        };
+        let couleurs = if teintes.sombre {
+            COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK
+        } else {
+            COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT
+        };
+        let fait = unsafe {
+            controleur
+                .cast::<ICoreWebView2Controller2>()
+                .and_then(|controleur| controleur.SetDefaultBackgroundColor(fond))
+                .and_then(|()| vue.cast::<ICoreWebView2_13>()?.Profile())
+                .and_then(|profil| profil.SetPreferredColorScheme(couleurs))
+        };
+        if let Err(erreur) = fait {
+            log::warn!("la page garde les couleurs de Windows : {}", dire(&erreur));
         }
     }
 
@@ -731,7 +797,8 @@ unsafe extern "system" fn repondre(
         }
         WM_ERASEBKGND => {
             if let Some(ici) = ici {
-                let [_, r, v, b] = ici.fond.get().to_be_bytes();
+                let fond = ici.teintes.get().map_or(0, |teintes| teintes.fond);
+                let [_, r, v, b] = fond.to_be_bytes();
                 let couleur = COLORREF(u32::from_be_bytes([0, b, v, r]));
                 unsafe {
                     let mut place = RECT::default();

@@ -1,8 +1,8 @@
 //! Les avis : un dossier par avis, avec son texte et ses photos.
 //!
 //! Calque les écrit à côté du sujet, dans `retours/<date>/retour.json`. Le texte à envoyer au fil dit
-//! de quel dépôt il parle, où on était dans le jeu ou ce qu'on regardait, et où sont les photos : le fil
-//! sait les lire sur l'ordinateur.
+//! ce qu'on a répondu dans ses pages, de quel dépôt il parle, où on était dans le jeu ou ce qu'on
+//! regardait, et où sont les photos : le fil sait les lire sur l'ordinateur.
 
 use crate::depot::Genre;
 use crate::temps;
@@ -145,6 +145,31 @@ impl fmt::Display for Ou {
     }
 }
 
+/// Une question posée dans une page, et ce qu'on y a répondu : mot pour mot ce qu'on a lu et touché.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Reponse {
+    pub question: String,
+    /// Une ligne par chose choisie.
+    pub reponse: String,
+    /// Le fichier de la page, dans le dépôt.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub page: String,
+    /// Le nom de la page, si la vue en montre plusieurs.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub titre: String,
+}
+
+impl Reponse {
+    /// La question, et dans quelle page si ça ne se devine pas.
+    pub fn intitule(&self) -> String {
+        if self.titre.is_empty() {
+            self.question.clone()
+        } else {
+            format!("{} ({})", self.question, self.titre)
+        }
+    }
+}
+
 /// Un avis, comme il est écrit sur le disque.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Retour {
@@ -159,6 +184,9 @@ pub struct Retour {
     pub avis: Avis,
     #[serde(default)]
     pub texte: String,
+    /// Ce qu'on a répondu dans les pages du dépôt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reponses: Vec<Reponse>,
     /// La vue ouverte quand il a été écrit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vue: Option<Genre>,
@@ -194,6 +222,7 @@ pub struct Nouveau {
     pub fil: String,
     pub avis: Avis,
     pub texte: String,
+    pub reponses: Vec<Reponse>,
     pub vue: Option<Genre>,
     pub photos: Vec<(Vec<u8>, Option<Ou>)>,
     pub ou: Option<Ou>,
@@ -258,6 +287,7 @@ pub fn enregistrer(
         fil: nouveau.fil.clone(),
         avis: nouveau.avis,
         texte: nouveau.texte.trim().to_string(),
+        reponses: nouveau.reponses.clone(),
         vue: nouveau.vue,
         photos,
         ou: nouveau.ou.clone(),
@@ -288,18 +318,10 @@ fn copier_le_journal(de: &Path, vers: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Le message à coller dans le fil : l'avis, puis de quoi il parle et où sont les photos.
+/// Le message à coller dans le fil : l'avis et les réponses, puis de quoi il parle et où sont les
+/// photos.
 pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String {
-    let mut message = String::new();
-    let texte = retour.texte.trim();
-    match (retour.avis, texte.is_empty()) {
-        (Avis::Bon, true) => message.push_str("C'est bon pour moi."),
-        (Avis::Bon, false) => {
-            message.push_str("C'est bon pour moi. ");
-            message.push_str(texte);
-        }
-        (Avis::AReprendre, _) => message.push_str(texte),
-    }
+    let mut message = ce_qu_il_dit(retour);
     message.push_str("\n\n(Depuis Calque : ");
     message.push_str(sujet);
     if let Some(vue) = retour.vue {
@@ -347,6 +369,35 @@ pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String 
     message
 }
 
+/// Ce que dit un avis : « C'est bon », les réponses données dans les pages, et ce qui est écrit.
+fn ce_qu_il_dit(retour: &Retour) -> String {
+    let texte = retour.texte.trim();
+    let bon = match retour.avis {
+        Avis::Bon => "C'est bon pour moi.",
+        Avis::AReprendre => "",
+    };
+    if retour.reponses.is_empty() {
+        return [bon, texte].join(" ").trim().to_string();
+    }
+    let reponses: Vec<String> = retour
+        .reponses
+        .iter()
+        .map(|dite| {
+            format!(
+                "{}\n→ {}",
+                dite.intitule(),
+                dite.reponse.replace('\n', "\n→ ")
+            )
+        })
+        .collect();
+    std::iter::once(bon)
+        .chain(reponses.iter().map(String::as_str))
+        .chain([texte])
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -357,6 +408,7 @@ mod tests {
             fil: "World".into(),
             avis,
             texte: texte.into(),
+            reponses: Vec::new(),
             vue: Some(Genre::Carte),
             photos: vec![(b"png".to_vec(), None); photos],
             ou: None,
@@ -432,6 +484,58 @@ mod tests {
         assert!(message.ends_with("\n- photo-1.png)"));
         let bon = enregistrer(dossier.path(), &nouveau("", Avis::Bon, 0), quand).unwrap();
         assert!(en_message("Aubépine", "", &bon).starts_with("C'est bon pour moi.\n\n"));
+    }
+
+    #[test]
+    fn les_reponses_partent_mot_pour_mot() {
+        let dossier = tempfile::tempdir().unwrap();
+        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
+        let dite = |question: &str, reponse: &str, titre: &str| Reponse {
+            question: question.into(),
+            reponse: reponse.into(),
+            page: "bilan.html".into(),
+            titre: titre.into(),
+        };
+        let mut nouveau = nouveau("", Avis::AReprendre, 0);
+        nouveau.vue = Some(Genre::Page);
+        nouveau.reponses = vec![
+            dite("Comment calmer les archers ?", "Renforcer le bouclier", ""),
+            dite(
+                "Le bruit de chaque unité",
+                "Ça va : L'archer\nÀ changer : Le géant",
+                "Les sons",
+            ),
+        ];
+        let mut dit = |texte: &str, avis| {
+            nouveau.texte = texte.into();
+            nouveau.avis = avis;
+            let retour = enregistrer(dossier.path(), &nouveau, quand).unwrap();
+            assert_eq!(lire(&retour.dossier).unwrap().unwrap(), retour);
+            let message = en_message("Les combats", "", &retour);
+            message.split_once("\n\n(Depuis").unwrap().0.to_string()
+        };
+        let reponses = "Comment calmer les archers ?\n\
+                        → Renforcer le bouclier\n\n\
+                        Le bruit de chaque unité (Les sons)\n\
+                        → Ça va : L'archer\n\
+                        → À changer : Le géant";
+        assert_eq!(dit("", Avis::AReprendre), reponses);
+        assert_eq!(
+            dit("Et vite.", Avis::AReprendre),
+            format!("{reponses}\n\nEt vite.")
+        );
+        let bon = format!("C'est bon pour moi.\n\n{reponses}\n\nEt vite.");
+        assert_eq!(dit("Et vite.", Avis::Bon), bon);
+        nouveau.reponses.clear();
+        let sans = enregistrer(dossier.path(), &nouveau, quand).unwrap();
+        assert!(
+            en_message("Les combats", "", &sans).starts_with("C'est bon pour moi. Et vite.\n\n(")
+        );
+        let ecrit = std::fs::read_to_string(sans.dossier.join(FICHIER)).unwrap();
+        assert!(
+            !ecrit.contains("reponses"),
+            "un avis sans réponse s'écrit comme avant"
+        );
     }
 
     #[test]

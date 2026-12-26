@@ -1,13 +1,15 @@
 //! Les avis commencés, gardés d'une fois sur l'autre.
 //!
-//! Un dossier par avis, à côté des réglages : `brouillons/<sujet>/<dépôt>/`, avec son texte et ses
-//! photos. Fermer Calque, ou une panne, ne fait donc rien perdre. L'envoyer efface le dossier.
+//! Un dossier par avis, à côté des réglages : `brouillons/<sujet>/<dépôt>/`, avec son texte, ses photos,
+//! et ce qu'on a répondu dans les pages. Fermer Calque, ou une panne, ne fait donc rien perdre. L'envoyer
+//! efface le dossier.
 
-use crate::retours::Ou;
+use crate::retours::{Ou, Reponse};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 const TEXTE: &str = "avis.txt";
+const REPONSES: &str = "reponses.json";
 
 /// Un avis commencé, comme on l'a retrouvé.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +17,7 @@ pub struct Garde {
     /// Le sujet et le dépôt, séparés par une barre.
     pub cle: String,
     pub texte: String,
+    pub reponses: Vec<Reponse>,
     /// Chaque photo, et l'endroit où elle a été prise.
     pub photos: Vec<(PathBuf, Option<Ou>)>,
 }
@@ -23,18 +26,31 @@ pub fn racine() -> PathBuf {
     crate::reglages::dossier().join("brouillons")
 }
 
-/// Écrit le texte. Un texte vide s'efface, et le dossier avec lui s'il ne reste pas de photo.
+/// Écrit le texte. Un texte vide s'efface, et le dossier avec lui s'il n'y reste rien.
 pub fn ecrire(racine: &Path, cle: &str, texte: &str) -> std::io::Result<()> {
-    let dossier = racine.join(cle);
-    if texte.is_empty() {
-        let _ = std::fs::remove_file(dossier.join(TEXTE));
-        ranger(&dossier);
+    remplacer(&racine.join(cle), TEXTE, texte)
+}
+
+/// Écrit ce qu'on a répondu dans les pages.
+pub fn ecrire_les_reponses(racine: &Path, cle: &str, reponses: &[Reponse]) -> std::io::Result<()> {
+    let json = if reponses.is_empty() {
+        String::new()
+    } else {
+        serde_json::to_string_pretty(reponses)?
+    };
+    remplacer(&racine.join(cle), REPONSES, &json)
+}
+
+fn remplacer(dossier: &Path, nom: &str, contenu: &str) -> std::io::Result<()> {
+    if contenu.is_empty() {
+        let _ = std::fs::remove_file(dossier.join(nom));
+        ranger(dossier);
         return Ok(());
     }
-    std::fs::create_dir_all(&dossier)?;
-    let provisoire = dossier.join("avis.tmp");
-    std::fs::write(&provisoire, texte)?;
-    std::fs::rename(provisoire, dossier.join(TEXTE))
+    std::fs::create_dir_all(dossier)?;
+    let provisoire = dossier.join(nom).with_extension("tmp");
+    std::fs::write(&provisoire, contenu)?;
+    std::fs::rename(provisoire, dossier.join(nom))
 }
 
 /// Écrit une photo à la première place libre, et rend son chemin. L'endroit où elle a été prise
@@ -93,6 +109,10 @@ pub fn relire(racine: &Path) -> Vec<Garde> {
     for sujet in dans(racine) {
         for depot in dans(&sujet) {
             let texte = std::fs::read_to_string(depot.join(TEXTE)).unwrap_or_default();
+            let reponses: Vec<Reponse> = std::fs::read(depot.join(REPONSES))
+                .ok()
+                .and_then(|lu| serde_json::from_slice(&lu).ok())
+                .unwrap_or_default();
             let photos: Vec<_> = dans(&depot)
                 .into_iter()
                 .filter(|chemin| chemin.extension().is_some_and(|fin| fin == "png"))
@@ -103,7 +123,7 @@ pub fn relire(racine: &Path) -> Vec<Garde> {
                     (chemin, ou)
                 })
                 .collect();
-            if texte.is_empty() && photos.is_empty() {
+            if texte.is_empty() && photos.is_empty() && reponses.is_empty() {
                 continue;
             }
             gardes.push(Garde {
@@ -113,6 +133,7 @@ pub fn relire(racine: &Path) -> Vec<Garde> {
                     crate::bibliotheque::nom_de(&depot)
                 ),
                 texte,
+                reponses,
                 photos,
             });
         }
@@ -160,6 +181,7 @@ mod tests {
         let garde = Garde {
             cle: CLE.into(),
             texte: "Trop bas.".into(),
+            reponses: Vec::new(),
             photos: vec![(premiere.clone(), Some(ou)), (seconde.clone(), None)],
         };
         assert_eq!(relire(&racine), [garde]);
@@ -170,6 +192,33 @@ mod tests {
         assert_eq!(troisieme, premiere);
         assert_eq!(relire(&racine)[0].photos[0], (troisieme, None));
         assert_eq!(std::fs::read(&seconde).unwrap(), b"deux");
+    }
+
+    #[test]
+    fn ce_qu_on_a_repondu_se_retrouve_aussi() {
+        let dossier = tempfile::tempdir().unwrap();
+        let racine = dossier.path().join("brouillons");
+        let reponses = [Reponse {
+            question: "Quel camp refaire ?".into(),
+            reponse: "Les archers\nLe géant".into(),
+            page: "bilan/été.html".into(),
+            titre: String::new(),
+        }];
+        ecrire_les_reponses(&racine, CLE, &reponses).unwrap();
+        // Sans texte ni photo, une réponse suffit à garder l'avis.
+        ecrire(&racine, CLE, "").unwrap();
+        let garde = Garde {
+            cle: CLE.into(),
+            texte: String::new(),
+            reponses: reponses.to_vec(),
+            photos: Vec::new(),
+        };
+        assert_eq!(relire(&racine), [garde]);
+        ecrire(&racine, CLE, "Bien.").unwrap();
+        ecrire_les_reponses(&racine, CLE, &[]).unwrap();
+        assert_eq!(relire(&racine)[0].reponses, []);
+        ecrire(&racine, CLE, "").unwrap();
+        assert!(!racine.join("aubepine").exists());
     }
 
     #[test]

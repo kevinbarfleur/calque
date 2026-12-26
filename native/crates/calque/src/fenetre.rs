@@ -4,15 +4,16 @@
 //! dessins, sa fiche. Chaque vue vient du dernier dépôt qui l'apporte, et la colonne de droite parle
 //! toujours du dépôt de la vue montrée : l'avis part au fil qui l'a faite.
 //!
-//! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `avis`, `planche`
-//! (les images), `pages` (les pages, les films, la musique), `vues` (le reste), `entete` (le haut de
-//! la fenêtre).
+//! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `avis`, `reponses`
+//! (celles données dans les pages), `planche` (les images), `pages` (les pages, les films, la musique),
+//! `vues` (le reste), `entete` (le haut de la fenêtre).
 
 mod avis;
 mod entete;
 mod liste;
 mod pages;
 mod planche;
+mod reponses;
 mod vues;
 
 use crate::Demandes;
@@ -25,9 +26,9 @@ use crate::paquet;
 use crate::programme::{self, Programme, Veille};
 use crate::raccourcis::Raccourci;
 use crate::reglages::{self, Cadre};
-use crate::retours::Ou;
+use crate::retours::{Ou, Reponse};
 use crate::systeme;
-use crate::web::Web;
+use crate::web::{Parole, Web};
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -147,6 +148,11 @@ pub struct Fenetre {
 
     /// Les raccourcis pressés dans un niveau ou dans une page arrivent par là.
     raccourcis: UnboundedSender<Raccourci>,
+    /// Et ce que disent les pages, par ici.
+    paroles: UnboundedSender<Parole>,
+    /// La dernière page qui a parlé : le dossier de son dépôt, et son fichier. Une autre vue la cache
+    /// peut-être.
+    page_ouverte: Option<(PathBuf, String)>,
     /// Le niveau qu'on vient de demander, tant que sa zone n'est pas dessinée.
     a_lancer: Option<ALancer>,
     jeu: Option<Jeu>,
@@ -178,11 +184,15 @@ struct ALancer {
 struct Brouillon {
     texte: String,
     photos: Vec<Photo>,
+    /// Ce qu'on a répondu dans les pages du dépôt, dans leur ordre.
+    reponses: Vec<Reponse>,
+    /// Les pages où l'on a répondu depuis le dernier avis, même si on a tout effacé ensuite.
+    touchees: HashSet<String>,
 }
 
 impl Brouillon {
     fn est_vide(&self) -> bool {
-        self.texte.trim().is_empty() && self.photos.is_empty()
+        self.texte.trim().is_empty() && self.photos.is_empty() && self.reponses.is_empty()
     }
 }
 
@@ -361,7 +371,9 @@ impl Fenetre {
             a_ecrire: None,
             message: None,
             annonce: None,
-            raccourcis: Self::suivre_les_raccourcis(window, cx),
+            raccourcis: Self::ecouter(Self::suivre, window, cx),
+            paroles: Self::ecouter(Self::entendre, window, cx),
+            page_ouverte: None,
             a_lancer: None,
             jeu: None,
             veille: None,
@@ -712,16 +724,17 @@ impl Fenetre {
         }
     }
 
-    /// Prépare l'arrivée des raccourcis qui ne passent pas par la fenêtre.
-    fn suivre_les_raccourcis(
+    /// Prépare l'arrivée de ce qui vient d'un niveau ou d'une page, sans passer par la fenêtre.
+    fn ecouter<T: 'static>(
+        faire: impl Fn(&mut Self, T, &mut Window, &mut Context<Self>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> UnboundedSender<Raccourci> {
+    ) -> UnboundedSender<T> {
         let (envoi, mut arrivee) = unbounded();
         cx.spawn_in(window, async move |this, cx| {
-            while let Some(raccourci) = arrivee.next().await {
+            while let Some(recu) = arrivee.next().await {
                 if this
-                    .update_in(cx, |this, window, cx| this.suivre(raccourci, window, cx))
+                    .update_in(cx, |this, window, cx| faire(this, recu, window, cx))
                     .is_err()
                 {
                     break;

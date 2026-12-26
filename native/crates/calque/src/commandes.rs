@@ -10,6 +10,7 @@
 
 use crate::bibliotheque::{self, Bibliotheque, Etat, Sujet, nom_de, reste_dans_le_depot};
 use crate::depot::{self, Depot, Element, Genre};
+use crate::document;
 use crate::retours::{self, Avis, Retour};
 use crate::systeme;
 use crate::temps;
@@ -29,9 +30,14 @@ Calque.exe --skill <projet>       pose la skill des agents dans un projet
 --livrables <dossier>, en plus : un autre dossier de livrables que celui de Calque.";
 
 /// La skill, dans le programme lui-même : elle dit toujours ce que cette version sait faire.
-const SKILL: [(&str, &str); 5] = [
+const SKILL: [(&str, &str); 7] = [
     ("SKILL.md", include_str!("../../../../skill/SKILL.md")),
     ("depot.md", include_str!("../../../../skill/depot.md")),
+    ("document.md", include_str!("../../../../skill/document.md")),
+    (
+        "document/modele.html",
+        include_str!("../../../../skill/document/modele.html"),
+    ),
     ("jeu.md", include_str!("../../../../skill/jeu.md")),
     ("fiche.md", include_str!("../../../../skill/fiche.md")),
     ("calque.gd", include_str!("../../../../godot/calque.gd")),
@@ -168,6 +174,7 @@ impl Examen {
                 self.element(dossier, vue.genre, element, &ou);
             }
         }
+        self.sans_style(dossier, &depot);
         self.inutiles(dossier, &depot);
         self.deja_la(&depot, livrables);
         self.depot = Some((depot, json));
@@ -355,6 +362,21 @@ impl Examen {
         }
     }
 
+    /// Une page qui ne prend pas le style des documents est une scène du jeu, ou un oubli.
+    fn sans_style(&mut self, dossier: &Path, depot: &Depot) {
+        let libres: Vec<String> = pages(depot)
+            .filter(|page| document::dossier(dossier, page).is_none())
+            .map(|page| format!("« {page} »"))
+            .collect();
+        if !libres.is_empty() {
+            self.remarques.push(format!(
+                "sans le style des documents : {}. C'est normal pour une scène du jeu ; pour un document, \
+                 voir document.md",
+                libres.join(", ")
+            ));
+        }
+    }
+
     /// Une page ou un jeu ont des fichiers que `depot.json` ne cite pas. Ailleurs, c'est un oubli.
     fn inutiles(&mut self, dossier: &Path, depot: &Depot) {
         let mut cites = vec![depot::FICHIER.to_string()];
@@ -420,6 +442,16 @@ impl Examen {
             ));
         }
     }
+}
+
+/// Les fichiers des pages d'un dépôt.
+fn pages(depot: &Depot) -> impl Iterator<Item = &str> {
+    depot
+        .vues
+        .iter()
+        .filter(|vue| vue.genre == Genre::Page)
+        .flat_map(|vue| &vue.elements)
+        .filter_map(|element| element.fichier.as_deref())
 }
 
 /// Un nom de dossier : « Le Port des Barques » devient « le-port-des-barques ».
@@ -518,6 +550,9 @@ fn ranger(
             std::fs::create_dir_all(dossier)?;
         }
         copier(&source.join(&fichier), &arrivee, &fichier, &avant)?;
+    }
+    for page in pages(depot) {
+        document::poser(&cible, page)?;
     }
     let mut json = json.clone();
     json["date"] = Value::String(date.strftime("%Y-%m-%dT%H:%M:%SZ").to_string());
@@ -674,11 +709,15 @@ fn poser_la_skill(projet: &Path) -> Result<String, String> {
         entier.join(".claude").join("skills")
     };
     let skill = skills.join("calque");
-    std::fs::create_dir_all(&skill)
+    let style = skill.join("document");
+    let textes = SKILL.map(|(nom, texte)| (skill.join(nom), texte.as_bytes()));
+    let document = document::FICHIERS.map(|(nom, contenu)| (style.join(nom), contenu));
+    std::fs::create_dir_all(&style)
         .and_then(|()| {
-            SKILL
+            textes
                 .iter()
-                .try_for_each(|(nom, texte)| std::fs::write(skill.join(nom), texte))
+                .chain(&document)
+                .try_for_each(|(chemin, contenu)| std::fs::write(chemin, contenu))
         })
         .map_err(|erreur| {
             format!(
@@ -893,6 +932,7 @@ mod tests {
                 fil: "Règles".into(),
                 avis,
                 texte: texte.into(),
+                reponses: Vec::new(),
                 vue: None,
                 photos: Vec::new(),
                 ou: None,
@@ -957,6 +997,12 @@ mod tests {
         for lien in liens {
             assert!(skill.join(lien).is_file(), "{lien} n'est pas posé");
         }
+        for (nom, contenu) in document::FICHIERS {
+            assert_eq!(
+                std::fs::read(skill.join("document").join(nom)).unwrap(),
+                contenu
+            );
+        }
         std::fs::write(projet.path().join(FICHE), "# Le jeu").unwrap();
         let dit = faire(&Commande::Skill(projet.path().into()), Path::new("")).unwrap();
         assert!(dit.contains("déjà écrite"), "{dit}");
@@ -988,6 +1034,78 @@ mod tests {
             examen.champs_inconnus(&json);
             assert_eq!(examen.remarques, Vec::<String>::new(), "{exemple}");
         }
+    }
+
+    /// Les mots entre guillemets de chaque `class="…"` d'un texte.
+    fn classes(texte: &str) -> impl Iterator<Item = &str> {
+        texte
+            .split("class=\"")
+            .skip(1)
+            .flat_map(|suite| suite.split('"').next().unwrap().split_whitespace())
+    }
+
+    #[test]
+    fn la_skill_ne_nomme_que_des_pieces_du_style() {
+        let texte = |nom: &str| SKILL.iter().find(|(autre, _)| *autre == nom).unwrap().1;
+        let style: String = document::FICHIERS[..2]
+            .iter()
+            .map(|(_, contenu)| std::str::from_utf8(contenu).unwrap())
+            .collect();
+        let connue = |classe: &str| {
+            style
+                .match_indices(&format!(".{classe}"))
+                .any(|(ou, trouve)| {
+                    let apres = style[ou + trouve.len()..].chars().next();
+                    !apres.is_some_and(|lettre| lettre.is_alphanumeric() || "-_".contains(lettre))
+                })
+        };
+        let exemples: Vec<&str> = texte("document.md")
+            .split("```html\n")
+            .skip(1)
+            .map(|suite| suite.split("```").next().unwrap())
+            .chain([texte("document/modele.html")])
+            .collect();
+        assert!(exemples.len() > 5, "{} exemples", exemples.len());
+        for classe in exemples.iter().flat_map(|exemple| classes(exemple)) {
+            assert!(connue(classe), "« {classe} » n'est pas dans le style");
+        }
+        // Et le modèle demande bien le style, là où Calque le pose.
+        let modele = preparer(
+            "{}",
+            &[("page.html", texte("document/modele.html").as_bytes())],
+        );
+        let ici = modele.path().join("calque");
+        assert_eq!(document::dossier(modele.path(), "page.html"), Some(ici));
+    }
+
+    #[test]
+    fn un_document_se_depose_avec_son_style() {
+        let livrables = tempfile::tempdir().unwrap();
+        let source = preparer(
+            r#"{ "sujet": "Les combats", "fil": "Règles", "change": "Le bilan.", "a_regarder": "Le titre.",
+                 "vues": [ { "vue": "page", "elements": [
+                    { "titre": "Le bilan", "fichier": "bilan/page.html" }, { "titre": "Un essai", "fichier": "essai.html" } ] } ] }"#,
+            &[
+                (
+                    "bilan/page.html",
+                    br#"<link rel="stylesheet" href="calque/document.css">"#.as_slice(),
+                ),
+                ("essai.html", b"<canvas></canvas>".as_slice()),
+            ],
+        );
+        let dit = faire(&Commande::Deposer(source.path().into()), livrables.path()).unwrap();
+        assert!(
+            dit.contains("sans le style des documents : « essai.html »."),
+            "{dit}"
+        );
+        let biblio = bibliotheque::lire(livrables.path());
+        let range = &biblio.sujets[0].depots[0];
+        assert!(range.chemin("bilan/calque/document.css").is_file());
+        assert!(!range.chemin("calque").exists());
+        assert!(
+            !source.path().join("bilan/calque").exists(),
+            "le dossier de l'agent reste le sien"
+        );
     }
 
     #[test]

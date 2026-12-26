@@ -83,21 +83,26 @@ PNG, JPG ou WebP. On s'y rapproche à la molette.
 Mets dans le dossier tout ce qu'elle charge : scripts, polices, images, données. Elle s'ouvre dans la fenêtre, sans internet. Une page en ligne se donne avec `"adresse": "https://…"`, et s'ouvre alors dans le navigateur de la personne.
 
 - **La largeur.** 852 pixels quand Calque s'ouvre, environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux. Ce qui glisse du doigt ne glisse pas à la souris : mets-le sur plusieurs rangées.
-- **Le style** est celui de la fiche du projet, le même d'une page à l'autre : la personne ne doit pas réapprendre à lire à chaque livraison. Ce qui montre le jeu garde l'air du jeu.
+- **Le style** d'une page qui se lit (des résultats, un audit, une proposition, des choix à faire) est fourni par Calque, avec ses lettres, ses tableaux et ses questions : [document.md](document.md). Une page qui est une scène du jeu garde l'air du jeu.
+- **Le clair et le sombre.** La personne choisit dans Calque, et la page le sait par `prefers-color-scheme`. Un document dans le style de Calque suit tout seul.
 - **Le son** ne part qu'après un premier clic : c'est la règle du moteur. Calque le coupe quand on passe à une autre vue, et le rend au retour.
 - **Un film dans la page** part tout seul s'il a `muted`.
 - **La souris et le clavier.** `requestPointerLock()` marche au moment d'un clic ; Échap la rend, et la page doit accepter de la perdre. Ctrl + Tab, Ctrl + P et Ctrl + un chiffre restent à Calque.
 - **La 3D.** WebGL 2 marche. Il arrive que Windows relance ce qui dessine : écoute `webglcontextlost`, appelle `preventDefault()`, et reconstruis la scène à `webglcontextrestored`. Sinon, il reste un carré blanc.
 
-Pour la voir comme elle s'ouvrira, sans rien installer, Edge la photographie sans fenêtre. Avec Git Bash :
+Pour la voir comme elle s'ouvrira, sans rien installer, Edge la photographie sans fenêtre, aux deux largeurs, en clair et en sombre. Avec Git Bash :
 
 ```bash
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-"$EDGE" --headless --user-data-dir="$(cygpath -w "$TEMP/regarder")" --allow-file-access-from-files --virtual-time-budget=4000 \
-  --window-size=852,1600 --screenshot="$(cygpath -w "$PWD/page.png")" "file:///$(cygpath -m "$PWD/index.html")"
+PAGE="file:///$(cygpath -m "$PWD/index.html")"
+for ton in clair:1 sombre:0; do for largeur in 852 1280; do
+  "$EDGE" --headless --user-data-dir="$(cygpath -w "$TEMP/regarder")" --allow-file-access-from-files --virtual-time-budget=4000 \
+    --blink-settings=preferredColorScheme=${ton#*:} --window-size=$largeur,1600 \
+    --screenshot="$(cygpath -w "$PWD/.vue-${ton%:*}-$largeur.png")" "$PAGE"
+done; done
 ```
 
-Ouvre l'image. Recommence avec `1280,1600`, puis essaie les boutons si tu as de quoi piloter un navigateur.
+Ouvre les quatre images, `.vue-clair-852.png` et les trois autres. Pour une page plus longue, augmente `1600`, et découpe l'image pour la lire. Puis essaie les boutons, si tu as de quoi piloter un navigateur.
 
 ### `film` et `musique`
 
@@ -121,6 +126,6 @@ Pour ce qui ne s'ouvre pas dans Calque : un outil, ou un jeu fait avec un autre 
 
 ## Où c'est rangé
 
-`--deposer` range la copie dans `livrables/<sujet>/<date>-<fil>/`. Les avis sont à côté, dans `livrables/<sujet>/retours/<date>/` : `retour.json`, les photos, et `niveau.txt`, ce que le jeu a écrit pendant qu'on y jouait, erreurs comprises. `--avis` te les donne ; tu n'as pas à les chercher.
+`--deposer` range la copie dans `livrables/<sujet>/<date>-<fil>/`. Les avis sont à côté, dans `livrables/<sujet>/retours/<date>/` : `retour.json`, où `reponses` garde ce qui a été répondu dans ta page, les photos, et `niveau.txt`, ce que le jeu a écrit pendant qu'on y jouait, erreurs comprises. `--avis` te les donne ; tu n'as pas à les chercher.
 
 Si les conversations ont une adresse, `livrables/fils.json` peut la donner, `{ "Règles": "https://…" }` : envoyer un avis ouvre alors la bonne.

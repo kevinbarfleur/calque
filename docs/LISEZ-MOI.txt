@@ -23,6 +23,10 @@ ENSUITE
 Un livrable apparaît tout seul dans la liste de gauche. À droite, ton avis : écris, ajoute une photo,
 envoie. Il est enregistré et copié. Colle-le à ton agent, ou demande-lui de lire tes avis.
 
+Une recherche, un bilan ou une proposition arrivent toujours sous la même forme : l'image et le résultat, où ça
+en est, la question à trancher, puis le détail. Touche une réponse dans la page : elle s'écrit dans ton avis, à
+droite, et part avec lui.
+
     Ctrl + Tab      passe du jeu à la vue d'avant, et revient
     Ctrl + 1 à 9    change de vue
     Ctrl + P        joint une photo à ton avis, sans quitter le jeu
@@ -43,7 +47,7 @@ Tout reste sur ton ordinateur : Calque n'a ni compte ni serveur.
 UNE NOUVELLE VERSION
 
 Ferme Calque, remplace Calque.exe, puis dis à ton agent : « Remets la skill de Calque à jour ». Tes
-livrables, tes avis et CALQUE.md ne changent pas.
+livrables, tes avis et CALQUE.md ne changent pas. Les documents, eux, prennent le style de la nouvelle version.
 
 
 L'ENLEVER

@@ -13,6 +13,7 @@ mod bibliotheque;
 mod brouillons;
 mod commandes;
 mod depot;
+mod document;
 mod fenetre;
 mod images;
 mod jeu;

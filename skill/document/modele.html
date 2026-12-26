@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le sujet, en trois mots</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="calque/document.css">
+<style>
+/* La couleur du sujet, prise dans l'image d'ouverture. Ici, seulement ce qui est propre à cette page. */
+:root { --ambiance: #3f6b7a; }
+</style>
+</head>
+<body>
+
+<!-- 1. L'image du sujet, et le résultat posé dessus. Qui ne lit que ça sait l'essentiel. -->
+<header class="ouverture">
+  <img class="image" src="images/ouverture.webp" alt="Ce qu'on voit sur l'image">
+  <div class="dire">
+    <h1>Le résultat, en une phrase</h1>
+    <p class="chapeau">Une ou deux phrases pour quelqu'un qui n'a rien suivi : de quoi on parle, et ce que ça change pour le jeu.</p>
+  </div>
+</header>
+
+<main class="doc">
+
+  <!-- 2. Où ça en est. Toujours les trois, dans cet ordre. Rien à dire : <div class="rien">, et « Rien pour l'instant. » -->
+  <dl class="ou">
+    <div><dt class="etat valide">Validé</dt><dd>Ce que la personne a déjà accepté, et rien d'autre.</dd></div>
+    <div><dt class="etat propose">Proposé</dt><dd>Ce que tu ajoutes et qu'elle n'a pas encore vu.</dd></div>
+    <div><dt class="etat pas-teste">Pas testé</dt><dd>Ce que tu n'as pas pu vérifier.</dd></div>
+  </dl>
+
+  <!-- 3. La question. Rien à décider : enlève la carte. Les mots en gras reviennent tels quels dans l'avis. -->
+  <section class="trancher">
+    <h2>La question, comme on la poserait à voix haute ?</h2>
+    <p class="pourquoi">Ce qu'il faut savoir pour y répondre, en une phrase.</p>
+    <div class="options">
+      <button class="option"><b>La réponse que tu conseilles <span class="conseil">Conseillé</span></b><span class="dit">Ce qu'on y gagne, et ce que ça coûte.</span></button>
+      <button class="option"><b>L'autre réponse</b><span class="dit">Ce qu'on y gagne, et ce que ça coûte.</span></button>
+    </div>
+    <p class="suite">Ce qui se passe en attendant sa réponse.</p>
+  </section>
+
+  <!-- 4. Le travail : une partie par idée, avec les pièces de document.md. -->
+  <section class="partie">
+    <div class="titre"><h2>Ce que montre cette partie</h2><p>Une phrase pour savoir comment la lire.</p></div>
+    <div>
+      <p>Un dessin, un tableau, des courbes, un son, un essai à jouer.</p>
+    </div>
+  </section>
+
+  <!-- 5. Tout le détail, replié : la méthode, les nombres, ce qui a été écarté. -->
+  <section class="partie">
+    <div class="titre"><h2>Pour aller plus loin</h2><p>Le détail, pour vérifier.</p></div>
+    <div>
+      <details class="plus"><summary>Comment c'est mesuré</summary><div><p>Combien d'essais, avec quoi, et ce que ça ne dit pas.</p></div></details>
+    </div>
+  </section>
+
+  <p class="source">D'où viennent les images et les nombres.</p>
+</main>
+
+<script src="calque/document.js"></script>
+<script>
+const { $, $$, el } = Calque;
+</script>
+</body>
+</html>
