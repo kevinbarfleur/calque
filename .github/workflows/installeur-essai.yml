@@ -1,4 +1,4 @@
-# Provisoire : fabrique l'installeur avec un Calque déjà fait, et suit la personne qui le reçoit. Passage 1.
+# Provisoire : fabrique l'installeur avec un Calque déjà fait, et suit la personne qui le reçoit. Passage 2.
 name: Installeur (essai)
 on:
   push:
