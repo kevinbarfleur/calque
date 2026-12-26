@@ -70,10 +70,11 @@ $calque = Start-Process $programme -PassThru
 $fenetre = Attendre { LaFenetre $calque.Id } 30; Start-Sleep 2
 $garde = @(Get-ChildItem -Recurse -File $profil | Where-Object Name -ne 'programme.txt').Count
 $enlever = Start-Process "$dossier\unins000.exe" -PassThru
-$question = Attendre { Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^_unins|^_iu' } | ForEach-Object { [Win]::Fenetres($_.ProcessId) } | Where-Object { [Win]::IsWindowVisible($_) } | Select-Object -First 1 } 20
-$fenetre = $question; Start-Sleep 1; Photo 'enlever'; Noms 'noms-enlever.txt'
-Cliquer 'Oui'; Start-Sleep 5; Photo 'enleve'
-[System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2
+$fenetre = Attendre { (Get-Process | Where-Object MainWindowTitle -eq 'Enlever Calque' | Select-Object -First 1).MainWindowHandle } 20
+Start-Sleep 1; Photo 'enlever'
+Cliquer 'Oui'; Start-Sleep 4; Photo 'enleve'
+$fenetre = Attendre { (Get-Process | Where-Object MainWindowTitle -eq 'Enlever Calque' | Select-Object -First 1).MainWindowHandle } 20
+Cliquer 'OK'; Start-Sleep 2
 Verifier "enlevé, il ne reste rien du programme" (-not (Test-Path $dossier) -and -not (Test-Path "$profil\programme.txt") -and -not ($raccourcis | Where-Object { Test-Path $_ }) -and $calque.HasExited) $(if (Test-Path $dossier) { (Get-ChildItem $dossier).Name -join ', ' })
 Verifier 'et ses réglages sont gardés' (@(Get-ChildItem -Recurse -File $profil).Count -ge $garde) "$garde fichiers"
 

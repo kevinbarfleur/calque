@@ -1,4 +1,4 @@
-; L'installeur de Calque : un seul fichier, pour une seule personne, sans droits d'administrateur.
+﻿; L'installeur de Calque : un seul fichier, pour une seule personne, sans droits d'administrateur.
 ;
 ;   ISCC.exe /DProgramme=<dossier de Calque.exe> /O<dossier où le poser> installeur\calque.iss
 ;
@@ -52,6 +52,10 @@ SelectDirDesc=N'importe où : ton agent saura le retrouver.
 SelectDirLabel3=Il s'installe pour toi seulement, dans ce dossier.
 SelectDirBrowseLabel=Pour un autre dossier, clique sur Parcourir.
 DiskSpaceMBLabel=Il lui faut [mb] Mo.
+; Celle-ci ne se montre que pour une nouvelle version : il n'y a pas de dossier à choisir.
+WizardReady=Une nouvelle version de Calque
+ReadyLabel1=Elle prend la place de l'ancienne, dans le même dossier.
+ReadyLabel2b=Tes livrables, tes notes et tes réglages ne bougent pas. Si Calque est ouvert, il se ferme d'abord.
 WizardPreparing=Un instant
 PreparingDesc=Si Calque est ouvert, il se ferme.
 WizardInstalling=Un instant
@@ -196,16 +200,27 @@ begin
   Raccourci.Height := ScaleY(21);
 end;
 
-{ Après cette page, il n'y a plus rien à choisir : son bouton le dit. }
+function NouvelleVersion(): Boolean;
+begin
+  Result := WizardForm.PrevAppDir <> '';
+end;
+
 procedure CurPageChanged(Page: Integer);
 begin
+  { Après cette page, il n'y a plus rien à choisir : son bouton le dit. }
   if Page = wpSelectDir then
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+  { Le message pour l'agent ne sert qu'une fois. }
+  if (Page = wpFinished) and NouvelleVersion() then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := 'Calque est à jour';
+    WizardForm.FinishedLabel.Caption := 'Tes livrables, tes notes et tes réglages sont là où tu les as laissés.';
+  end;
 end;
 
 { Une nouvelle version ne montre pas cette page, et une installation sans fenêtre non plus : rien n'est
   alors ajouté au Bureau. Un raccourci déjà là mène toujours au bon endroit. }
 function SurLeBureau(): Boolean;
 begin
-  Result := (WizardForm.PrevAppDir = '') and not WizardSilent() and Raccourci.Checked;
+  Result := not NouvelleVersion() and not WizardSilent() and Raccourci.Checked;
 end;
