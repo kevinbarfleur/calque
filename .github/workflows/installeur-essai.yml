@@ -1,4 +1,4 @@
-# Provisoire : la machine de GitHub a-t-elle de quoi fabriquer un installeur, et lequel ?
+# Provisoire : fabrique l'installeur avec un Calque déjà fait, et suit la personne qui le reçoit. Passage 1.
 name: Installeur (essai)
 on:
   push:
@@ -7,22 +7,36 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  regarder:
+  essayer:
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Ce qui est déjà là
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            essais
+            installeur
+      - uses: actions/download-artifact@v4
+        with:
+          name: Calque
+          path: programme
+          run-id: 51899498857
+          github-token: ${{ github.token }}
+      - name: Fabriquer l'installeur
         shell: pwsh
         run: |
-          "ISCC sur le chemin : $((Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source)"
-          Get-ChildItem 'C:\Program Files (x86)', 'C:\Program Files' -Directory | Where-Object Name -match 'Inno|NSIS|WiX' | ForEach-Object FullName
-          foreach ($iscc in Get-ChildItem 'C:\Program Files (x86)\Inno Setup*\ISCC.exe', 'C:\Program Files\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue) {
-            "$($iscc.FullName) : $($iscc.VersionInfo.ProductVersion)"
-            Get-ChildItem (Split-Path $iscc.FullName) | Select-Object -ExpandProperty Name | Join-String -Separator ', '
-            Test-Path (Join-Path (Split-Path $iscc.FullName) 'Languages\French.isl')
-            & $iscc.FullName /? | Select-Object -First 4
-          }
-          (Get-CimInstance Win32_OperatingSystem).Caption
-          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -match 'Inno|NSIS|WiX' | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" }
+          ISCC.exe /Qp "/DProgramme=$PWD\programme" "/O$PWD\installeur-fait" installeur\calque.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem installeur-fait
+      - name: Essayer
+        shell: powershell
+        run: essais/installeur.ps1 -Installeur (Get-ChildItem installeur-fait\*.exe).FullName -Sortie sortie
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-installeur
+          path: sortie
+          retention-days: 7
