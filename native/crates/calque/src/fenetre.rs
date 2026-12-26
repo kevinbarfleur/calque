@@ -34,8 +34,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, PathPromptOptions,
-    Pixels, Render, SharedString, Styled as _, Window, WindowBackgroundAppearance, WindowBounds,
-    WindowOptions, div, point, px, size,
+    Pixels, Render, SharedString, Styled as _, Task, Window, WindowBackgroundAppearance,
+    WindowBounds, WindowOptions, div, point, px, size,
 };
 use live::Hotkey;
 use planche::{Glisse, Regard};
@@ -150,6 +150,8 @@ pub struct Fenetre {
     /// Le niveau qu'on vient de demander, tant que sa zone n'est pas dessinée.
     a_lancer: Option<ALancer>,
     jeu: Option<Jeu>,
+    /// Ce qui le regarde vivre. Un autre jeu lancé à sa place prend aussi cette place-là.
+    veille: Option<Task<()>>,
     /// Le dernier niveau lancé : c'est de lui que parle le journal, même une fois fermé.
     dernier_lance: Option<Cible>,
     erreur_du_jeu: Option<(Cible, SharedString)>,
@@ -355,6 +357,7 @@ impl Fenetre {
             raccourcis: Self::suivre_les_raccourcis(window, cx),
             a_lancer: None,
             jeu: None,
+            veille: None,
             dernier_lance: None,
             erreur_du_jeu: None,
             web: None,
@@ -917,8 +920,8 @@ impl Fenetre {
         cx.notify();
     }
 
-    fn surveiller_le_jeu(&self, window: &mut Window, cx: &mut Context<Self>) {
-        cx.spawn_in(window, async move |this, cx| {
+    fn surveiller_le_jeu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.veille = Some(cx.spawn_in(window, async move |this, cx| {
             let mut donner_la_main = true;
             for tour in 1_u32.. {
                 cx.background_executor().timer(RYTHME_DU_JEU).await;
@@ -962,8 +965,7 @@ impl Fenetre {
                     break;
                 }
             }
-        })
-        .detach();
+        }));
     }
 
     /// La carte peut emmener le joueur : son niveau tourne et sait le faire, ou il peut être lancé.

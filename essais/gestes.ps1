@@ -138,10 +138,22 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Dire "rés
 Start-Sleep 2
 $ecran = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 Dire "écran : $($ecran.Width) x $($ecran.Height)"
-function Processeur { Get-CimInstance Win32_Processor | Select-Object -First 1 }
-$puce = Processeur
+$puce = Get-CimInstance Win32_Processor | Select-Object -First 1
 Dire "processeur : $($puce.Name), $($puce.NumberOfLogicalProcessors) cœurs"
 
 # Sans carte graphique, c'est le processeur qui dessine le niveau. Il n'en reste parfois rien pour les
 # autres, et un simple lancement a déjà pris près d'une minute. Le niveau passe donc après tout le monde.
 function LaisserLaPlace($jeu) { (Get-Process -Id $jeu.ProcessId).PriorityClass = 'BelowNormal' }
+# Le jeu que Calque a lancé, et sa fenêtre. Quand il en remplace un autre, $sauf est le numéro de l'ancien.
+function Le-Jeu($nom, $secondes = 30, $sauf = 0) { Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($script:calque.Id)" | Where-Object { $_.Name -eq $nom -and $_.ProcessId -ne $sauf } | Select-Object -First 1 } $secondes }
+function Sa-Fenetre($jeu, $secondes = 60) { Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } $secondes }
+
+# Les programmes les plus occupés pendant deux secondes, en parts d'un cœur : de quoi comprendre un essai lent.
+function Qui-Travaille($quand) {
+    $avant = @{}; Get-Process | ForEach-Object { $avant[$_.Id] = $_.CPU }
+    $debut = Get-Date; Start-Sleep 2
+    $dit = Get-Process | Where-Object { $null -ne $_.CPU -and $null -ne $avant[$_.Id] } |
+        ForEach-Object { [pscustomobject]@{ Nom = $_.ProcessName; Part = [int](100 * ($_.CPU - $avant[$_.Id]) / ((Get-Date) - $debut).TotalSeconds) } } |
+        Where-Object Part -gt 1 | Sort-Object Part -Descending | Select-Object -First 5 | ForEach-Object { "$($_.Nom) $($_.Part) %" }
+    Dire "pour information, ${quand} : $($dit -join ', ')"
+}

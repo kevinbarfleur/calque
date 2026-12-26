@@ -51,8 +51,6 @@ function Exemple($fichier, $langue, $rang = 0) {
     [regex]::Matches($texte, '(?s)```' + $langue + '\n(.*?)```')[$rang].Groups[1].Value
 }
 function Ecrire($fichier, $texte) { [IO.File]::WriteAllText($fichier, $texte, $sans_marque) }
-function Le-Jeu($nom, $secondes = 30) { Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object Name -eq $nom | Select-Object -First 1 } $secondes }
-function Sa-Fenetre($jeu, $secondes = 60) { Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } $secondes }
 
 # --- La personne ouvre Calque pour la première fois, et copie la consigne
 $calque = Start-Process "$chez\Calque\Calque.exe" -PassThru
@@ -120,8 +118,8 @@ Verifier 'il se joue dans la fenêtre' ($vue -and [Win]::GetWindow($vue, 4) -eq 
 
 # --- Elle passe à un autre combat, et répond
 Cliquer 'Quatre lames'
-$autre = Attendre { Le-Jeu 'MonJeu.exe' 1 | Where-Object { $_.CommandLine -match '--combat 3 ' } } 20
-Verifier "un clic sur un autre combat l'ouvre à sa place" ([bool]$autre)
+$autre = Le-Jeu 'MonJeu.exe' 20 $jeu.ProcessId
+Verifier "un clic sur un autre combat l'ouvre à sa place" ($autre -and $autre.CommandLine -match '--combat 3 ')
 $vue = if ($autre) { LaisserLaPlace $autre; Sa-Fenetre $autre }
 Start-Sleep 6; Photo 'combat-3'
 Cliquer 'Ton avis' 'Edit'

@@ -107,18 +107,19 @@ Cliquer 'La cabane'; Start-Sleep 1
 Verifier 'la page se cache quand on la quitte' (-not (Page))
 
 # --- Le niveau, depuis un lieu de la carte
+Qui-Travaille 'avant le niveau'
 Cliquer 'Carte'
 Cliquer 'Le coffre'; Start-Sleep 1; Photo 'lieu'
 $debut = Get-Date
 Cliquer 'Y aller'
-$jeu = Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object Name -eq 'Cabane.exe' | Select-Object -First 1 } 15
+$jeu = Le-Jeu 'Cabane.exe' 15
 Verifier 'le niveau se lance' ([bool]$jeu) $(if ($jeu) { $jeu.CommandLine })
 if ($jeu) {
     LaisserLaPlace $jeu
-    $vue = Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } 60
+    $vue = Sa-Fenetre $jeu
     Verifier 'le niveau a sa fenêtre' ([bool]$vue) ("en {0:0.0} s" -f ((Get-Date) - $debut).TotalSeconds)
     Start-Sleep 8
-    Dire "pour information : processeur pris à $((Processeur).LoadPercentage) %"
+    Qui-Travaille 'avec le niveau'
     Photo 'niveau'; Noms 'noms-niveau.txt'
     $n = [Win]::Place($vue); $c = [Win]::Place($fenetre)
     Verifier 'le niveau appartient à Calque' ([Win]::GetWindow($vue, 4) -eq $fenetre)
@@ -215,20 +216,26 @@ Verifier 'le message est prêt à coller' ($colle -like 'Les colonnes sont trop 
 # --- Le même niveau, dessiné comme les vrais. La machine de GitHub n'a pas de carte graphique : c'est lent,
 # et un échec ici ne dit rien de l'ordinateur de Kévin.
 if ($jeu) {
-    # Un niveau tourne : choisir l'autre le lance tout de suite, à sa place.
-    Cliquer 'Jouer' 'RadioButton'; Cliquer 'Avec Direct3D 12'
-    $jeu2 = Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object { $_.Name -eq 'Cabane.exe' -and $_.ProcessId -ne $jeu.ProcessId } | Select-Object -First 1 } 15
-    if ($jeu2) {
-        LaisserLaPlace $jeu2
-        $vue2 = Attendre { [Win]::Fenetres($jeu2.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } 40
-        Start-Sleep 6; Photo 'direct3d'
-        Dire "pour information : Direct3D 12, fenêtre $([bool]$vue2)"
-        $jeu = $jeu2
-    } else { Dire 'pour information : le niveau en Direct3D 12 ne s''est pas lancé' }
+    # Un niveau tourne : choisir un autre départ l'ouvre tout de suite, à sa place.
+    function Changer($depart) {
+        $quitte = $script:jeu.ProcessId
+        Cliquer $depart 'Button'
+        $neuf = Le-Jeu 'Cabane.exe' 15 $quitte
+        if (-not $neuf) { return $false }
+        LaisserLaPlace $neuf; $script:jeu = $neuf
+        [bool](Sa-Fenetre $neuf) -and [bool](Attendre { -not (Get-Process -Id $quitte -ErrorAction SilentlyContinue) } 20)
+    }
+    Cliquer 'Jouer' 'RadioButton'
+    Dire "pour information : Direct3D 12 s'ouvre à la place du premier : $(Changer 'Avec Direct3D 12')"
+    Start-Sleep 6; Photo 'direct3d'
+    Qui-Travaille 'avec Direct3D 12'
+    # La suite essaie Calque, pas la machine : le niveau léger revient.
+    Verifier "choisir un autre départ l'ouvre à la place de celui qui tourne" (Changer 'La cabane')
 }
 
 # --- Un second lancement ramène la fenêtre déjà ouverte
 [Win]::ShowWindow($fenetre, 6) | Out-Null; Start-Sleep 1
+Qui-Travaille 'la fenêtre réduite'
 $debut = Get-Date
 $second = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--muet' -PassThru
 Verifier 'un second lancement ne reste pas' ($second.WaitForExit(8000)) ("{0:0.0} s" -f ((Get-Date) - $debut).TotalSeconds)
@@ -239,7 +246,8 @@ Cliquer 'Jouer' 'RadioButton'
 Cliquer 'Ton avis' 'Edit'
 [System.Windows.Forms.SendKeys]::SendWait('Il manque une porte.')
 if ($jeu) {
-    $calque.CloseMainWindow() | Out-Null
+    # Par le bouton, comme une personne : Windows lui donne les lettres, puis le clic, dans cet ordre.
+    Cliquer 'Fermer'
     Verifier 'Calque se ferme' ($calque.WaitForExit(8000))
     Start-Sleep 1
     Verifier 'le niveau se ferme avec lui' (-not (Get-Process -Id $jeu.ProcessId -ErrorAction SilentlyContinue))
