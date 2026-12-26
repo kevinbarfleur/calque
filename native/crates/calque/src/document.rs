@@ -210,7 +210,7 @@ mod tests {
             "numéro {}, {empreinte:016x}",
             numero(FICHIERS[0].1).unwrap()
         );
-        assert_eq!(trouve, "numéro 1, ab7f5e15e8e1a9c6");
+        assert_eq!(trouve, "numéro 1, 24408520d08d9517");
     }
 
     #[test]

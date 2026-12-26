@@ -78,9 +78,10 @@ svg.i.plein { fill: currentColor; stroke: none; }
 }
 .ouverture:not(:has(> :not(.dire))) { height: 320px; }        /* rien à montrer : elle prend moins de place */
 .ouverture > .image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ouverture::after {                                           /* le voile sombre où se lisent les mots */
-  content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07);
+.ouverture > :is(.image, .volets) { border-radius: 0 0 18px 18px; overflow: hidden; }   /* plus ronde que le cadre : sans ça, elle brille au bord des coins sombres */
+.ouverture::before, .ouverture::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.ouverture::after { border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
+.ouverture::before {                                          /* le voile sombre où se lisent les mots */
   background: linear-gradient(to top, var(--nuit) 0, color-mix(in srgb, var(--nuit) 90%, transparent) 14%, color-mix(in srgb, var(--nuit) 66%, transparent) 27%, color-mix(in srgb, var(--nuit) 28%, transparent) 42%, transparent 58%);
 }
 .ouverture > .dire { position: absolute; z-index: 2; inset: auto 0 0; padding: 0 max(28px, calc((100% + 2 * var(--marge) - 1172px) / 2 + 28px)) 26px; pointer-events: none; }

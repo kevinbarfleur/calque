@@ -127,9 +127,27 @@ async function regarder(navigateur, depot, fichier, taille, sombre, image) {
     if (/\.(html?|css|m?js)$/i.test(nom) && contenu.includes("prefers-color-scheme")) suitLaTeinte = true;
     return demande.fulfill({ body: contenu, contentType: SORTES[path.extname(nom).toLowerCase()] ?? "application/octet-stream" });
   });
+  const attendus = new Set();
+  let dernier = Date.now();
+  page.on("request", (demande) => {
+    // Un son ou un film reste ouvert tant que personne ne l'écoute : l'attendre prendrait quinze secondes à chaque fois.
+    if (demande.resourceType() !== "media") attendus.add(demande);
+  });
+  for (const fin of ["requestfinished", "requestfailed"]) {
+    page.on(fin, (demande) => {
+      if (attendus.delete(demande)) dernier = Date.now();
+    });
+  }
   await page.goto(`https://${hote}/${fichier.split("/").map(encodeURIComponent).join("/")}`, { waitUntil: "load", timeout: 45000 });
   // Une page peut charger encore longtemps derrière son écran d'attente.
-  await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => defauts.add("elle charge encore après trente secondes"));
+  const limite = Date.now() + 30000;
+  while (attendus.size || Date.now() - dernier < 500) {
+    if (Date.now() > limite) {
+      defauts.add("elle charge encore après trente secondes");
+      break;
+    }
+    await page.waitForTimeout(100);
+  }
   await page.waitForTimeout(3000);
   const depasse = await page.evaluate(quiDepasse);
   if (depasse) defauts.add(depasse);
