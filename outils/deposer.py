@@ -42,6 +42,10 @@ SORTES = {
 SERRES = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp3", ".ogg", ".m4a", ".flac", ".mp4", ".webm", ".zip", ".woff2")
 # Le chemin vers l'ordinateur de Kévin refuse les fichiers de plus de 25 Mo.
 MORCEAU = 24_000_000
+# Le dossier partagé des fils refuse un fichier de plus de 524 Mo : un gros programme s'y range en parts,
+# « jeu.exe.part-001 », « jeu.exe.part-002 »… `emballer` les recolle : sur l'ordinateur de Kévin, il n'y a qu'un fichier.
+PART = 400_000_000
+PARTS = re.compile(r"(.+)\.part-(\d{3})")
 # Ce qu'un seul envoi accepte.
 FICHIERS_PAR_ENVOI, OCTETS_PAR_ENVOI = 50, 1_000_000_000
 MARQUE = ".copie"
@@ -194,8 +198,10 @@ def verifier_programme(element, ou, presents, cites, erreurs, remarques):
     programmes = [programmes] if isinstance(programmes, str) else programmes
     if not programmes:
         erreurs.append(f"{ou} : il manque « programme »")
-    ici = [p for p in programmes if p in presents]
+    entiers = {part[1] for nom in presents if (part := PARTS.fullmatch(nom))}
+    ici = [p for p in programmes if p in presents or p in entiers]
     cites.update(ici)
+    cites.update(nom for nom in presents if (part := PARTS.fullmatch(nom)) and part[1] in ici)
     if programmes and not ici:
         remarques.append(f"{ou} : le programme n'est pas dans le dossier. Il doit déjà être sur l'ordinateur de Kévin")
     if not all(isinstance(a, str) for a in element.get("arguments", [])):
@@ -233,7 +239,34 @@ def copier(noms, source, cible):
     for dossier in {(cible / nom).parent for nom in noms}:
         dossier.mkdir(parents=True, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(16) as equipe:
-        list(equipe.map(lambda nom: shutil.copyfile(source / nom, cible / nom), noms))
+        list(equipe.map(lambda nom: copier_un(source / nom, cible / nom), noms))
+
+
+def copier_un(source, cible):
+    """Copie un fichier ; en parts s'il est trop gros pour le dossier partagé."""
+    if source.stat().st_size <= PART or not cible.is_relative_to(LIVRABLES):
+        shutil.copyfile(source, cible)
+        return
+    with open(source, "rb") as entier:
+        rang = 0
+        while bloc := entier.read(PART):
+            rang += 1
+            cible.with_name(f"{cible.name}.part-{rang:03}").write_bytes(bloc)
+
+
+def recoller(noms, dossier):
+    """Refait les gros fichiers rangés en parts, et rend la liste des noms sans les parts."""
+    entiers = {}
+    for nom in sorted(noms):
+        if part := PARTS.fullmatch(nom):
+            entiers.setdefault(part[1], []).append(nom)
+    for entier, parts in entiers.items():
+        with open(dossier / entier, "wb") as sortie:
+            for part in parts:
+                with open(dossier / part, "rb") as morceau:
+                    shutil.copyfileobj(morceau, sortie, 1 << 24)
+                (dossier / part).unlink()
+    return sorted({nom for nom in noms if not PARTS.fullmatch(nom)} | set(entiers))
 
 
 def deposer(dossier):
@@ -280,6 +313,7 @@ def emballer(depot):
         with tempfile.TemporaryDirectory() as ici:
             ici = pathlib.Path(ici)
             copier(noms, depot, ici / "depot")
+            noms = recoller(noms, ici / "depot")
             with zipfile.ZipFile(ici / "paquet.zip", "w") as paquet:
                 for nom in noms:
                     serre = pathlib.PurePosixPath(nom).suffix.lower() in SERRES
