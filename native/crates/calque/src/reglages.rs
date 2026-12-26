@@ -4,7 +4,9 @@
 //! donne les réglages de départ : rien ici ne peut empêcher Calque de s'ouvrir.
 
 use gpui_kit::{App, Global};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -46,6 +48,12 @@ pub struct Reglages {
     pub avis: bool,
     /// Le dernier sujet ouvert.
     pub sujet: Option<String>,
+    /// Les dossiers de la liste ouverts (`true`) ou repliés à la main.
+    pub rayons: BTreeMap<String, bool>,
+    /// Le dernier dépôt ouvert, par sujet.
+    pub vus: BTreeMap<String, String>,
+    /// Un sujet jamais ouvert est nouveau si son dernier dépôt est arrivé après ce moment.
+    pub vus_depuis: Option<Timestamp>,
 }
 
 impl Default for Reglages {
@@ -57,6 +65,9 @@ impl Default for Reglages {
             liste: true,
             avis: true,
             sujet: None,
+            rayons: BTreeMap::new(),
+            vus: BTreeMap::new(),
+            vus_depuis: None,
         }
     }
 }
@@ -122,7 +133,8 @@ pub fn livrables(demande: Option<PathBuf>) -> PathBuf {
 
 pub fn installer(cx: &mut App) {
     let fichier = dossier().join(FICHIER);
-    let reglages = lire(&fichier);
+    let mut reglages = lire(&fichier);
+    (reglages.vus_depuis).get_or_insert_with(|| dernier_passage(&fichier));
     cx.set_global(Gardes {
         reglages,
         fichier: Some(fichier),
@@ -133,6 +145,16 @@ pub fn installer(cx: &mut App) {
         async {}
     })
     .detach();
+}
+
+/// La dernière fois qu'on s'est servi de Calque : chaque sujet ouvert a changé ses réglages. Maintenant, si
+/// c'est la première.
+fn dernier_passage(fichier: &Path) -> Timestamp {
+    (std::fs::metadata(fichier)
+        .and_then(|infos| infos.modified())
+        .ok())
+    .and_then(|date| Timestamp::try_from(date).ok())
+    .unwrap_or_else(Timestamp::now)
 }
 
 fn lire(fichier: &Path) -> Reglages {

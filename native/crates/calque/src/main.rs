@@ -25,6 +25,7 @@ mod raccourcis;
 mod rayons;
 mod reglages;
 mod retours;
+mod signes;
 mod systeme;
 mod temps;
 mod web;

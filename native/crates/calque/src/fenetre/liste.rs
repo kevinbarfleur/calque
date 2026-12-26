@@ -1,7 +1,9 @@
-//! La colonne de gauche : les sujets, rangés par ce qui presse.
+//! La colonne de gauche : les sujets. Sans dossier, ils sont groupés par ce qui presse ; dès qu'il y en a un,
+//! par dossier (`rayons`).
 
 use super::entete::{DansLEntete as _, Deplace as _, vide};
 use super::mode_d_emploi::Chapitre;
+use super::rayons::{Nommage, SujetTenu, Vise};
 use super::{Fenetre, entete};
 use crate::apparence;
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
@@ -10,12 +12,13 @@ use crate::temps;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, StatefulInteractiveElement as _, Styled as _, div, px,
+    Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use jiff::Timestamp;
 use ui::tokens::{dot, radius, space, text};
 use ui::{
-    ActiveTheme as _, Button, ControlSize, IconButton, IconName, ListRow, SectionLabel, Status,
+    ActiveTheme as _, Button, ControlSize, Glyph, IconButton, IconName, ListRow, SectionLabel,
+    Status,
 };
 
 pub const LARGEUR: Pixels = px(280.);
@@ -24,33 +27,18 @@ impl Fenetre {
     pub(super) fn colonne_liste(
         &mut self,
         biblio: &Bibliotheque,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let maintenant = Timestamp::now();
-        let mut groupes: Vec<AnyElement> = Vec::new();
-        for etat in Etat::TOUS {
-            let sujets: Vec<&Sujet> = biblio
-                .sujets
-                .iter()
-                .filter(|sujet| self.groupe(sujet) == etat)
-                .collect();
-            if sujets.is_empty() {
-                continue;
-            }
-            groupes.push(
-                SectionLabel::new(format!("liste.{etat:?}"), etat.titre())
-                    .trailing(
-                        div()
-                            .text_color(couleurs.text_tertiary)
-                            .child(sujets.len().to_string()),
-                    )
-                    .into_any_element(),
-            );
-            for sujet in sujets {
-                groupes.push(self.ligne(sujet, etat, maintenant, cx));
-            }
-        }
+        let rayons = biblio.rayons();
+        let lignes = if rayons.is_empty() {
+            self.liste_par_etat(biblio, maintenant, cx)
+        } else {
+            self.liste_rangee(biblio, &rayons, maintenant, window, cx)
+        };
+        let nouveau = matches!(self.nommage, Some(Nommage::Nouveau(_)));
         div()
             .w(LARGEUR)
             .flex_none()
@@ -81,15 +69,37 @@ impl Fenetre {
                     )
                     .child(
                         IconButton::new(
-                            "liste.dossier",
-                            IconName::FolderOpen,
-                            "Ouvrir le dossier des livrables",
+                            "liste.nouveau-dossier",
+                            IconName::FolderPlus,
+                            "Nouveau dossier",
                         )
-                        .on_click(cx.listener(|this, _, _, cx| cx.open_with_system(&this.racine)))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.nommer(Nommage::Nouveau(None), window, cx);
+                        }))
                         .dans_l_entete(),
                     )
                     .child(vide(space::MD)),
             )
+            .children(self.rangement_rate.clone().map(|raison| {
+                div()
+                    .flex_none()
+                    .px(space::XL)
+                    .pb(space::MD)
+                    .text_size(text::SMALL.0)
+                    .line_height(text::SMALL.1)
+                    .text_color(couleurs.hue(Status::Danger).solid)
+                    .child(raison)
+            }))
+            // Au-dessus de ce qui défile : on le voit où qu'on soit dans la liste.
+            .when(nouveau, |colonne| {
+                colonne.child(
+                    div()
+                        .flex_none()
+                        .px(space::SM)
+                        .pb(space::SM)
+                        .child(self.champ_du_nom(cx)),
+                )
+            })
             .child(
                 div()
                     .id("liste")
@@ -101,7 +111,7 @@ impl Fenetre {
                     .flex()
                     .flex_col()
                     .gap(space::ROW_GAP)
-                    .children(groupes)
+                    .children(lignes)
                     .when(biblio.sujets.is_empty(), |liste| {
                         liste.child(
                             div()
@@ -114,21 +124,56 @@ impl Fenetre {
             )
             .child(self.ligne_du_mode_d_emploi(cx))
             .child(self.pied_de_liste(cx))
+            .child(self.menu_de_la_liste(biblio, &rayons, cx))
             .into_any_element()
     }
 
+    /// La liste tant qu'il n'y a aucun dossier.
+    fn liste_par_etat(
+        &self,
+        biblio: &Bibliotheque,
+        maintenant: Timestamp,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let couleurs = cx.theme().colors;
+        let mut lignes = Vec::new();
+        for etat in Etat::TOUS {
+            let sujets: Vec<&Sujet> = (biblio.sujets.iter())
+                .filter(|sujet| self.groupe(sujet) == etat)
+                .collect();
+            if sujets.is_empty() {
+                continue;
+            }
+            lignes.push(
+                SectionLabel::new(format!("liste.{etat:?}"), etat.titre())
+                    .trailing(
+                        div()
+                            .text_color(couleurs.text_tertiary)
+                            .child(sujets.len().to_string()),
+                    )
+                    .into_any_element(),
+            );
+            for sujet in sujets {
+                lignes.push(self.ligne(sujet, false, maintenant, cx));
+            }
+        }
+        lignes
+    }
+
     /// Le groupe d'un sujet. Celui où l'on écrit reste à sa place jusqu'à ce qu'on le quitte.
-    fn groupe(&self, sujet: &Sujet) -> Etat {
+    pub(super) fn groupe(&self, sujet: &Sujet) -> Etat {
         match &self.groupe_garde {
             Some((cle, etat)) if *cle == sujet.cle => *etat,
             _ => sujet.etat(),
         }
     }
 
-    fn ligne(
+    /// Un sujet. `rangee` : la liste a des dossiers. Il dit alors lui-même où il en est, et se prend à la
+    /// souris.
+    pub(super) fn ligne(
         &self,
         sujet: &Sujet,
-        etat: Etat,
+        rangee: bool,
         maintenant: Timestamp,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -149,9 +194,18 @@ impl Fenetre {
             .jeu
             .as_ref()
             .is_some_and(|jeu| jeu.cible.sujet == sujet.cle);
+        let etat = (self.groupe(sujet), rangee);
+        let marque = match etat {
+            (Etat::Note, true) => Some((IconName::StickyNote, Status::Waiting)),
+            (Etat::Bon, true) => Some((IconName::Check, Status::Success)),
+            _ => None,
+        };
         let cle = sujet.cle.clone();
-        ListRow::new(format!("liste.sujet.{}", sujet.cle), sujet.nom.clone())
-            .icon(sujet.genre().map_or(IconName::File, |genre| genre.icone()))
+        let id = SharedString::from(format!("liste.sujet.{cle}"));
+        let icone = sujet.genre().map_or(IconName::File, |genre| genre.icone());
+        let vise = Vise::Sujet(cle.clone());
+        let ligne = ListRow::new(id.clone(), sujet.nom.clone())
+            .icon(icone)
             .second_line(
                 div()
                     .flex()
@@ -171,14 +225,33 @@ impl Fenetre {
                                 .bg(couleurs.hue(Status::Success).solid),
                         )
                     })
+                    .children(
+                        marque.map(|(icone, statut)| {
+                            Glyph::MENU.icon(icone, couleurs.hue(statut).solid)
+                        }),
+                    )
                     .child(div().flex_1().min_w_0().truncate().child(detail)),
             )
             .trailing(temps::court(sujet.date(), maintenant))
-            .unread(etat == Etat::AVoir)
+            .actions(self.bouton_du_menu(&id, &sujet.nom, vise.clone(), cx))
+            .unread(self.est_nouveau(sujet, cx))
             .selected(
                 self.mode_d_emploi.is_none() && self.ouvert.as_deref() == Some(sujet.cle.as_str()),
             )
-            .on_click(cx.listener(move |this, _, _, cx| this.ouvrir_sujet(&cle, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.ouvrir_sujet(&cle, cx)));
+        let ligne = self.avec_menu(&id, vise, ligne, cx);
+        if !rangee {
+            return ligne;
+        }
+        let tenu = SujetTenu {
+            cle: sujet.cle.clone(),
+            nom: sujet.nom.clone().into(),
+            icone,
+        };
+        div()
+            .id(SharedString::from(format!("{id}.prise")))
+            .on_drag(tenu, |tenu, prise, _, cx| tenu.etiquette(prise, cx))
+            .child(ligne)
             .into_any_element()
     }
 

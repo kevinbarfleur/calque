@@ -6,7 +6,7 @@
 //!
 //! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `note`, `reponses` (celles
 //! données dans les pages), `planche` (les images), `pages` (les pages, les films, la musique), `vues` (le
-//! reste), `entete` (le haut de la fenêtre).
+//! reste), `rayons` (les dossiers de la liste), `entete` (le haut de la fenêtre).
 
 mod entete;
 mod liste;
@@ -14,6 +14,7 @@ mod mode_d_emploi;
 mod note;
 mod pages;
 mod planche;
+mod rayons;
 mod reponses;
 mod vues;
 
@@ -30,7 +31,7 @@ use crate::reglages::{self, Cadre};
 use crate::systeme;
 use crate::web::{Parole, Web};
 use gpui_kit::component::TitleBar;
-use gpui_kit::component::input::{InputEvent, TextareaState};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable,
@@ -42,6 +43,7 @@ use live::Hotkey;
 use mode_d_emploi::Chapitre;
 use note::Place;
 use planche::{Glisse, Regard};
+use rayons::{Nommage, Vise};
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -50,7 +52,9 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::time::{Duration, Instant};
 use ui::tokens::{space, text};
-use ui::{ActiveTheme as _, Button, ControlSize, IconButton, IconName, Segment, Segmented, Status};
+use ui::{
+    ActiveTheme as _, Anchor, Button, ControlSize, IconButton, IconName, Segment, Segmented, Status,
+};
 
 use entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, vide};
 use futures::StreamExt as _;
@@ -159,6 +163,17 @@ pub struct Fenetre {
     derniere_ecriture: Option<Instant>,
     /// La place du sujet ouvert dans la liste, tant qu'on y écrit.
     groupe_garde: Option<(String, Etat)>,
+
+    /// Le dossier de la liste qu'on est en train de nommer, le champ pour l'écrire, et ce qui n'y va pas.
+    nommage: Option<Nommage>,
+    nom_du_rayon: Entity<InputState>,
+    nom_refuse: Option<SharedString>,
+    /// La ligne de la liste dont le menu est ouvert, et où il s'ouvre.
+    menu_de_la_liste: Option<Vise>,
+    ancre_du_menu: Anchor,
+    /// Pourquoi le dernier rangement n'a pas été gardé.
+    rangement_rate: Option<SharedString>,
+
     message: Option<Message>,
     /// Ce que devient la photo prise en jouant, dit au-dessus du niveau le temps de le lire.
     annonce: Option<Message>,
@@ -310,6 +325,11 @@ impl Fenetre {
                 .auto_grow(4, 14)
                 .placeholder("Ce qui va, ce qui ne va pas…")
         });
+        let nom_du_rayon = cx.new(|cx| InputState::new(window, cx));
+        cx.subscribe_in(&nom_du_rayon, window, |this, _, evenement, window, cx| {
+            this.suivre_le_nom(evenement, window, cx);
+        })
+        .detach();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         if let Some(poignee) = systeme::poignee(window) {
@@ -379,6 +399,12 @@ impl Fenetre {
             note_en_cours: None,
             derniere_ecriture: None,
             groupe_garde: None,
+            nommage: None,
+            nom_du_rayon,
+            nom_refuse: None,
+            menu_de_la_liste: None,
+            ancre_du_menu: Anchor::new(),
+            rangement_rate: None,
             message: None,
             annonce: None,
             raccourcis: Self::ecouter(Self::suivre, window, cx),
@@ -488,6 +514,7 @@ impl Fenetre {
         self.proposee = None;
         // L'agent parle de la dernière version.
         self.versions.remove(&demande.sujet);
+        self.deplier_le_rayon_de(&demande.sujet, cx);
         self.ouvrir_sujet(&demande.sujet, cx);
         self.choisir_vue(demande.vue, cx);
         if let Some(rang) = demande.rang {
@@ -543,6 +570,7 @@ impl Fenetre {
                     sujet.retours.clone_from(&ici.retours);
                 }
             }
+            biblio.rayons.clone_from(&self.biblio.rayons);
             lue.notes = connue.map_or(0, |connue| connue.notes);
         }
         self.empreinte = Some(lue);
@@ -1228,6 +1256,9 @@ impl Render for Fenetre {
         let biblio = self.biblio.clone();
         let montre = self.montre(&biblio);
         self.preparer_la_note(montre.as_ref(), window, cx);
+        if let Some(montre) = montre.as_ref().filter(|_| systeme::est_devant(window)) {
+            self.retenir_ce_qu_on_voit(montre.sujet, cx);
+        }
         // Un niveau qui n'est pas la vue montrée se cache, sans s'arrêter.
         let cible = montre.as_ref().and_then(|montre| self.cible(montre));
         if let Some(jeu) = &mut self.jeu
@@ -1260,7 +1291,7 @@ impl Render for Fenetre {
             .line_height(text::BODY.1)
             .text_color(couleurs.text)
             .when(liste, |fenetre| {
-                fenetre.child(self.colonne_liste(&biblio, cx))
+                fenetre.child(self.colonne_liste(&biblio, window, cx))
             })
             .child(self.centre(&biblio, montre.as_ref(), liste, note, window, cx))
             .when(note, |fenetre| {
