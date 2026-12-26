@@ -1256,8 +1256,11 @@ impl Render for Fenetre {
         let biblio = self.biblio.clone();
         let montre = self.montre(&biblio);
         self.preparer_la_note(montre.as_ref(), window, cx);
-        if let Some(montre) = montre.as_ref().filter(|_| systeme::est_devant(window)) {
-            self.retenir_ce_qu_on_voit(montre.sujet, cx);
+        if let Some(montre) = &montre {
+            self.montrer_dans_la_liste(montre.sujet, cx);
+            if systeme::est_devant(window) {
+                self.retenir_ce_qu_on_voit(montre.sujet, cx);
+            }
         }
         // Un niveau qui n'est pas la vue montrée se cache, sans s'arrêter.
         let cible = montre.as_ref().and_then(|montre| self.cible(montre));

@@ -46,19 +46,24 @@ impl RayonMontre<'_> {
     }
 }
 
-/// Deux noms qui ne diffèrent que par un accent ou une majuscule désignent le même dossier.
+/// Deux noms qui ne diffèrent que par un accent, une majuscule ou un pluriel désignent le même dossier :
+/// deux agents qui écrivent « Son » et « Sons » rangent au même endroit.
 pub fn cle_du_rayon(nom: &str) -> String {
-    let cle = cle(nom);
-    match cle.as_str() {
+    let au_singulier = |mot: &str| {
+        let sans = mot.strip_suffix(['s', 'x']).filter(|sans| sans.len() > 2);
+        sans.unwrap_or(mot).to_string()
+    };
+    let mots: Vec<String> = cle(nom).split('-').map(au_singulier).collect();
+    match mots.join("-").as_str() {
         // Un nom écrit dans un autre alphabet.
         "" => nom.trim().to_lowercase(),
-        "archive" | "archived" => "archives".to_string(),
-        _ => cle,
+        "archived" => "archive".to_string(),
+        cle => cle.to_string(),
     }
 }
 
 pub fn est_les_archives(nom: &str) -> bool {
-    cle_du_rayon(nom) == "archives"
+    cle_du_rayon(nom) == "archive"
 }
 
 /// Le nom tel qu'on l'écrira, ou ce qui ne va pas.
@@ -272,7 +277,7 @@ mod tests {
     fn un_depot_range_son_sujet_tant_que_personne_n_en_decide_autrement() {
         let racine = livrables(&[
             ("La plage", "Lieux"),
-            ("Le port", "lieux"),
+            ("Le port", "lieu"),
             ("Le crabe", "Créatures"),
             ("La vieille carte", "archivé"),
             ("Un essai", ""),
@@ -390,6 +395,8 @@ mod tests {
         assert_eq!(nom_valable("Archivé"), Ok(ARCHIVES.to_string()));
         assert!(nom_valable(" ").is_err());
         assert!(nom_valable(&"a".repeat(41)).is_err());
+        assert_eq!(cle_du_rayon("Les décors"), cle_du_rayon("LES DECOR"));
+        assert_ne!(cle_du_rayon("Os"), cle_du_rayon("O"));
         assert_eq!(cle_du_rayon("敵"), "敵");
         assert_ne!(cle_du_rayon("敵"), cle_du_rayon(""));
     }

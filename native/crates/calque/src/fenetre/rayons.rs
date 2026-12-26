@@ -11,8 +11,7 @@ use crate::signes::{self, Signe, Teinte};
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::{
     AnyElement, AppContext as _, ClickEvent, Context, Div, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Point, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, div, point, px,
+    ParentElement as _, Pixels, Point, Render, SharedString, Styled as _, Window, div, point, px,
 };
 use jiff::Timestamp;
 use std::sync::Arc;
@@ -117,6 +116,15 @@ fn mesures() -> RowMetrics {
     }
 }
 
+/// Combien il y en a, au bout d'une ligne.
+pub(super) fn compte(combien: usize, couleurs: &Colors) -> Div {
+    div()
+        .text_size(text::SMALL.0)
+        .line_height(text::SMALL.1)
+        .text_color(couleurs.text_tertiary)
+        .child(combien.to_string())
+}
+
 /// Ce qui est à voir d'abord, puis le reste ; du plus récent au plus ancien.
 fn ce_qui_presse_devant<'a>(fenetre: &Fenetre, sujets: &mut [&'a Sujet]) {
     sujets.sort_by_key(|sujet| fenetre.groupe(sujet) != Etat::AVoir);
@@ -137,18 +145,16 @@ impl Fenetre {
         ce_qui_presse_devant(self, &mut libres);
         let mut liste = Vec::new();
         if !libres.is_empty() {
-            let compte = libres.len();
+            let combien = libres.len();
             let lignes: Vec<AnyElement> = (libres.into_iter())
                 .map(|sujet| self.ligne(sujet, true, maintenant, cx))
                 .collect();
             liste.push(
                 self.zone_de_depot("liste.sans-dossier", None, cx)
+                    .pb(space::SM)
                     .child(
-                        SectionLabel::new("liste.libres", "Sans dossier").trailing(
-                            div()
-                                .text_color(couleurs.text_tertiary)
-                                .child(compte.to_string()),
-                        ),
+                        SectionLabel::new("liste.libres", "Sans dossier")
+                            .trailing(compte(combien, &couleurs)),
                     )
                     .children(lignes)
                     .into_any_element(),
@@ -280,13 +286,13 @@ impl Fenetre {
             .emphasized(true)
             .expanded(ouvert)
             .beside(dedans && !ouvert)
-            .count(rayon.sujets.len())
             .accessory(
                 div()
                     .flex()
                     .items_center()
                     .gap(space::SM)
                     .children(point)
+                    .child(compte(rayon.sujets.len(), &couleurs))
                     .child(chevron("chevron")),
             )
             .actions(
@@ -445,7 +451,7 @@ impl Fenetre {
             .flex_none()
             .flex()
             .items_start()
-            .gap(space::MD)
+            .gap(mesures.gap)
             .pl(mesures.padding_left)
             .pr(space::XS)
             .py(px(3.))
@@ -499,9 +505,13 @@ impl Fenetre {
         let pris = montre(&cle).is_some();
         match quoi {
             // Il existe déjà : le sujet qu'on voulait ranger y va, et rien ne se perd.
-            Nommage::Nouveau(Some(sujet)) => self.ranger_le_sujet(&sujet, Some(&nom), cx),
+            Nommage::Nouveau(Some(sujet)) => {
+                self.ranger_le_sujet(&sujet, Some(&nom), cx);
+                plier(&cle, true, cx);
+            }
             Nommage::Nouveau(None) if !pris => {
                 self.changer_les_rayons(|rayons| rayons.creer(&nom), cx);
+                plier(&cle, true, cx);
             }
             Nommage::Renomme(ancien) if !pris || ancien == cle => {
                 let sujets = montre(&ancien).unwrap_or_default();
@@ -585,6 +595,15 @@ impl Fenetre {
         }
     }
 
+    /// Le dossier du sujet ouvert s'ouvre avec lui, sauf si on l'a replié à la main.
+    pub(super) fn montrer_dans_la_liste(&self, sujet: &Sujet, cx: &mut Context<Self>) {
+        if let Some(rayon) = self.biblio.rayon_de(sujet).map(cle_du_rayon)
+            && !reglages::lus(cx).rayons.contains_key(&rayon)
+        {
+            plier(&rayon, true, cx);
+        }
+    }
+
     /// Retient que le dernier dépôt du sujet ouvert a été vu.
     pub(super) fn retenir_ce_qu_on_voit(&self, sujet: &Sujet, cx: &mut Context<Self>) {
         let Some(dernier) = sujet.depots.first() else {
@@ -601,9 +620,9 @@ impl Fenetre {
     }
 }
 
-/// Un dossier est ouvert tant qu'on ne l'a pas replié. Les archives, c'est le contraire.
+/// Un dossier reste replié tant qu'on ne l'a pas ouvert : la liste tient alors en quelques lignes.
 fn rayon_ouvert(cle: &str, cx: &gpui_kit::App) -> bool {
-    (reglages::lus(cx).rayons.get(cle).copied()).unwrap_or_else(|| !est_les_archives(cle))
+    (reglages::lus(cx).rayons.get(cle)).is_some_and(|ouvert| *ouvert)
 }
 
 fn plier(cle: &str, ouvert: bool, cx: &mut gpui_kit::App) {

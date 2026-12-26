@@ -115,7 +115,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, ElementId, Entity, FocusHandle, Focusable as _, FontWeight, Hsla,
     InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use std::rc::Rc;
 
@@ -532,18 +532,22 @@ impl RenderOnce for TextField {
 
         let (font_size, line_height) = text::BODY;
         let editor = match &input {
-            Text::Line(state) => Input::new(state)
-                .appearance(false)
-                .disabled(self.disabled)
-                .readonly(self.read_only)
-                .aria_label(self.label.clone())
-                .accessibility_id(self.id.clone())
-                .h_full()
-                .p_0()
-                .text_size(font_size)
-                .line_height(line_height)
-                .text_color(colors.text)
-                .into_any_element(),
+            Text::Line(state) => {
+                let line = Input::new(state)
+                    .appearance(false)
+                    .disabled(self.disabled)
+                    .readonly(self.read_only)
+                    .aria_label(self.label.clone())
+                    .accessibility_id(self.id.clone())
+                    .p_0()
+                    .text_size(font_size)
+                    .line_height(line_height)
+                    .text_color(colors.text);
+                // `Input::h_full` is for several lines only: a single line
+                // would keep the toolkit's 32 px and sit 3 px low in a
+                // compact box.
+                Styled::h_full(line).into_any_element()
+            }
             Text::Lines(state) => Textarea::new(state)
                 .appearance(false)
                 .disabled(self.disabled)

@@ -4,6 +4,7 @@
 //! même signe, qu'une personne ou un agent les ait nommés. Un nom que Calque ne connaît pas garde l'icône
 //! d'un dossier et une teinte à lui, toujours la même.
 
+use crate::bibliotheque::cle;
 use crate::rayons::cle_du_rayon;
 use gpui_kit::{Hsla, rgb};
 use ui::IconName;
@@ -103,19 +104,19 @@ const SIGNES: &[(&[&str], IconName, Teinte)] = &[
     (
         &["creature", "monstre", "monster", "bestiaire", "bestiary"],
         IconName::Ghost,
-        Rouge,
+        Rose,
     ),
     (
         &[
             "ennemi", "enem", "enemy", "enemies", "boss", "bosses", "mob",
         ],
         IconName::Skull,
-        Rouge,
+        Rose,
     ),
     (
         &["animal", "animaux", "bete", "beast", "faune", "fauna"],
         IconName::PawPrint,
-        Rouge,
+        Rose,
     ),
     (
         &[
@@ -391,8 +392,7 @@ const SIGNES: &[(&[&str], IconName, Teinte)] = &[
 
 /// Le premier mot connu du nom décide : « Musiques de boss » est de la musique.
 pub fn du_nom(nom: &str) -> Signe {
-    let cle = cle_du_rayon(nom);
-    let connu = cle.split('-').find_map(|mot| {
+    let connu = cle(nom).split('-').find_map(|mot| {
         SIGNES
             .iter()
             .flat_map(|(mots, icone, teinte)| {
@@ -404,7 +404,7 @@ pub fn du_nom(nom: &str) -> Signe {
             .map(|(_, icone, teinte)| Signe { icone, teinte })
     });
     connu.unwrap_or_else(|| {
-        let somme = (cle.bytes()).fold(0_u32, |somme, octet| {
+        let somme = (cle_du_rayon(nom).bytes()).fold(0_u32, |somme, octet| {
             somme.wrapping_mul(31).wrapping_add(octet.into())
         });
         Signe {
@@ -425,7 +425,6 @@ fn est_ce_mot(mot: &str, connu: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bibliotheque::cle;
     use gpui_kit::Rgba;
     use std::collections::HashSet;
     use ui::theme::over;

@@ -3,7 +3,7 @@
 
 use super::entete::{DansLEntete as _, Deplace as _, vide};
 use super::mode_d_emploi::Chapitre;
-use super::rayons::{Nommage, SujetTenu, Vise};
+use super::rayons::{Nommage, SujetTenu, Vise, compte};
 use super::{Fenetre, entete};
 use crate::apparence;
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
@@ -146,11 +146,7 @@ impl Fenetre {
             }
             lignes.push(
                 SectionLabel::new(format!("liste.{etat:?}"), etat.titre())
-                    .trailing(
-                        div()
-                            .text_color(couleurs.text_tertiary)
-                            .child(sujets.len().to_string()),
-                    )
+                    .trailing(compte(sujets.len(), &couleurs))
                     .into_any_element(),
             );
             for sujet in sujets {

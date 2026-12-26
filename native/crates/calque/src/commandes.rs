@@ -1,10 +1,16 @@
-//! Ce qu'un agent demande à Calque sans ouvrir de fenêtre : déposer un livrable, lire les notes, poser
-//! son mode d'emploi. De quoi travailler sur le même ordinateur, sans autre outil que `Calque.exe`.
+//! Ce qu'un agent demande à Calque sans ouvrir de fenêtre : déposer un livrable, lire les notes, ranger la
+//! liste, poser son mode d'emploi. De quoi travailler sur le même ordinateur, sans autre outil que
+//! `Calque.exe`.
+
+mod rangement;
+
+pub use rangement::ARanger;
 
 use crate::bibliotheque::{self, Bibliotheque, Sujet, cle, nom_de, reste_dans_le_depot};
 use crate::depot::{self, Depot, Element, Genre};
 use crate::document;
 use crate::programme::{self, Demande};
+use crate::rayons::nom_valable;
 use crate::reglages;
 use crate::retours::{Avis, Retour};
 use crate::systeme;
@@ -17,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Chaque commande, et ce qu'elle fait.
-pub const COMMANDES: [(&str, &str); 7] = [
+pub const COMMANDES: [(&str, &str); 9] = [
     (
         "--notes [sujet ou fil]",
         "donne les notes qui attendent une suite, et où sont leurs photos",
@@ -31,6 +37,15 @@ pub const COMMANDES: [(&str, &str); 7] = [
     (
         "--element <titre>",
         "après --montrer : sur ce dessin, ce plan ou ce chapitre, par son titre ou son numéro",
+    ),
+    (
+        "--rangement",
+        "dit comment la liste est rangée : ses dossiers, et ce qu'il y a dans chacun",
+    ),
+    (
+        "--ranger <sujet> --dossier <nom>",
+        "met un ou plusieurs sujets dans un dossier de la liste. « Archives » les archive, « aucun » \
+         les en sort",
     ),
     (
         "--verifier <dossier>",
@@ -87,6 +102,8 @@ pub enum Commande {
     Deposer(PathBuf),
     Notes(Option<String>),
     Montrer(AMontrer),
+    Rangement,
+    Ranger(ARanger),
     Skill(PathBuf),
     Aide,
 }
@@ -120,8 +137,9 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
             examen.dire(|depot, json| {
                 let cible = ranger(dossier, depot, json, livrables, Timestamp::now())
                     .map_err(|erreur| format!("Rien n'est déposé : {erreur}"))?;
+                let ou = rangement::ou_est(&bibliotheque::lire(livrables), &cle(&depot.sujet));
                 Ok(format!(
-                    "Déposé : {}\nCalque le montre dans les secondes qui suivent.",
+                    "Déposé : {}\nCalque le montre dans les secondes qui suivent{ou}.",
                     cible.display()
                 ))
             })
@@ -137,6 +155,11 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
             &reglages::dossier(),
             programme::REPONSE,
         ),
+        Commande::Rangement => Ok(rangement::montrer(
+            &bibliotheque::lire(livrables),
+            Timestamp::now(),
+        )),
+        Commande::Ranger(voulu) => rangement::ranger(livrables, voulu),
         Commande::Skill(projet) => poser_la_skill(projet),
         Commande::Aide => Ok(aide()),
     }
@@ -217,6 +240,11 @@ impl Examen {
             self.erreurs.push(format!(
                 "la date « {date} » ne se lit pas : écrire 2026-12-24T22:10:00Z, ou rien pour maintenant"
             ));
+        }
+        if !depot.dossier.is_empty()
+            && let Err(erreur) = nom_valable(&depot.dossier)
+        {
+            self.erreurs.push(format!("« dossier » : {erreur}"));
         }
         if depot.change.is_empty() {
             self.remarques
@@ -381,6 +409,7 @@ impl Examen {
         const DEPOT: &[&str] = &[
             "sujet",
             "fil",
+            "dossier",
             "date",
             "titre",
             "change",
@@ -479,6 +508,15 @@ impl Examen {
     /// jamais vu.
     fn deja_la(&mut self, depot: &Depot, livrables: &Path) {
         let biblio = bibliotheque::lire(livrables);
+        let rayons = biblio.rayons();
+        let range = (biblio.sujet(&cle(&depot.sujet)))
+            .is_some_and(|sujet| biblio.rayon_de(sujet).is_some());
+        if depot.dossier.is_empty() && !range && !rayons.is_empty() {
+            self.remarques.push(format!(
+                "la liste a des dossiers, et ce sujet n'est dans aucun : le nommer dans « dossier ». Il y a {}",
+                enumerer(rayons.iter().map(|rayon| rayon.nom))
+            ));
+        }
         let Some(sujet) = biblio.sujet(&cle(&depot.sujet)) else {
             let autres: Vec<String> = biblio
                 .sujets

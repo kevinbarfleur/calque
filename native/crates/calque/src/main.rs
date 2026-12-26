@@ -30,7 +30,7 @@ mod systeme;
 mod temps;
 mod web;
 
-use commandes::{AMontrer, Commande};
+use commandes::{AMontrer, ARanger, Commande};
 use depot::Genre;
 use std::io::Write as _;
 use std::path::PathBuf;
@@ -57,7 +57,7 @@ pub struct Demandes {
 impl Demandes {
     fn lire(arguments: impl IntoIterator<Item = String>) -> Self {
         let mut demandes = Self::default();
-        let (mut vue, mut element) = (None, None);
+        let (mut vue, mut element, mut dossier) = (None, None, None);
         let mut arguments = arguments.into_iter().peekable();
         while let Some(argument) = arguments.next() {
             match argument.as_str() {
@@ -65,11 +65,23 @@ impl Demandes {
                 "--sujet" => demandes.sujet = arguments.next(),
                 "--vue" => vue = arguments.next(),
                 "--element" => element = arguments.next(),
+                "--dossier" => dossier = arguments.next(),
                 "--montrer" => {
                     let sujet = arguments.next_if(|suivant| !suivant.starts_with('-'));
                     demandes.commande = Some(Commande::Montrer(AMontrer {
                         sujet,
                         ..AMontrer::default()
+                    }));
+                }
+                "--rangement" => demandes.commande = Some(Commande::Rangement),
+                "--ranger" => {
+                    let mut quoi = Vec::new();
+                    while let Some(nom) = arguments.next_if(|suivant| !suivant.starts_with('-')) {
+                        quoi.push(nom);
+                    }
+                    demandes.commande = Some(Commande::Ranger(ARanger {
+                        quoi,
+                        dossier: None,
                     }));
                 }
                 "--jouer" => demandes.jouer = true,
@@ -94,10 +106,10 @@ impl Demandes {
                 _ => {}
             }
         }
-        if let Some(Commande::Montrer(voulu)) = &mut demandes.commande {
-            (voulu.vue, voulu.element) = (vue, element);
-        } else {
-            demandes.vue = vue.and_then(|vue| Genre::depuis(&vue));
+        match &mut demandes.commande {
+            Some(Commande::Montrer(voulu)) => (voulu.vue, voulu.element) = (vue, element),
+            Some(Commande::Ranger(voulu)) => voulu.dossier = dossier,
+            _ => demandes.vue = vue.and_then(|vue| Genre::depuis(&vue)),
         }
         demandes
     }
@@ -175,6 +187,25 @@ mod tests {
                 Some("/tmp/l".into())
             )
         );
+        assert_eq!(lire("--rangement").0, Some(Commande::Rangement));
+        let ranger = |quoi: &[&str], dossier: Option<&str>| {
+            Some(Commande::Ranger(ARanger {
+                quoi: quoi.iter().map(|nom| nom.to_string()).collect(),
+                dossier: dossier.map(String::from),
+            }))
+        };
+        assert_eq!(
+            lire("--ranger plage port --dossier Lieux --livrables /tmp/l"),
+            (
+                ranger(&["plage", "port"], Some("Lieux")),
+                Some("/tmp/l".into())
+            )
+        );
+        assert_eq!(
+            lire("--dossier Lieux --ranger plage").0,
+            ranger(&["plage"], Some("Lieux"))
+        );
+        assert_eq!(lire("--ranger plage").0, ranger(&["plage"], None));
         assert_eq!(lire("--avis").0, Some(Commande::Notes(None)));
         assert_eq!(
             lire("--notes combats").0,
