@@ -1,17 +1,18 @@
-//! Ce qu'un agent demande à Calque sans ouvrir de fenêtre : déposer un livrable, lire les avis, poser
-//! la skill. De quoi travailler sur le même ordinateur, sans autre outil que `Calque.exe`.
-//!
-//! ```text
-//! Calque.exe --verifier <dossier>   dit ce qui manque à un dépôt, sans rien ranger
-//! Calque.exe --deposer <dossier>    le vérifie, puis en range une copie parmi les livrables
-//! Calque.exe --avis [sujet]         les avis qui attendent une suite
-//! Calque.exe --skill <projet>       pose dans un projet le mode d'emploi des agents
-//! ```
+//! Ce qu'un agent demande à Calque sans ouvrir de fenêtre : déposer un livrable, lire les notes, ranger la
+//! liste, poser son mode d'emploi. De quoi travailler sur le même ordinateur, sans autre outil que
+//! `Calque.exe`.
 
-use crate::bibliotheque::{self, Bibliotheque, Etat, Sujet, nom_de, reste_dans_le_depot};
+mod rangement;
+
+pub use rangement::ARanger;
+
+use crate::bibliotheque::{self, Bibliotheque, Sujet, cle, nom_de, reste_dans_le_depot};
 use crate::depot::{self, Depot, Element, Genre};
 use crate::document;
-use crate::retours::{self, Avis, Retour};
+use crate::programme::{self, Demande};
+use crate::rayons::{est_les_archives, nom_valable};
+use crate::reglages;
+use crate::retours::{Avis, Retour};
 use crate::systeme;
 use crate::temps;
 use jiff::{SignedDuration, Timestamp};
@@ -19,15 +20,55 @@ use serde_json::Value;
 use std::fs::File;
 use std::io::{BufReader, Read, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-pub const AIDE: &str = "\
-Calque.exe                        ouvre Calque
-Calque.exe --verifier <dossier>   dit ce qui manque à un dépôt, sans rien ranger
-Calque.exe --deposer <dossier>    le vérifie, puis en range une copie parmi les livrables
-Calque.exe --avis [sujet]         les avis qui attendent une suite
-Calque.exe --skill <projet>       pose la skill des agents dans un projet
+/// Chaque commande, et ce qu'elle fait.
+pub const COMMANDES: [(&str, &str); 9] = [
+    (
+        "--notes [sujet ou fil]",
+        "donne les notes qui attendent une suite, et où sont leurs photos",
+    ),
+    (
+        "--montrer [sujet]",
+        "amène Calque sur ce sujet, sans passer devant les autres fenêtres. Sans sujet, dit ce qu'il \
+         peut montrer",
+    ),
+    ("--vue <vue>", "après --montrer : sur cette vue"),
+    (
+        "--element <titre>",
+        "après --montrer : sur ce dessin, ce plan ou ce chapitre, par son titre ou son numéro",
+    ),
+    (
+        "--rangement",
+        "dit comment la liste est rangée : ses dossiers, et ce qu'il y a dans chacun",
+    ),
+    (
+        "--ranger <sujet> --dossier <nom>",
+        "met un ou plusieurs sujets dans un dossier de la liste. « Archives » les archive, « aucun » \
+         les en sort",
+    ),
+    (
+        "--verifier <dossier>",
+        "dit ce qui manque à un dépôt, sans rien ranger",
+    ),
+    (
+        "--deposer <dossier>",
+        "le vérifie, puis en range une copie parmi les livrables",
+    ),
+    (
+        "--skill <projet>",
+        "pose le mode d'emploi des agents dans un projet, ou le met à jour",
+    ),
+];
 
---livrables <dossier>, en plus : un autre dossier de livrables que celui de Calque.";
+/// Ce qu'on colle à son agent, une fois par projet. Il marche sur tous les ordinateurs, où que Calque soit
+/// installé. Le même est dans README.md.
+pub const MESSAGE: &str = "\
+Dans ce projet, on va se servir de Calque. C'est une application Windows, installée sur cet ordinateur : tu y déposes ce que tu fais, je l'essaie, et j'y laisse mes notes.
+
+1. Trouve-la. Son chemin est écrit dans %LOCALAPPDATA%\\Calque\\programme.txt. S'il n'y est pas, cherche Calque.exe sur l'ordinateur.
+2. À la racine du projet, lance-la avec « --skill . ». Elle n'ouvre aucune fenêtre : elle range son mode d'emploi dans .agents\\skills\\calque, et aussi dans .claude\\skills\\calque.
+3. Lis le SKILL.md qu'elle vient d'y mettre, et fais ce qu'il demande pour un nouveau projet.";
 
 /// La skill, dans le programme lui-même : elle dit toujours ce que cette version sait faire.
 const SKILL: [(&str, &str); 7] = [
@@ -42,6 +83,14 @@ const SKILL: [(&str, &str); 7] = [
     ("fiche.md", include_str!("../../../../skill/fiche.md")),
     ("calque.gd", include_str!("../../../../godot/calque.gd")),
 ];
+/// Où les agents cherchent leurs skills dans un projet : Claude Code, puis presque tous les autres.
+const SKILLS: [(&str, &str); 2] = [
+    (".claude/skills", "pour Claude Code"),
+    (
+        ".agents/skills",
+        "pour Codex, Cursor, Copilot, Gemini CLI et presque tous les autres",
+    ),
+];
 /// La fiche du projet, que l'agent écrit une fois et que la personne peut corriger.
 const FICHE: &str = "CALQUE.md";
 /// La première version de Godot dont un jeu exporté s'ouvre dans une autre fenêtre (`--wid`).
@@ -51,9 +100,29 @@ const GODOT: (u32, u32) = (4, 4);
 pub enum Commande {
     Verifier(PathBuf),
     Deposer(PathBuf),
-    Avis(Option<String>),
+    Notes(Option<String>),
+    Montrer(AMontrer),
+    Rangement,
+    Ranger(ARanger),
     Skill(PathBuf),
     Aide,
+}
+
+/// Ce qu'il faut montrer, dans les mots de l'agent.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AMontrer {
+    pub sujet: Option<String>,
+    pub vue: Option<String>,
+    /// Le titre d'un élément, ou son numéro à partir de 1.
+    pub element: Option<String>,
+}
+
+/// Un fichier de la skill, tel que cette version de Calque le donne aux agents.
+pub fn de_la_skill(nom: &str) -> &'static str {
+    SKILL
+        .iter()
+        .find(|(autre, _)| *autre == nom)
+        .map_or("", |(_, texte)| texte)
 }
 
 /// Fait ce qui est demandé. Rend ce qu'il faut écrire : `Err` si ça n'a pas pu se faire.
@@ -68,16 +137,43 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
             examen.dire(|depot, json| {
                 let cible = ranger(dossier, depot, json, livrables, Timestamp::now())
                     .map_err(|erreur| format!("Rien n'est déposé : {erreur}"))?;
+                let ou = rangement::ou_est(&bibliotheque::lire(livrables), &depot.sujet);
                 Ok(format!(
-                    "Déposé : {}\nCalque le montre dans les secondes qui suivent.",
+                    "Déposé : {}\nCalque le montre dans les secondes qui suivent{ou}.",
                     cible.display()
                 ))
             })
         }
-        Commande::Avis(quoi) => Ok(avis(&bibliotheque::lire(livrables), quoi.as_deref())),
+        Commande::Notes(quoi) => notes(
+            &bibliotheque::lire(livrables),
+            quoi.as_deref(),
+            Timestamp::now(),
+        ),
+        Commande::Montrer(voulu) => montrer(
+            &bibliotheque::lire(livrables),
+            voulu,
+            &reglages::dossier(),
+            programme::REPONSE,
+        ),
+        Commande::Rangement => Ok(rangement::montrer(
+            &bibliotheque::lire(livrables),
+            Timestamp::now(),
+        )),
+        Commande::Ranger(voulu) => rangement::ranger(livrables, voulu),
         Commande::Skill(projet) => poser_la_skill(projet),
-        Commande::Aide => Ok(AIDE.to_string()),
+        Commande::Aide => Ok(aide()),
     }
+}
+
+/// Toutes les commandes, telles qu'on les tape.
+fn aide() -> String {
+    let toutes = || [("", "ouvre Calque")].into_iter().chain(COMMANDES);
+    let large = toutes().map(|(commande, _)| commande.chars().count()).max();
+    let large = large.unwrap_or_default();
+    let lignes: String = toutes()
+        .map(|(commande, fait)| format!("Calque.exe {commande:<large$}  {fait}\n"))
+        .collect();
+    lignes + "\n--livrables <dossier>, en plus : un autre dossier de livrables que celui de Calque."
 }
 
 /// Un dossier regardé avant d'être déposé.
@@ -146,14 +242,18 @@ impl Examen {
                 "la date « {date} » ne se lit pas : écrire 2026-12-24T22:10:00Z, ou rien pour maintenant"
             ));
         }
+        if !depot.dossier.is_empty()
+            && let Err(erreur) = nom_valable(&depot.dossier)
+        {
+            self.erreurs.push(format!("« dossier » : {erreur}"));
+        }
         if depot.change.is_empty() {
             self.remarques
                 .push("« change » est vide : rien ne dira ce qui est nouveau".to_string());
         }
         if depot.a_regarder.is_empty() {
-            self.remarques.push(
-                "« a_regarder » est vide : rien ne dira sur quoi un avis est attendu".to_string(),
-            );
+            self.remarques
+                .push("« a_regarder » est vide : rien ne dira ce que tu veux savoir".to_string());
         }
         if depot.vues.is_empty() {
             self.erreurs
@@ -310,6 +410,7 @@ impl Examen {
         const DEPOT: &[&str] = &[
             "sujet",
             "fil",
+            "dossier",
             "date",
             "titre",
             "change",
@@ -404,11 +505,21 @@ impl Examen {
     }
 
     /// Un nom écrit autrement ouvre un sujet à part, sans que personne l'ait voulu. Et seul le dernier
-    /// dépôt se lit : ce que disaient les précédents, s'ils n'ont pas reçu d'avis, risque de n'être
+    /// dépôt se lit : ce que disaient les précédents, s'ils n'ont pas reçu de note, risque de n'être
     /// jamais vu.
     fn deja_la(&mut self, depot: &Depot, livrables: &Path) {
         let biblio = bibliotheque::lire(livrables);
-        let Some(sujet) = biblio.sujet(&cle(&depot.sujet)) else {
+        let rayons = biblio.rayons();
+        let range = (biblio.nomme(&depot.sujet))
+            .and_then(|sujet| biblio.rayon_de(sujet))
+            .is_some_and(|nom| !est_les_archives(nom));
+        if depot.dossier.is_empty() && !range && !rayons.is_empty() {
+            self.remarques.push(format!(
+                "la liste a des dossiers, et ce sujet n'est dans aucun : le nommer dans « dossier ». Il y a {}",
+                enumerer(rayons.iter().map(|rayon| rayon.nom))
+            ));
+        }
+        let Some(sujet) = biblio.nomme(&depot.sujet) else {
             let autres: Vec<String> = biblio
                 .sujets
                 .iter()
@@ -428,7 +539,7 @@ impl Examen {
             .depots
             .iter()
             .filter(|autre| autre.depot.fil == depot.fil && autre.date > depuis)
-            .filter(|autre| sujet.dernier_avis(&autre.cle).is_none())
+            .filter(|autre| sujet.notes(&autre.cle).is_empty())
             .map(|autre| match autre.depot.titre.as_str() {
                 "" => format!("« {} »", autre.cle),
                 titre => format!("« {titre} »"),
@@ -436,7 +547,7 @@ impl Examen {
             .collect();
         if !titres.is_empty() {
             self.remarques.push(format!(
-                "déjà déposé depuis un jour, sans avis : {}. Seul le dernier dépôt se lit : son « change » \
+                "déjà déposé depuis un jour, sans note en retour : {}. Seul le dernier dépôt se lit : son « change » \
                  doit dire aussi ce que les autres apportaient",
                 titres.join(", ")
             ));
@@ -452,35 +563,6 @@ fn pages(depot: &Depot) -> impl Iterator<Item = &str> {
         .filter(|vue| vue.genre == Genre::Page)
         .flat_map(|vue| &vue.elements)
         .filter_map(|element| element.fichier.as_deref())
-}
-
-/// Un nom de dossier : « Le Port des Barques » devient « le-port-des-barques ».
-fn cle(texte: &str) -> String {
-    let mut cle = String::new();
-    for lettre in texte.chars().flat_map(char::to_lowercase) {
-        let simple = match lettre {
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => "a",
-            'ç' => "c",
-            'è' | 'é' | 'ê' | 'ë' => "e",
-            'ì' | 'í' | 'î' | 'ï' => "i",
-            'ñ' => "n",
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => "o",
-            'ù' | 'ú' | 'û' | 'ü' => "u",
-            'ý' | 'ÿ' => "y",
-            'œ' => "oe",
-            'æ' => "ae",
-            'a'..='z' | '0'..='9' => {
-                cle.push(lettre);
-                continue;
-            }
-            // Un accent écrit à part de sa lettre.
-            '\u{300}'..='\u{36f}' => continue,
-            _ if cle.is_empty() || cle.ends_with('-') => continue,
-            _ => "-",
-        };
-        cle.push_str(simple);
-    }
-    cle.trim_end_matches('-').to_string()
 }
 
 /// Les fichiers d'un dossier, avec des barres `/`. Ce qui commence par un point reste chez l'agent.
@@ -527,11 +609,15 @@ fn ranger(
         .as_deref()
         .and_then(temps::lire)
         .unwrap_or(maintenant);
-    let sujet = livrables.join(cle(&depot.sujet));
-    let avant = bibliotheque::lire(livrables)
-        .sujet(&cle(&depot.sujet))
-        .map(|sujet| sujet.depots.iter().map(|d| d.dossier.clone()).collect())
-        .unwrap_or_else(Vec::new);
+    let biblio = bibliotheque::lire(livrables);
+    let deja = biblio.nomme(&depot.sujet);
+    let sujet = deja.map_or_else(
+        || livrables.join(cle(&depot.sujet)),
+        |sujet| sujet.dossier.clone(),
+    );
+    let avant: Vec<PathBuf> = (deja.iter())
+        .flat_map(|sujet| sujet.depots.iter().map(|depot| depot.dossier.clone()))
+        .collect();
     let nom = format!("{}-{}", temps::pour_un_depot(date), cle(&depot.fil));
     let cible = (1..)
         .map(|rang| match rang {
@@ -625,121 +711,286 @@ fn version_de_godot(programme: &Path) -> Option<(u32, u32)> {
     Some((nombre(8)?, nombre(12)?))
 }
 
-/// Les avis qui attendent une suite, avec leurs photos.
-fn avis(biblio: &Bibliotheque, quoi: Option<&str>) -> String {
-    let voulu = quoi.map(cle);
-    let sujets: Vec<&Sujet> = biblio
-        .sujets
-        .iter()
-        .filter(|sujet| voulu.as_ref().is_none_or(|voulu| *voulu == sujet.cle))
+/// Les notes qui attendent une suite : celles d'un sujet, celles laissées à un fil, ou toutes.
+fn notes(
+    biblio: &Bibliotheque,
+    quoi: Option<&str>,
+    maintenant: Timestamp,
+) -> Result<String, String> {
+    let voulu = quoi.map(|quoi| (biblio.nomme(quoi), cle(quoi)));
+    let compte = |sujet: &Sujet, fil: &str| match &voulu {
+        None => true,
+        Some((Some(voulu), _)) => voulu.cle == sujet.cle,
+        Some((None, voulu)) => *voulu == cle(fil),
+    };
+    if let Some(quoi) = quoi
+        && !(biblio.sujets.iter())
+            .any(|sujet| (sujet.depots.iter()).any(|depot| compte(sujet, &depot.depot.fil)))
+    {
+        let sujets = biblio.sujets.iter().map(|sujet| sujet.nom.as_str());
+        return Err(format!(
+            "Aucun sujet ni aucun fil ne s'appelle « {quoi} ». Les sujets : {}.",
+            enumerer(sujets)
+        ));
+    }
+    let attendent: Vec<String> = (biblio.sujets.iter())
+        .flat_map(|sujet| en_attente(sujet).into_iter().map(move |note| (sujet, note)))
+        .filter(|(sujet, note)| compte(sujet, &note.fil))
+        .map(|(sujet, note)| dire_la_note(sujet, note, maintenant))
         .collect();
-    if let (Some(quoi), true) = (quoi, sujets.is_empty()) {
-        return format!("Aucun sujet ne s'appelle « {quoi} ».");
-    }
-    let mut dit = Vec::new();
-    for sujet in &sujets {
-        for retour in en_attente(sujet) {
-            let titre = sujet
-                .depots
-                .iter()
-                .find(|depot| depot.cle == retour.depot)
-                .map_or("", |depot| depot.depot.titre.as_str());
-            dit.push(retours::en_message(&sujet.nom, titre, retour));
-        }
-    }
-    let mut texte = match dit.len() {
-        0 => "Aucun avis n'attend de suite.".to_string(),
-        1 => format!("Un avis attend une suite.\n\n{}", dit[0]),
+    let mut texte = match attendent.len() {
+        0 => "Aucune note n'attend de suite.".to_string(),
+        1 => format!("Une note attend une suite.\n\n{}", attendent[0]),
         n => format!(
-            "{n} avis attendent une suite.\n\n{}",
-            dit.join("\n\n---\n\n")
+            "{n} notes attendent une suite.\n\n{}",
+            attendent.join("\n\n")
         ),
     };
-    let bons: Vec<String> = sujets
-        .iter()
-        .filter(|sujet| sujet.etat() == Etat::Bon)
-        .map(|sujet| format!("« {} »", sujet.nom))
-        .collect();
+    let bons = (biblio.sujets.iter()).filter_map(|sujet| {
+        let vues: Vec<&str> = (sujet.vues(None).iter())
+            .filter(|vue| compte(sujet, &vue.depot.depot.fil))
+            .filter(|vue| {
+                (sujet.note(&vue.depot.cle, vue.genre)).is_some_and(|note| note.avis == Avis::Bon)
+            })
+            .map(|vue| vue.genre.nom())
+            .collect();
+        (!vues.is_empty()).then(|| format!("« {} » ({})", sujet.nom, vues.join(", ")))
+    });
+    let bons: Vec<String> = bons.collect();
     if !bons.is_empty() {
         texte.push_str(&format!("\n\nC'est bon : {}.", bons.join(", ")));
     }
-    texte
+    Ok(texte)
 }
 
-/// Les avis à reprendre d'un sujet, du plus ancien au plus récent : ceux qui parlent d'un dépôt encore
-/// montré, et ceux arrivés depuis le dernier dépôt du même fil. Un « C'est bon » clôt ceux d'avant.
+/// Une note, avec la vue, le dépôt et le jour dont elle parle.
+fn dire_la_note(sujet: &Sujet, note: &Retour, maintenant: Timestamp) -> String {
+    let vue = (note.vue).map_or(String::new(), |vue| format!(", vue {}", vue.nom()));
+    let titre = (sujet.depots.iter())
+        .find(|depot| depot.cle == note.depot && !depot.depot.titre.is_empty())
+        .map_or(String::new(), |depot| {
+            format!(", « {} »", depot.depot.titre)
+        });
+    let quand = (note.quand()).map_or(String::new(), |quand| {
+        format!(" Dernier changement : {}.", temps::long(quand, maintenant))
+    });
+    format!(
+        "## {}{vue}\nDépôt {}{titre}, de {}.{quand}\n\n{}",
+        sujet.nom,
+        note.depot,
+        note.fil,
+        note.en_clair()
+    )
+}
+
+/// Les notes d'un sujet qui demandent quelque chose, de la plus ancienne à la plus récente : sur ce qu'il
+/// montre encore, ou écrites depuis le dernier dépôt du même fil. Un « C'est bon » clôt celles d'avant,
+/// sur la même vue.
 fn en_attente(sujet: &Sujet) -> Vec<&Retour> {
-    let montres: Vec<&str> = sujet
-        .vues(None)
-        .iter()
-        .map(|vue| vue.depot.cle.as_str())
-        .collect();
-    let mut attendent: Vec<&Retour> = sujet
-        .retours
-        .iter()
-        .enumerate()
-        .filter(|(rang, retour)| {
-            // Les plus récents sont devant.
-            let clos = sujet.retours[..*rang]
-                .iter()
-                .any(|apres| apres.depot == retour.depot && apres.avis == Avis::Bon);
-            let suivi = sujet
-                .depots
-                .iter()
-                .any(|depot| depot.depot.fil == retour.fil && retour.quand() < Some(depot.date));
-            retour.avis == Avis::AReprendre
-                && !clos
-                && (montres.contains(&retour.depot.as_str()) || !suivi)
+    let montrees = sujet.vues(None);
+    let mut attendent: Vec<&Retour> = (sujet.retours.iter().enumerate())
+        .filter(|(rang, note)| {
+            // Les plus récentes sont devant.
+            let close = sujet.retours[..*rang].iter().any(|apres| {
+                (&apres.depot, apres.vue) == (&note.depot, note.vue)
+                    && (apres.avis == Avis::Bon || apres.est_vide())
+            });
+            let montree = montrees.iter().any(|vue| {
+                vue.depot.cle == note.depot && note.vue.is_none_or(|genre| genre == vue.genre)
+            });
+            let suivie = (sujet.depots.iter())
+                .any(|depot| depot.depot.fil == note.fil && note.quand() < Some(depot.date));
+            note.dit_quelque_chose() && !close && (montree || !suivie)
         })
-        .map(|(_, retour)| retour)
+        .map(|(_, note)| note)
         .collect();
     attendent.reverse();
     attendent
 }
 
-/// Pose la skill dans un projet, là où Claude Code la cherche. Un dossier `skills` la reçoit directement.
+/// Demande au Calque ouvert de montrer ce que l'agent nomme.
+fn montrer(
+    biblio: &Bibliotheque,
+    voulu: &AMontrer,
+    profil: &Path,
+    patience: Duration,
+) -> Result<String, String> {
+    let Some(nom) = &voulu.sujet else {
+        return Ok(ce_qui_se_montre(biblio));
+    };
+    let (demande, quoi) = trouver(biblio, nom, voulu)?;
+    let prise = programme::demander(profil, &demande, patience)
+        .map_err(|erreur| format!("Calque n'a pas pu être prévenu : {erreur}"))?;
+    Ok(if prise {
+        format!(
+            "Calque y va : {quoi}. Si la personne est en train de s'en servir, il le lui propose d'abord."
+        )
+    } else {
+        format!("Calque ne répond pas : il est sans doute fermé. Il s'ouvrira là : {quoi}.")
+    })
+}
+
+/// Trouve ce que l'agent nomme, et le redit avec les noms que la personne voit.
+fn trouver(
+    biblio: &Bibliotheque,
+    nom: &str,
+    voulu: &AMontrer,
+) -> Result<(Demande, String), String> {
+    let sujet = biblio.nomme(nom).ok_or_else(|| {
+        let sujets = biblio.sujets.iter().map(|sujet| sujet.nom.as_str());
+        format!(
+            "Aucun sujet ne s'appelle « {nom} ». Il y a {}.",
+            enumerer(sujets)
+        )
+    })?;
+    let vues = sujet.vues(None);
+    let vue = match &voulu.vue {
+        None => bibliotheque::a_ouvrir(&vues),
+        Some(nom) => (vues.iter())
+            .find(|vue| vue.genre.cle() == cle(nom))
+            .copied(),
+    };
+    let vue = vue.ok_or_else(|| {
+        let vues = vues.iter().map(|vue| vue.genre.cle());
+        format!(
+            "« {} » n'a pas cette vue. Il y a {}.",
+            sujet.nom,
+            enumerer(vues)
+        )
+    })?;
+    let mut quoi = format!("« {} », vue {}", sujet.nom, vue.genre.nom());
+    let noms: Vec<String> = (0..vue.elements.len())
+        .map(|rang| vue.nom_de_l_element(rang))
+        .collect();
+    let rang = match &voulu.element {
+        None => None,
+        Some(element) => {
+            let rang = lequel(&noms, element).ok_or_else(|| {
+                format!(
+                    "Je ne sais pas lequel montrer pour « {element} ». Il y a {}.",
+                    enumerer(noms.iter().map(String::as_str))
+                )
+            })?;
+            quoi.push_str(&format!(", « {} »", noms[rang]));
+            Some(rang)
+        }
+    };
+    let demande = Demande {
+        sujet: sujet.cle.clone(),
+        vue: vue.genre,
+        rang,
+    };
+    Ok((demande, quoi))
+}
+
+/// L'élément nommé : par son numéro, par son titre, ou par des mots qu'un seul titre contient.
+fn lequel(noms: &[String], voulu: &str) -> Option<usize> {
+    if let Ok(numero) = voulu.trim().parse::<usize>() {
+        return numero.checked_sub(1).filter(|rang| *rang < noms.len());
+    }
+    let voulu = cle(voulu);
+    let cles: Vec<String> = noms.iter().map(|nom| cle(nom)).collect();
+    cles.iter().position(|nom| *nom == voulu).or_else(|| {
+        let mut proches = (0..cles.len()).filter(|rang| cles[*rang].contains(&voulu));
+        proches.next().filter(|_| proches.next().is_none())
+    })
+}
+
+/// Tous les sujets, avec leurs vues.
+fn ce_qui_se_montre(biblio: &Bibliotheque) -> String {
+    if biblio.sujets.is_empty() {
+        return "Il n'y a encore aucun livrable à montrer.".to_string();
+    }
+    let sujets: Vec<String> = (biblio.sujets.iter())
+        .map(|sujet| {
+            let vues = sujet.vues(None);
+            let vues: Vec<String> = (vues.iter())
+                .map(|vue| match vue.elements.len() {
+                    1 => vue.genre.cle().to_string(),
+                    n => format!("{} ({n})", vue.genre.cle()),
+                })
+                .collect();
+            format!("- {} : {}", sujet.nom, vues.join(", "))
+        })
+        .collect();
+    format!("Les sujets, et leurs vues :\n{}", sujets.join("\n"))
+}
+
+/// « Aubépine », « La roue » et « Le village ».
+fn enumerer<'a>(noms: impl Iterator<Item = &'a str>) -> String {
+    let noms: Vec<String> = noms.map(|nom| format!("« {nom} »")).collect();
+    match noms.split_last() {
+        None => "aucun pour l'instant".to_string(),
+        Some((dernier, [])) => dernier.clone(),
+        Some((dernier, autres)) => format!("{} et {dernier}", autres.join(", ")),
+    }
+}
+
+/// Pose la skill dans un projet, partout où un agent la cherche. Un dossier `skills` la reçoit
+/// directement.
 fn poser_la_skill(projet: &Path) -> Result<String, String> {
     if !projet.is_dir() {
         return Err(format!("{} n'est pas un dossier.", projet.display()));
     }
     let entier = std::path::absolute(projet).unwrap_or_else(|_| projet.to_path_buf());
-    let skills = if nom_de(&entier) == "skills" {
-        entier.clone()
+    let chez: Vec<(PathBuf, &str)> = if nom_de(&entier) == "skills" {
+        vec![(entier.clone(), "")]
     } else {
-        entier.join(".claude").join("skills")
+        (SKILLS.iter())
+            .map(|(dossier, pour)| {
+                (
+                    dossier
+                        .split('/')
+                        .fold(entier.clone(), |ici, nom| ici.join(nom)),
+                    *pour,
+                )
+            })
+            .collect()
     };
-    let skill = skills.join("calque");
-    let style = skill.join("document");
-    let textes = SKILL.map(|(nom, texte)| (skill.join(nom), texte.as_bytes()));
-    let document = document::FICHIERS.map(|(nom, contenu)| (style.join(nom), contenu));
-    std::fs::create_dir_all(&style)
-        .and_then(|()| {
-            textes
-                .iter()
-                .chain(&document)
-                .try_for_each(|(chemin, contenu)| std::fs::write(chemin, contenu))
-        })
-        .map_err(|erreur| {
+    let mut dit = "Le mode d'emploi de Calque est là :\n".to_string();
+    for (skills, pour) in chez {
+        let skill = skills.join("calque");
+        ecrire_la_skill(&skill).map_err(|erreur| {
             format!(
-                "La skill n'a pas pu se poser dans {} : {erreur}",
+                "Le mode d'emploi n'a pas pu se poser dans {} : {erreur}",
                 skill.display()
             )
         })?;
-    let mut dit = format!("La skill est dans {}.\n", skill.display());
+        let pour = if pour.is_empty() {
+            String::new()
+        } else {
+            format!(", {pour}")
+        };
+        dit.push_str(&format!("- {}{pour}\n", skill.join("SKILL.md").display()));
+    }
     if entier.join(FICHE).is_file() {
-        dit.push_str(&format!("La fiche du projet, {FICHE}, est déjà écrite."));
+        dit.push_str(&format!(
+            "Lis-le. La fiche du projet, {FICHE}, est déjà écrite : lis-la aussi."
+        ));
     } else {
         dit.push_str(&format!(
-            "Lis SKILL.md, puis écris la fiche du projet, {FICHE}, comme fiche.md l'explique."
+            "Lis-le, et fais ce qu'il demande pour un nouveau projet : sa fiche, {FICHE}, n'existe pas encore."
         ));
     }
     Ok(dit)
 }
 
+fn ecrire_la_skill(skill: &Path) -> std::io::Result<()> {
+    let style = skill.join("document");
+    std::fs::create_dir_all(&style)?;
+    for (nom, texte) in SKILL {
+        std::fs::write(skill.join(nom), texte)?;
+    }
+    for (nom, contenu) in document::FICHIERS {
+        std::fs::write(style.join(nom), contenu)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::retours::Nouveau;
+    use crate::retours;
 
     /// Un dossier à déposer : `depot.json`, et des fichiers.
     fn preparer(json: &str, fichiers: &[(&str, &[u8])]) -> tempfile::TempDir {
@@ -796,7 +1047,10 @@ mod tests {
         assert!(!depot.chemin(".git").exists());
         // Une seconde livraison dans la même minute a sa place, et rappelle la première.
         let dit = faire(&deposer, &ici).unwrap();
-        assert!(dit.contains("sans avis : « Trois combats »"), "{dit}");
+        assert!(
+            dit.contains("sans note en retour : « Trois combats »"),
+            "{dit}"
+        );
         assert_eq!(bibliotheque::lire(&ici).sujets[0].depots.len(), 2);
         // Un nom écrit autrement ouvrirait un sujet à part.
         let autre = preparer(
@@ -906,7 +1160,7 @@ mod tests {
     }
 
     #[test]
-    fn les_avis_en_attente_sont_ceux_sans_suite() {
+    fn les_notes_en_attente_sont_celles_sans_suite() {
         let racine = tempfile::tempdir().unwrap();
         let deposer = |fil: &str, quand: &str, vue: &str| {
             let json = format!(
@@ -926,66 +1180,187 @@ mod tests {
             .unwrap();
             nom_de(&ou)
         };
-        let donner = |depot: &str, avis: Avis, texte: &str, quand: &str| {
-            let nouveau = Nouveau {
-                depot: depot.into(),
-                fil: "Règles".into(),
-                avis,
-                texte: texte.into(),
-                reponses: Vec::new(),
-                vue: None,
-                photos: Vec::new(),
-                ou: None,
-                images_par_seconde: None,
-                journal: None,
-            };
+        let ecrire = |depot: &str, vue: Genre, avis: Avis, texte: &str, quand: &str| {
             let sujet = racine.path().join("les-combats");
-            retours::enregistrer(&sujet, &nouveau, temps::lire(quand).unwrap()).unwrap();
+            let mut note = retours::d_essai(&sujet, depot, vue, avis, texte, quand);
+            note.fil = "Règles".into();
+            note.enregistrer(&sujet, temps::lire(quand).unwrap())
+                .unwrap();
         };
         let attendent = || {
             let biblio = bibliotheque::lire(racine.path());
             let textes = en_attente(&biblio.sujets[0]);
             textes.iter().map(|r| r.texte.clone()).collect::<Vec<_>>()
         };
+        let (fiche, reprendre) = (Genre::Fiche, Avis::AReprendre);
         let un = deposer("Règles", "2026-12-24T10:00:00Z", "fiche");
-        donner(&un, Avis::AReprendre, "trop long", "2026-12-24T11:00:00Z");
-        donner(&un, Avis::AReprendre, "et trop dur", "2026-12-24T11:05:00Z");
+        // Avant la version 1.0, une vue pouvait recevoir deux avis de suite : les deux comptent.
+        ecrire(&un, fiche, reprendre, "trop long", "2026-12-24T11:00:00Z");
+        ecrire(&un, fiche, reprendre, "et trop dur", "2026-12-24T11:05:00Z");
         assert_eq!(attendent(), ["trop long", "et trop dur"]);
-        // Une suite est arrivée ; l'avis donné juste après, sur l'ancien, compte encore.
+        // Une suite est arrivée ; la note écrite juste après, sur l'ancien, compte encore.
         let deux = deposer("Règles", "2026-12-24T12:00:00Z", "fiche");
         assert_eq!(attendent(), Vec::<String>::new());
-        donner(
-            &un,
-            Avis::AReprendre,
-            "l'ancien était mieux",
-            "2026-12-24T12:01:00Z",
-        );
+        let apres = "2026-12-24T12:01:00Z";
+        ecrire(&un, fiche, reprendre, "l'ancien était mieux", apres);
         assert_eq!(attendent(), ["l'ancien était mieux"]);
-        // Une autre vue ne répond pas à un avis sur la fiche.
-        donner(
+        // Une autre vue ne répond pas à une note sur la fiche, et ne la clôt pas.
+        ecrire(
             &deux,
-            Avis::AReprendre,
+            fiche,
+            reprendre,
             "manque un titre",
             "2026-12-24T12:30:00Z",
         );
-        deposer("Règles", "2026-12-24T13:00:00Z", "page");
+        let trois = deposer("Règles", "2026-12-24T13:00:00Z", "page");
+        ecrire(&trois, Genre::Page, Avis::Bon, "", "2026-12-24T13:30:00Z");
         assert_eq!(attendent(), ["manque un titre"]);
-        let dit = avis(&bibliotheque::lire(racine.path()), Some("les Combats"));
-        assert!(dit.starts_with("Un avis attend une suite.\n\nmanque un titre\n\n(Depuis Calque : Les combats, « Règles fiche »"), "{dit}");
-        assert!(avis(&bibliotheque::lire(racine.path()), Some("autre")).contains("Aucun sujet"));
-        donner(&deux, Avis::Bon, "", "2026-12-24T14:00:00Z");
+
+        let biblio = bibliotheque::lire(racine.path());
+        let maintenant = temps::lire("2026-12-24T14:00:00Z").unwrap();
+        let dire = |quoi| notes(&biblio, Some(quoi), maintenant);
+        let dit = dire("les Combats").unwrap();
+        let debut = "Une note attend une suite.\n\n## Les combats, vue Fiche\nDépôt \
+                     2026-12-24-1200-regles, « Règles fiche », de Règles. Dernier changement : ";
+        assert!(dit.starts_with(debut), "{dit}");
+        let fin = ".\n\nmanque un titre\n\nC'est bon : « Les combats » (Page).";
+        assert!(dit.ends_with(fin), "{dit}");
+        assert_eq!(dire("Règles").unwrap(), dit, "un fil demande les siennes");
+        assert!(
+            dire("autre")
+                .unwrap_err()
+                .contains("Les sujets : « Les combats ».")
+        );
+
+        ecrire(&deux, fiche, Avis::Bon, "", "2026-12-24T14:00:00Z");
         assert_eq!(attendent(), Vec::<String>::new());
+        ecrire(
+            &deux,
+            fiche,
+            Avis::Bon,
+            "sauf la fin",
+            "2026-12-24T14:05:00Z",
+        );
+        assert_eq!(
+            attendent(),
+            ["sauf la fin"],
+            "« C'est bon », et quelque chose à lire"
+        );
     }
 
     #[test]
-    fn la_skill_se_pose_ou_claude_code_la_cherche() {
+    fn un_sujet_se_trouve_par_le_nom_qu_on_lit() {
+        // Son dossier sur le disque s'appelle autrement.
+        let racine = tempfile::tempdir().unwrap();
+        let ici = racine.path();
+        let depot = ici.join("cabane/2026-12-24-1000-world");
+        std::fs::create_dir_all(&depot).unwrap();
+        let fiche = r#"{ "sujet": "La cabane", "fil": "World", "vues": [ { "vue": "fiche", "texte": "Ici." } ] }"#;
+        std::fs::write(depot.join("depot.json"), fiche).unwrap();
+        let a_ranger = ARanger {
+            quoi: vec!["La cabane".into()],
+            dossier: Some("Lieux".into()),
+        };
+        let dit = faire(&Commande::Ranger(a_ranger), ici);
+        assert_eq!(dit, Ok("Dans le dossier « Lieux » : « La cabane ».".into()));
+        assert!(faire(&Commande::Notes(Some("la cabane".into())), ici).is_ok());
+        // La suite va avec le reste, pas dans un second sujet du même nom.
+        let suite = preparer(fiche, &[]);
+        let dit = faire(&Commande::Deposer(suite.path().into()), ici).unwrap();
+        assert!(dit.ends_with(", dans le dossier « Lieux »."), "{dit}");
+        let biblio = bibliotheque::lire(ici);
+        assert_eq!(biblio.sujets.len(), 1);
+        assert_eq!(biblio.sujets[0].depots.len(), 2);
+    }
+
+    #[test]
+    fn un_agent_nomme_ce_qu_il_veut_montrer() {
+        let racine = tempfile::tempdir().unwrap();
+        let depot = racine.path().join("la-cabane/2026-12-24-1000-world");
+        std::fs::create_dir_all(&depot).unwrap();
+        let json = r#"{ "sujet": "La cabane", "fil": "World", "vues": [ { "vue": "fiche", "texte": "x" },
+            { "vue": "carte", "elements": [ { "titre": "Le village" }, { "titre": "Sous le village" }, {} ] } ] }"#;
+        std::fs::write(depot.join("depot.json"), json).unwrap();
+        let biblio = bibliotheque::lire(racine.path());
+        let profil = racine.path().join("profil");
+        let demander = |ligne: &str| {
+            let mut mots = ligne
+                .split('/')
+                .map(|mot| Some(mot.to_string()).filter(|mot| !mot.is_empty()));
+            let mut mot = || mots.next().flatten();
+            let voulu = AMontrer {
+                sujet: mot(),
+                vue: mot(),
+                element: mot(),
+            };
+            montrer(&biblio, &voulu, &profil, Duration::ZERO)
+        };
+        let attend = |vue: Genre, rang| {
+            let demande = Demande {
+                sujet: "la-cabane".into(),
+                vue,
+                rang,
+            };
+            assert_eq!(programme::prendre_la_demande(&profil), Some(demande));
+        };
+        let dit = demander("la cabane/carte/Le village").unwrap();
+        assert!(
+            dit.contains("Il s'ouvrira là : « La cabane », vue Carte, « Le village »."),
+            "{dit}"
+        );
+        attend(Genre::Carte, Some(0));
+        demander("La Cabane/Carte/sous").unwrap();
+        attend(Genre::Carte, Some(1));
+        demander("la-cabane/carte/3").unwrap();
+        attend(Genre::Carte, Some(2));
+        demander("la cabane").unwrap();
+        attend(Genre::Fiche, None);
+        for (ligne, erreur) in [
+            (
+                "cabane",
+                "Aucun sujet ne s'appelle « cabane ». Il y a « La cabane ».",
+            ),
+            (
+                "la cabane/film",
+                "« La cabane » n'a pas cette vue. Il y a « carte » et « fiche ».",
+            ),
+            (
+                "la cabane/carte/village",
+                "« village ». Il y a « Le village », « Sous le village » et « Carte 3 ».",
+            ),
+            ("la cabane/carte/4", "« 4 »."),
+        ] {
+            let dit = demander(ligne).unwrap_err();
+            assert!(dit.contains(erreur), "{dit}");
+        }
+        assert_eq!(programme::prendre_la_demande(&profil), None);
+        assert!(
+            demander("")
+                .unwrap()
+                .ends_with("- La cabane : carte (3), fiche")
+        );
+    }
+
+    #[test]
+    fn la_skill_se_pose_ou_chaque_agent_la_cherche() {
         let projet = tempfile::tempdir().unwrap();
         let dit = faire(&Commande::Skill(projet.path().into()), Path::new("")).unwrap();
-        assert!(dit.contains("écris la fiche du projet"), "{dit}");
-        let skill = projet.path().join(".claude/skills/calque");
-        let texte = std::fs::read_to_string(skill.join("SKILL.md")).unwrap();
-        assert!(texte.starts_with("---\nname: calque\n"));
+        assert!(dit.contains("pour un nouveau projet"), "{dit}");
+        for dossier in [".claude/skills/calque", ".agents/skills/calque"] {
+            let skill = projet.path().join(dossier);
+            assert!(
+                dit.contains(&skill.join("SKILL.md").display().to_string()),
+                "{dit}"
+            );
+            let texte = std::fs::read_to_string(skill.join("SKILL.md")).unwrap();
+            assert!(texte.starts_with("---\nname: calque\n"));
+            for (nom, contenu) in document::FICHIERS {
+                let pose = std::fs::read(skill.join("document").join(nom)).unwrap();
+                assert_eq!(pose, contenu);
+            }
+        }
         // On arrive à chacun de ses fichiers en suivant un lien, et chaque lien mène à l'un d'eux.
+        let skill = projet.path().join(".agents/skills/calque");
         let liens: Vec<&str> = SKILL
             .iter()
             .flat_map(|(_, texte)| texte.split("](").skip(1))
@@ -996,12 +1371,6 @@ mod tests {
         }
         for lien in liens {
             assert!(skill.join(lien).is_file(), "{lien} n'est pas posé");
-        }
-        for (nom, contenu) in document::FICHIERS {
-            assert_eq!(
-                std::fs::read(skill.join("document").join(nom)).unwrap(),
-                contenu
-            );
         }
         std::fs::write(projet.path().join(FICHE), "# Le jeu").unwrap();
         let dit = faire(&Commande::Skill(projet.path().into()), Path::new("")).unwrap();
@@ -1033,6 +1402,20 @@ mod tests {
             let mut examen = Examen::default();
             examen.champs_inconnus(&json);
             assert_eq!(examen.remarques, Vec::<String>::new(), "{exemple}");
+        }
+    }
+
+    #[test]
+    fn le_message_du_readme_est_celui_de_calque() {
+        let mots = |texte: &str| texte.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(mots(include_str!("../../../../README.md")).contains(&mots(MESSAGE)));
+    }
+
+    #[test]
+    fn chaque_commande_est_dans_la_skill() {
+        for (commande, _) in COMMANDES {
+            let mot = commande.split(' ').next().unwrap();
+            assert!(SKILL[0].1.contains(&format!("`{mot}")), "{mot}");
         }
     }
 
@@ -1106,13 +1489,5 @@ mod tests {
             !source.path().join("bilan/calque").exists(),
             "le dossier de l'agent reste le sien"
         );
-    }
-
-    #[test]
-    fn un_nom_devient_un_dossier() {
-        assert_eq!(cle("Le Port des Barques"), "le-port-des-barques");
-        assert_eq!(cle("  L'œil, « Été » n° 2 !"), "l-oeil-ete-n-2");
-        assert_eq!(cle("E\u{301}te\u{301}"), "ete");
-        assert_eq!(cle("…"), "");
     }
 }

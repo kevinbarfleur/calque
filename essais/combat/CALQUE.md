@@ -10,7 +10,7 @@
 
 ## Les sujets
 
-Un seul, « Un auto-battler d'essai », tant que le jeu tient dans un combat. Le combat, les nombres et cette fiche s'y répondent d'un bouton.
+Un seul, « Un auto-battler d'essai », dans le dossier Combat, tant que le jeu tient dans un combat. Le combat, les nombres et cette fiche s'y répondent d'un bouton.
 
 ## Quand je travaille sur… je montre…
 

@@ -1,9 +1,9 @@
-//! Calque : un seul endroit pour essayer ce que les agents livrent, et leur répondre.
+//! Calque : un seul endroit pour essayer ce que les agents livrent, et y laisser ses notes.
 //!
 //! Les agents déposent leur travail dans un dossier (`bibliotheque`, `depot`). Calque le montre : la
 //! liste des sujets à gauche, le sujet ouvert au centre, avec un bouton pour passer du jeu à sa carte,
-//! ses dessins et sa fiche, et l'avis à droite (`fenetre`). Un agent qui travaille sur le même
-//! ordinateur demande le reste au programme, sans fenêtre (`commandes`).
+//! ses dessins et sa fiche, et la note de cette vue à droite (`fenetre`, `retours`). Un agent qui
+//! travaille sur le même ordinateur demande le reste au programme, sans fenêtre (`commandes`).
 
 // Une application à fenêtre : sans cette ligne, Windows ouvrirait aussi une console.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
@@ -22,13 +22,15 @@ mod lien;
 mod paquet;
 mod programme;
 mod raccourcis;
+mod rayons;
 mod reglages;
 mod retours;
+mod signes;
 mod systeme;
 mod temps;
 mod web;
 
-use commandes::Commande;
+use commandes::{AMontrer, ARanger, Commande};
 use depot::Genre;
 use std::io::Write as _;
 use std::path::PathBuf;
@@ -55,12 +57,33 @@ pub struct Demandes {
 impl Demandes {
     fn lire(arguments: impl IntoIterator<Item = String>) -> Self {
         let mut demandes = Self::default();
+        let (mut vue, mut element, mut dossier) = (None, None, None);
         let mut arguments = arguments.into_iter().peekable();
         while let Some(argument) = arguments.next() {
             match argument.as_str() {
                 "--livrables" => demandes.livrables = arguments.next().map(PathBuf::from),
                 "--sujet" => demandes.sujet = arguments.next(),
-                "--vue" => demandes.vue = arguments.next().and_then(|vue| Genre::depuis(&vue)),
+                "--vue" => vue = arguments.next(),
+                "--element" => element = arguments.next(),
+                "--dossier" => dossier = arguments.next(),
+                "--montrer" => {
+                    let sujet = arguments.next_if(|suivant| !suivant.starts_with('-'));
+                    demandes.commande = Some(Commande::Montrer(AMontrer {
+                        sujet,
+                        ..AMontrer::default()
+                    }));
+                }
+                "--rangement" => demandes.commande = Some(Commande::Rangement),
+                "--ranger" => {
+                    let mut quoi = Vec::new();
+                    while let Some(nom) = arguments.next_if(|suivant| !suivant.starts_with('-')) {
+                        quoi.push(nom);
+                    }
+                    demandes.commande = Some(Commande::Ranger(ARanger {
+                        quoi,
+                        dossier: None,
+                    }));
+                }
                 "--jouer" => demandes.jouer = true,
                 "--muet" => demandes.muet = true,
                 programme::RELEVE => demandes.releve = true,
@@ -71,9 +94,10 @@ impl Demandes {
                     demandes.commande = Some(avec(&mut arguments, Commande::Deposer));
                 }
                 "--skill" => demandes.commande = Some(avec(&mut arguments, Commande::Skill)),
-                "--avis" => {
-                    let sujet = arguments.next_if(|suivant| !suivant.starts_with('-'));
-                    demandes.commande = Some(Commande::Avis(sujet));
+                // Avant la version 1.0, les notes étaient des avis.
+                "--notes" | "--avis" => {
+                    let quoi = arguments.next_if(|suivant| !suivant.starts_with('-'));
+                    demandes.commande = Some(Commande::Notes(quoi));
                 }
                 // Un agent qui se trompe lit l'aide : la fenêtre de quelqu'un ne s'ouvre pas pour ça.
                 inconnu if inconnu.starts_with('-') || inconnu == "/?" => {
@@ -81,6 +105,11 @@ impl Demandes {
                 }
                 _ => {}
             }
+        }
+        match &mut demandes.commande {
+            Some(Commande::Montrer(voulu)) => (voulu.vue, voulu.element) = (vue, element),
+            Some(Commande::Ranger(voulu)) => voulu.dossier = dossier,
+            _ => demandes.vue = vue.and_then(|vue| Genre::depuis(&vue)),
         }
         demandes
     }
@@ -100,6 +129,7 @@ fn main() {
     let demandes = Demandes::lire(std::env::args().skip(1));
     if let Some(commande) = &demandes.commande {
         systeme::rejoindre_le_terminal();
+        programme::se_faire_trouver(&reglages::dossier());
         let fait = commandes::faire(commande, &reglages::livrables(demandes.livrables.clone()));
         let (Ok(dit) | Err(dit)) = &fait;
         let _ = writeln!(std::io::stdout(), "{dit}");
@@ -157,14 +187,46 @@ mod tests {
                 Some("/tmp/l".into())
             )
         );
-        assert_eq!(lire("--avis").0, Some(Commande::Avis(None)));
+        assert_eq!(lire("--rangement").0, Some(Commande::Rangement));
+        let ranger = |quoi: &[&str], dossier: Option<&str>| {
+            Some(Commande::Ranger(ARanger {
+                quoi: quoi.iter().map(|nom| nom.to_string()).collect(),
+                dossier: dossier.map(String::from),
+            }))
+        };
         assert_eq!(
-            lire("--avis combats").0,
-            Some(Commande::Avis(Some("combats".into())))
+            lire("--ranger plage port --dossier Lieux --livrables /tmp/l"),
+            (
+                ranger(&["plage", "port"], Some("Lieux")),
+                Some("/tmp/l".into())
+            )
         );
         assert_eq!(
-            lire("--avis --livrables /tmp/l"),
-            (Some(Commande::Avis(None)), Some("/tmp/l".into()))
+            lire("--dossier Lieux --ranger plage").0,
+            ranger(&["plage"], Some("Lieux"))
+        );
+        assert_eq!(lire("--ranger plage").0, ranger(&["plage"], None));
+        assert_eq!(lire("--avis").0, Some(Commande::Notes(None)));
+        assert_eq!(
+            lire("--notes combats").0,
+            Some(Commande::Notes(Some("combats".into())))
+        );
+        assert_eq!(
+            lire("--notes --livrables /tmp/l"),
+            (Some(Commande::Notes(None)), Some("/tmp/l".into()))
+        );
+        let voulu = |sujet: Option<&str>, vue: Option<&str>, element: Option<&str>| {
+            let [sujet, vue, element] = [sujet, vue, element].map(|mot| mot.map(String::from));
+            Some(Commande::Montrer(AMontrer {
+                sujet,
+                vue,
+                element,
+            }))
+        };
+        assert_eq!(lire("--montrer").0, voulu(None, None, None));
+        assert_eq!(
+            lire("--vue carte --montrer combats --element 2").0,
+            voulu(Some("combats"), Some("carte"), Some("2"))
         );
         for aide in ["--deposer", "--help", "-h", "/?", "--inconnu"] {
             assert_eq!(lire(aide).0, Some(Commande::Aide), "{aide}");

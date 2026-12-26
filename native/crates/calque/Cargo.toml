@@ -17,7 +17,7 @@ gpui-kit.workspace = true
 # Les plans et les dessins sont lus et réduits hors du fil de l'interface.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 # Dates locales et « il y a deux heures ».
-jiff = "0.2"
+jiff = { version = "0.2", features = ["serde"] }
 # Un niveau qui tourne dans la fenêtre.
 live = { path = "../live" }
 log = "0.4"

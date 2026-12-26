@@ -249,12 +249,11 @@ impl Web {
         self.moteur.ordonner(Ordre::Aller { adresse, chez });
     }
 
-    /// Dit à une page ce qu'on lui a répondu, si c'est elle qui est montrée. `parties` : c'était dans un
-    /// avis déjà envoyé.
-    pub fn rappeler(&self, dossier: &Path, page: &str, reponses: &[&Reponse], parties: bool) {
+    /// Dit à une page ce qu'on lui a répondu, si c'est elle qui est montrée.
+    pub fn rappeler(&self, dossier: &Path, page: &str, reponses: &[&Reponse]) {
         self.moteur.ordonner(Ordre::Dire {
             chez: Chez::de(dossier, page),
-            message: rappel(reponses, parties),
+            message: rappel(reponses),
         });
     }
 
@@ -312,13 +311,12 @@ impl Drop for Web {
 }
 
 /// Le message que comprend `document.js`.
-fn rappel(reponses: &[&Reponse], parties: bool) -> String {
+fn rappel(reponses: &[&Reponse]) -> String {
     let reponses: Vec<_> = reponses
         .iter()
         .map(|dite| serde_json::json!({ "question": dite.question, "reponse": dite.reponse }))
         .collect();
-    serde_json::json!({ "calque": "reponses", "reponses": reponses, "parties": parties })
-        .to_string()
+    serde_json::json!({ "calque": "reponses", "reponses": reponses }).to_string()
 }
 
 /// Le nom sous lequel une page voit le dossier de son dépôt. Chaque dépôt a le sien : ce qu'une page
@@ -476,12 +474,11 @@ mod tests {
 
     #[test]
     fn calque_rappelle_a_une_page_ce_qu_on_lui_a_repondu() {
-        let message = rappel(&[&dite("Quel \"camp\" ?", "Les archers\nLe géant")], true);
+        let message = rappel(&[&dite("Quel \"camp\" ?", "Les archers\nLe géant")]);
         let lu: serde_json::Value = serde_json::from_str(&message).unwrap();
         let attendu = serde_json::json!({
             "calque": "reponses",
             "reponses": [{ "question": "Quel \"camp\" ?", "reponse": "Les archers\nLe géant" }],
-            "parties": true,
         });
         assert_eq!(lu, attendu);
     }

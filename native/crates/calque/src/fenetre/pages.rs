@@ -138,7 +138,7 @@ impl Fenetre {
                             }))
                     }))
                     .child(
-                        Button::new("page.photo", "Photo pour ton avis")
+                        Button::new("page.photo", "Photo pour ta note")
                             .icon(IconName::Camera)
                             .disabled(!prete)
                             .on_click(cx.listener(|this, _, window, cx| {

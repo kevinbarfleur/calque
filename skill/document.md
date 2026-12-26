@@ -51,7 +51,7 @@ mon-depot/
 </section>
 ```
 
-La réponse va dans l'avis, à droite dans Calque, et part avec lui. Tu la reçois mot pour mot : ce sont les mots en gras, alors ils doivent se comprendre seuls. Tes scripts peuvent écouter `tranche` sur la carte ; `detail` est la `value` du bouton touché.
+La réponse s'enregistre dans la note de la personne, à droite dans Calque, et `--notes` te la donne mot pour mot. Ce sont les mots en gras, alors ils doivent se comprendre seuls. Tes scripts peuvent écouter `tranche` sur la carte ; `detail` est la `value` du bouton touché.
 
 - Plusieurs réponses à la fois : `data-plusieurs` sur `.options`.
 - Répondre à sa façon : `<textarea class="champ" placeholder="Ou dis-le à ta façon"></textarea>` sous les options, ou à leur place.
@@ -65,16 +65,21 @@ Toute pièce qui porte `data-question` devient une question, avec ses mots à el
   <li><img class="pastille" src="images/archer.webp" alt=""><div><b>L'archer</b><i>Une corde qui claque</i></div><span class="juge"></span></li>
   <li><img class="pastille" src="images/soigneur.webp" alt=""><div><b>Le soigneur</b><i>Une petite cloche</i></div><span class="juge"></span></li>
 </ul>
+<button class="bouton" data-tout="Le bruit de chaque unité">Tout me va, sauf ce que j'ai marqué</button>
 
 <label class="curseur" data-question="La vitesse des combats" data-unite=" %">Vitesse<input type="range" min="50" max="200" value="100"></label>
 
 <label class="demande"><span>Comment s'appelle cette unité ?</span><input class="champ" placeholder="Un nom, ou une idée"></label>
 ```
 
-- `.a-juger` : chaque ligne reçoit un ✓ et un ✕, et la réponse dit « Ça va : L'archer » et « À changer : Le soigneur ». `data-oui` et `data-non` changent ces deux mots. Marche aussi autour d'une `.galerie`, avec un `<span class="juge">` sous chaque image et `data-nom` sur ce qui les entoure.
+- `.a-juger` : chaque ligne reçoit un ✓ et un ✕, et la réponse dit « Ça va : L'archer » et « À changer : Le soigneur ». `data-oui` et `data-non` changent ces deux mots.
+- **Juger des images** : `.a-juger` autour d'une `.galerie` ou de `.portraits`, et chaque image dans `<div data-nom="La boutique, vide">`, suivie de son `<span class="juge"></span>`. Les deux boutons se rangent à droite de ses mots. Si une fiche porte le même nom, on juge aussi depuis la fiche.
+- `data-tout` : pour une longue liste, un bouton met un ✓ à tout ce qui n'est pas encore marqué. Il porte la question de la liste, et se met juste après elle. Vide, il vaut pour toutes les listes de la page.
 - `.curseur` : la valeur laissée. La page écoute `input` pour montrer l'effet tout de suite.
 - `.demande` : un champ, une zone de texte (`<textarea class="champ">`) ou une liste (`<select class="champ">`). Plusieurs à la suite font un formulaire.
 - Une pièce à toi : `Calque.repondre('Mon équipe', 'Deux boucliers devant, un archer derrière')`. Au retour sur la page, l'événement `reponses` de `window` redonne tout ce qui avait été répondu.
+
+Ouverte dans un navigateur, hors de Calque, la page le dit : rien ne s'y enregistre, mais un bouton copie toutes les réponses.
 
 ## Montrer
 

@@ -36,8 +36,8 @@ pub fn dans_un_nom(nom: &str) -> Option<Timestamp> {
     Some(date.to_zoned(TimeZone::UTC).ok()?.timestamp())
 }
 
-/// Le nom daté d'un dossier : `2026-12-24-2210`, en temps universel. Avec les secondes, deux avis
-/// envoyés dans la même minute gardent chacun le leur.
+/// Le nom daté d'une note : `2026-12-24-221000`, en temps universel. Avec les secondes, deux notes
+/// commencées dans la même minute gardent chacune le leur.
 pub fn pour_un_nom(quand: Timestamp) -> String {
     quand
         .to_zoned(TimeZone::UTC)

@@ -117,6 +117,12 @@ impl Images {
         self.lues.clear();
     }
 
+    /// Oublie une image : son fichier n'est plus là, un autre peut prendre son nom.
+    pub fn retirer(&mut self, chemin: &Path, cx: &mut App) {
+        self.ordre.retain(|(autre, _)| autre != chemin);
+        self.oublier(chemin, None, cx);
+    }
+
     fn oublier(&mut self, chemin: &Path, mut window: Option<&mut Window>, cx: &mut App) {
         if let Some(Lecture::Prete(tailles)) = self.lues.remove(chemin) {
             for niveau in &tailles.niveaux {

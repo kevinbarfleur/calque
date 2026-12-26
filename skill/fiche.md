@@ -12,7 +12,7 @@ Ne pose pas une question dont la réponse est dans le projet. Ce que tu as dû d
 
 1. **Le jeu**, en deux ou trois phrases : ce que fait le joueur, comment on voit la scène, où en est le projet.
 2. **Ce qui se juge** : les trois à cinq questions qui reviennent sans cesse dans ce jeu-là. C'est le cœur de la fiche. Une bonne question serait absurde pour un autre genre de jeu.
-3. **Les sujets** : la liste, avec les noms exacts. Un sujet est une chose du jeu qu'on suit de version en version, pas une tâche ni une date. Entre trois et huit.
+3. **Les sujets**, avec leurs noms exacts, et le dossier où chacun se range. Un sujet est une chose du jeu qu'on suit de version en version, pas une tâche ni une date. Entre trois et huit pour commencer. Un dossier est un domaine du jeu.
 4. **Quand je travaille sur… je montre…** : pour chaque sorte de travail, le sujet, la vue, et ce qu'elle doit contenir pour qu'on puisse décider.
 5. **Comment le jeu s'ouvre** : la commande d'export, les arguments qui mènent droit à une situation, ce que `Calque.dire` écrit. S'il manque de quoi partir d'une situation précise, c'est la première chose à ajouter au jeu : [jeu.md](jeu.md) explique comment.
 6. **Le style du jeu** : ses couleurs, sa police et ses mots, pour ce qui le montre. Les documents ont déjà le leur, celui de Calque : [document.md](document.md). Dis seulement d'où viennent leurs images, et l'`--ambiance` de chaque sujet.
@@ -39,7 +39,9 @@ unités sur trente se battent, la boutique marche, il n'y a pas encore de son.
 - Est-ce que le combat traîne ?
 
 ## Les sujets
-« Les combats », « L'équilibrage », « La boutique », « Les unités », « L'interface », « Les règles ».
+- Dossier Combat : « Les combats », « L'équilibrage », « Les règles ».
+- Dossier Unités : « Les unités ».
+- Dossier Interfaces : « La boutique », « L'interface ».
 
 ## Quand je travaille sur… je montre…
 | Travail | Sujet | Vue | Ce qu'il y a dedans |
@@ -85,6 +87,6 @@ La forme reste, ce qui se juge change :
 
 ## Une fois écrite
 
-Dépose-la dans Calque : sujet « La fiche du projet », vue `fiche`, et les questions de « À trancher » dans `a_regarder`. C'est aussi une bonne façon de vérifier que tout marche entre vous deux. Continue ton travail sans attendre la réponse.
+Dépose-la dans Calque : sujet « La fiche du projet », dossier « Documents », vue `fiche`, et les questions de « À trancher » dans `a_regarder`. Continue ton travail sans attendre la réponse.
 
-Corrige-la dès qu'un avis porte sur ta façon de montrer, qu'un sujet naît, ou que le jeu sait s'ouvrir autrement. Si elle dépasse une page, c'est qu'elle raconte : coupe.
+Corrige-la dès qu'une note porte sur ta façon de montrer, qu'un sujet naît, que la liste change de dossiers, ou que le jeu sait s'ouvrir autrement. Si elle dépasse une page, c'est qu'elle raconte : coupe.

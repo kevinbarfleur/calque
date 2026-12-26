@@ -62,16 +62,17 @@ window.Calque = (() => {
   }
 
   /* ==========================================================================================================
-     Répondre. Ce que la personne choisit dans la page va dans son avis, à droite dans Calque, et part avec lui.
+     Répondre. Ce que la personne choisit dans la page s'enregistre dans sa note, à droite dans Calque.
      Une question est une carte .trancher, ou une pièce qui porte data-question="Ce qu'on demande".
      Une réponse est un texte, mot pour mot : une ligne par chose choisie.
+     Hors de Calque, dans un navigateur, rien ne s'enregistre : un bouton copie les réponses.
      ========================================================================================================== */
 
   const PHRASES = {                         // pour une question, puis pour un formulaire
-    repos: ['Ta réponse partira avec ton avis.', 'Tes réponses partiront avec ton avis.'],
-    notee: ['C’est noté dans ton avis, à droite.', 'C’est noté dans ton avis, à droite.'],
-    partie: ['Ta réponse est partie avec ton avis.', 'Tes réponses sont parties avec ton avis.'],
-    seule: ['Ici, ta réponse ne part pas toute seule : écris-la dans ton avis.', 'Ici, tes réponses ne partent pas toutes seules : écris-les dans ton avis.'],
+    repos: ['Ta réponse s’enregistrera dans ta note.', 'Tes réponses s’enregistreront dans ta note.'],
+    notee: ['C’est enregistré dans ta note.', 'C’est enregistré dans ta note.'],
+    dehors: ['Hors de Calque, ta réponse ne s’enregistre pas. Tu pourras la copier.', 'Hors de Calque, tes réponses ne s’enregistrent pas. Tu pourras les copier.'],
+    seule: ['Hors de Calque, ta réponse ne s’enregistre pas.', 'Hors de Calque, tes réponses ne s’enregistrent pas.'],
   };
 
   const pont = window.chrome?.webview;      // absent dans un navigateur
@@ -82,14 +83,15 @@ window.Calque = (() => {
   const lignes = [];                        // les .suite : ce que devient la réponse, écrit sous la question
   let dites = new Map();                    // la question, et sa réponse
   let relie = false;                        // Calque nous a répondu : il sait recevoir
-  let parties = false;                      // l'avis qui les portait a été envoyé
 
-  function envoie() {
-    parties = false;
+  /* chaque réponse, dans l'ordre des questions sur la page */
+  function enOrdre() {
     questions.sort((a, b) => (a.ou.compareDocumentPosition(b.ou) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
     const rang = (nom) => { const i = questions.findIndex((q) => q.nom === nom); return i < 0 ? questions.length : i; };
-    const reponses = [...dites].sort((a, b) => rang(a[0]) - rang(b[0])).map(([question, reponse]) => ({ question, reponse }));
-    dis({ calque: 'reponses', reponses });
+    return [...dites].sort((a, b) => rang(a[0]) - rang(b[0])).map(([question, reponse]) => ({ question, reponse }));
+  }
+  function envoie() {
+    dis({ calque: 'reponses', reponses: enOrdre() });
     suites();
   }
 
@@ -101,12 +103,27 @@ window.Calque = (() => {
     envoie();
   }
 
+  /* toutes les réponses de la page, comme Calque les redit à l'agent */
+  async function copie(b) {
+    const texte = [document.title, ...enOrdre().map((r) => `${r.question}\n→ ${r.reponse.replaceAll('\n', '\n→ ')}`)].filter(Boolean).join('\n\n');
+    try { await navigator.clipboard.writeText(texte); } catch {
+      const c = document.body.appendChild(el('<textarea style="position:fixed;opacity:0"></textarea>'));
+      c.value = texte;
+      c.select();
+      document.execCommand('copy');
+      c.remove();
+      b.focus();
+    }
+    b.textContent = 'Copié';
+  }
+
   function suites() {
     for (const l of lignes) {
-      const la = l.questions.some((q) => dites.has(q.nom)), etat = !la ? 'repos' : !relie ? 'seule' : parties ? 'partie' : 'notee';
+      const la = l.questions.some((q) => dites.has(q.nom)), etat = la ? (relie ? 'notee' : 'seule') : pont ? 'repos' : 'dehors';
       const phrase = `<span>${colle(PHRASES[etat][l.questions.length > 1 ? 1 : 0])}</span>`;
-      const html = la ? `${phrase}<button type="button">${l.effacer}</button>` : l.repos || phrase;
-      if (l.html !== html) l.ou.innerHTML = l.html = html;
+      const copier = relie ? '' : `<button type="button" data-copie>${dites.size > 1 ? 'Copier mes réponses' : 'Copier ma réponse'}</button>`;
+      const html = la ? `${phrase}${copier}<button type="button">${l.effacer}</button>` : l.repos || phrase;
+      if (l.html !== html || $('[data-copie]', l.ou)) l.ou.innerHTML = l.html = html;
     }
   }
   /* la ligne d'une question : celle que la page a écrite, ou une nouvelle, juste dessous. Les champs d'un formulaire
@@ -120,10 +137,12 @@ window.Calque = (() => {
       return;
     }
     const repos = suite?.innerHTML.trim(), l = { ou: suite ?? el('<p class="suite"></p>'), questions: [q], repos, effacer, html: repos };
-    if (!suite) ou.after(l.ou);
+    if (!suite) (ou.nextElementSibling?.matches('[data-tout]') ? ou.nextElementSibling : ou).after(l.ou);
     l.ou.setAttribute('role', 'status');
     l.ou.addEventListener('click', (e) => {
-      if (!e.target.closest('button')) return;
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.hasAttribute('data-copie')) return copie(b);
       for (const x of l.questions.filter((y) => dites.has(y.nom))) {
         x.montre([]);
         repondre(x.nom, null);
@@ -145,12 +164,11 @@ window.Calque = (() => {
     return q;
   }
 
-  /* Calque redit ce qu'il sait à chaque ouverture de la page : le brouillon de l'avis, ou l'avis parti */
+  /* Calque redit ce qu'il sait à chaque ouverture de la page */
   pont?.addEventListener('message', ({ data }) => {
     if (data?.calque !== 'reponses') return;
     const avant = dites;
     relie = true;
-    parties = Boolean(data.parties);
     dites = new Map(data.reponses.map((r) => [r.question, r.reponse]));
     for (const q of questions) {
       if (avant.get(q.nom) !== dites.get(q.nom)) q.montre(dites.has(q.nom) ? dites.get(q.nom).split('\n') : []);
@@ -217,45 +235,62 @@ window.Calque = (() => {
   }
 
   /* juger : un <span class="juge"> vide reçoit ses deux boutons. La page écoute « juge » : { nom, avis }.
-     Dans une liste .a-juger qui porte data-question, le tout devient une réponse : « Ça va : … », « À changer : … ». */
+     Dans une liste .a-juger qui porte data-question, le tout devient une réponse : « Ça va : … », « À changer : … ».
+     Ailleurs dans la page, un .juge qui porte le data-nom d'une chose de la liste est le même : l'un change avec
+     l'autre. Une fiche du même nom reçoit le sien toute seule. */
+  const jugement = (J) => $$('button', J).find(enfonce)?.value ?? null;
+  const marque = (J, avis) => { for (const b of $$('button', J)) b.setAttribute('aria-pressed', b.value === avis); };
+  const annonce = (J) => J.dispatchEvent(new CustomEvent('juge', { detail: { nom: J.dataset.nom, avis: jugement(J) }, bubbles: true }));
+  const memes = (J) => $$('.juge').filter((x) => x !== J && x.dataset.nom === J.dataset.nom && !(x.closest('.a-juger') && J.closest('.a-juger')));
   function juge(J) {
     const ligne = J.closest('[data-nom], li') ?? J.parentElement, liste = J.closest('.a-juger');
-    const nom = simple(ligne.dataset.nom ?? mots($('b', ligne) ?? ligne)), signes = { oui: 'coche', non: 'ferme' };
+    const nom = J.dataset.nom = simple(ligne.dataset.nom ?? mots($('b', ligne) ?? ligne)), signes = { oui: 'coche', non: 'ferme' };
     if (liste && $$('.juge', liste).some((x) => x !== J && x.dataset.nom === nom)) console.warn(`Deux choses à juger s'appellent « ${nom} » : une seule réponse vaudrait pour les deux.`);
-    J.dataset.nom = nom;
+    const autre = memes(J)[0], disent = (liste ?? autre?.closest('.a-juger'))?.dataset;
     J.innerHTML = Object.keys(signes).map((v) => {
-      const dit = liste?.dataset[v] ?? (v === 'oui' ? 'Ça va' : 'À changer');
+      const dit = disent?.[v] ?? (v === 'oui' ? 'Ça va' : 'À changer');
       return `<button type="button" value="${v}" aria-pressed="false" title="${echappe(dit)}" aria-label="${echappe(`${nom} : ${dit}`)}">${ic(signes[v])}</button>`;
     }).join('');
     J.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      const pris = !enfonce(b);
-      for (const x of $$('button', J)) x.setAttribute('aria-pressed', x === b && pris);
-      J.dispatchEvent(new CustomEvent('juge', { detail: { nom, avis: pris ? b.value : null }, bubbles: true }));
+      marque(J, enfonce(b) ? null : b.value);
+      for (const x of memes(J)) { marque(x, jugement(J)); annonce(x); }
+      annonce(J);
     });
+    if (autre) marque(J, jugement(autre));
     /* la page a réécrit sa liste : ce qui était jugé le reste */
     const q = questions.find((x) => x.ou === liste);
     if (q && dites.has(q.nom)) q.montre(dites.get(q.nom).split('\n'));
   }
+  /* un bouton data-tout="La question de la liste" : tout ce qui n'est pas encore marqué est bon. Vide : toutes les listes. */
+  document.addEventListener('click', (e) => {
+    const question = e.target.closest('[data-tout]')?.dataset.tout;
+    if (question == null) return;
+    const listes = $$('.a-juger').filter((L) => !question || L.dataset.question === question);
+    const restent = listes.flatMap((L) => $$('.juge', L)).filter((J) => !jugement(J));
+    for (const J of restent) for (const x of [J, ...memes(J)]) marque(x, 'oui');
+    for (const J of restent) annonce(J);
+  });
   function aJuger(L) {
     const verdicts = [['oui', L.dataset.oui ?? 'Ça va'], ['non', L.dataset.non ?? 'À changer']];
-    const pris = (v) => $$('.juge', L).filter((J) => $(`button[value=${v}][aria-pressed=true]`, J)).map((J) => J.dataset.nom);
+    const pris = (v) => $$('.juge', L).filter((J) => jugement(J) === v).map((J) => J.dataset.nom);
     const q = question(L, {
       nom: L.dataset.question,
       effacer: 'Tout effacer',
       lit: () => verdicts.map(([v, dit]) => [dit, pris(v)]).filter(([, noms]) => noms.length).map(([dit, noms]) => `${dit} : ${noms.join(', ')}`).join('\n'),
       montre: (lignes) => {
-        for (const [v, dit] of verdicts) {
-          const noms = `, ${lignes.find((l) => l.startsWith(`${dit} : `))?.slice(dit.length + 3) ?? ''}, `;
-          for (const J of $$('.juge', L)) $(`button[value=${v}]`, J)?.setAttribute('aria-pressed', noms.includes(`, ${J.dataset.nom}, `));
+        const noms = verdicts.map(([v, dit]) => [v, `, ${lignes.find((l) => l.startsWith(`${dit} : `))?.slice(dit.length + 3) ?? ''}, `]);
+        for (const J of $$('.juge', L)) {
+          const avis = noms.find(([, dits]) => dits.includes(`, ${J.dataset.nom}, `))?.[0] ?? null;
+          for (const x of [J, ...memes(J)]) marque(x, avis);
         }
       },
     });
     L.addEventListener('juge', q.note);
   }
 
-  /* un curseur dit toujours sa valeur, avec data-unite. Avec data-question, celle qu'on laisse part avec l'avis. */
+  /* un curseur dit toujours sa valeur, avec data-unite. Avec data-question, celle qu'on laisse est la réponse. */
   function curseur(C) {
     const I = $('input', C), unite = C.dataset.unite ?? '', sortie = $('output', C) ?? C.appendChild(document.createElement('output'));
     const [bas, haut] = [+(I.min || 0), +(I.max || 100)], chiffres = (String(I.step).split('.')[1] ?? '').length;
@@ -544,6 +579,10 @@ window.Calque = (() => {
       + `${si(f.faits?.length, `<dl class="faits">${(f.faits ?? []).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`)}`
       + `<div class="bas"><span>${f.bas ?? ''}</span>${fichier.length > 1 ? passe('Fiche') : ''}</div></div>`
       + `<button type="button" class="bouton seul fermer" data-va="0" aria-label="Fermer la fiche">${ic('ferme')}</button></div>`;
+    const nom = simple(mots($('h2', F)));
+    if (!$('.juge', F) && $$('.a-juger .juge').some((J) => J.dataset.nom === nom)) {
+      $('.bas > span', F).prepend(el(`<span class="juge" data-nom="${echappe(nom)}"></span>`));
+    }
     F.scrollTop = 0;
   }
   function fiches(liste) {
@@ -560,6 +599,7 @@ window.Calque = (() => {
       montreFiche(i);
       if (!F.open) F.showModal();
       F.focus();
+      F.scrollTop = 0;                                       // s'ouvrir déroule jusqu'à son premier bouton
     });
   }
   document.addEventListener('keydown', (e) => {

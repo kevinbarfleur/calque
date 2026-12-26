@@ -104,7 +104,13 @@ def verifier(dossier):
         remarques.append(f"« change » : tu as déjà déposé {', '.join(avant)} depuis un jour. Kévin ne lira que ce dépôt-ci : "
                          "s'il n'a pas regardé les autres, dis aussi ce qu'ils apportaient")
     if not depot.get("a_regarder"):
-        remarques.append("« a_regarder » est vide : Kévin ne saura pas sur quoi donner son avis")
+        remarques.append("« a_regarder » est vide : Kévin ne saura pas sur quoi te répondre")
+    rayon = depot.get("dossier")
+    if rayon is not None and not (isinstance(rayon, str) and 0 < len(rayon.strip()) <= 40):
+        erreurs.append("« dossier » : le nom d'un dossier de la liste, 40 lettres au plus")
+    elif rayon is None and not erreurs and not (LIVRABLES / cle(depot["sujet"])).is_dir():
+        remarques.append("« dossier » manque : ce nouveau sujet arrivera en dehors des dossiers de la liste. "
+                         "Ceux du projet sont dans DEPOSER.md")
 
     presents = set(fichiers_de(dossier))
     cites = {"depot.json"}

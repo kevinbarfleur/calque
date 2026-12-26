@@ -1,58 +1,37 @@
 CALQUE
 
-L'application où tu essaies ce que tes agents te livrent, et où tu leur réponds.
-Pour un jeu fait avec Godot, en 2D ou en 3D. Sous Windows 10 ou 11.
+L'application où tu essaies ce que tes agents te livrent, et où tu leur laisses tes notes.
 
 
-COMMENCER
+POUR COMMENCER
 
-1. Range ce dossier où tu veux, dans Documents par exemple. Les livrables viendront à côté de Calque.exe.
+Ouvre Calque, clique sur « Copier le message », et colle-le à l'agent qui travaille sur ton projet, là où tu
+lui parles de ton jeu. Il fait le reste. Tout est expliqué dans Calque, en bas de la liste : « Mode d'emploi ».
 
-2. Ouvre Calque.exe. Windows ne le connaît pas et peut te prévenir. Si tu fais confiance à la personne qui
-   te l'a donné : « Informations complémentaires », puis « Exécuter quand même ».
-
-3. Clique sur « Copier la consigne », et colle-la à l'agent qui travaille sur ton jeu.
-
-L'agent pose alors le mode d'emploi de Calque dans ton projet, lit ton jeu, et écrit une page, CALQUE.md :
-ce qui se juge dans ce jeu-là, et comment te le montrer. C'est elle qui adapte Calque à ton jeu. Elle arrive
-dans Calque comme premier livrable : corrige-la à la main, ou dis à l'agent ce qui ne va pas.
+Un jeu fait avec Godot 4.4 ou plus récent se joue dans la fenêtre. Les pages, les dessins, les films, les sons et
+les textes marchent avec n'importe quel projet.
 
 
-ENSUITE
+SI TU ES UN AGENT
 
-Un livrable apparaît tout seul dans la liste de gauche. À droite, ton avis : écris, ajoute une photo,
-envoie. Il est enregistré et copié. Colle-le à ton agent, ou demande-lui de lire tes avis.
-
-Une recherche, un bilan ou une proposition arrivent toujours sous la même forme : l'image et le résultat, où ça
-en est, la question à trancher, puis le détail. Touche une réponse dans la page : elle s'écrit dans ton avis, à
-droite, et part avec lui.
-
-    Ctrl + Tab      passe du jeu à la vue d'avant, et revient
-    Ctrl + 1 à 9    change de vue
-    Ctrl + P        joint une photo à ton avis, sans quitter le jeu
-    Maj + Échap     te rend la souris
+À la racine du projet, lance Calque.exe avec « --skill . », puis lis .agents\skills\calque\SKILL.md. Aucune
+fenêtre ne s'ouvre. « --aide » donne toutes les commandes.
 
 
-CE QU'IL FAUT
+CE QUI EST À TOI
 
-Pour jouer dans la fenêtre, un jeu de Godot 4.4 ou plus récent. Les pages, les dessins, les films, les sons
-et les textes marchent avec n'importe quel projet.
+    Les livrables et tes notes     %USERPROFILE%\Calque\livrables
+    Les réglages                   %LOCALAPPDATA%\Calque
 
-Un agent qui travaille sur cet ordinateur. Claude Code trouve le mode d'emploi tout seul. À un autre, dis :
-« Lis .claude/skills/calque/SKILL.md ».
-
-Tout reste sur ton ordinateur : Calque n'a ni compte ni serveur.
+Tout reste sur cet ordinateur : Calque n'a ni compte ni serveur.
 
 
-UNE NOUVELLE VERSION
+UNE NOUVELLE VERSION, OU L'ENLEVER
 
-Ferme Calque, remplace Calque.exe, puis dis à ton agent : « Remets la skill de Calque à jour ». Tes
-livrables, tes avis et CALQUE.md ne changent pas. Les documents, eux, prennent le style de la nouvelle version.
+Lance le nouvel installeur par-dessus l'ancien, même si Calque est ouvert, puis dis à ton agent : « Remets la
+skill de Calque à jour. »
 
-
-L'ENLEVER
-
-Efface ce dossier, puis %LOCALAPPDATA%\Calque, où sont ses réglages et tes avis pas encore envoyés.
+Pour l'enlever : Paramètres de Windows, Applications, Calque. Dans les deux cas, ce qui est à toi ne bouge pas.
 
 
 Les licences de ce qu'il contient sont dans LICENCES.txt.

@@ -1,6 +1,6 @@
 ﻿<#
-Essaie Calque sur un vrai Windows : ouvre chaque vue, lance un niveau, donne un avis, et garde une image de
-chaque étape. Fait pour la machine de GitHub (.github/workflows/windows.yml).
+Essaie Calque sur un vrai Windows : ouvre chaque vue, range la liste, lance un niveau, laisse des notes, et
+garde une image de chaque étape. Fait pour la machine de GitHub (.github/workflows/windows.yml).
 
 Ne jamais le lancer sur l'ordinateur de Kévin : il prend la souris et le clavier.
 #>
@@ -64,8 +64,8 @@ if ($page) {
     Verifier 'la page tient dans la fenêtre' (DansLaFenetre $page)
     $jaune = Cube
     Verifier 'la page dessine en 3D' ([bool]$jaune) ("{0:0} % du jaune de la 3D" -f $jaune)
-    Cliquer 'Photo pour ton avis'; Start-Sleep 1; Photo 'photo-de-la-page'
-    Verifier 'la page a sa photo' ((Photos-Jointes 'chanson') -eq 1)
+    Cliquer 'Photo de la vue'; Start-Sleep 1; Photo 'photo-de-la-page'
+    Verifier 'la note de la page a sa photo' (Photos-Jointes 'chanson' 'page' 1)
     # Le programme du moteur qui dessine s'arrête parfois ; Windows en relance un autre, la page reste.
     $avant = Moteur-De-Pages 'gpu-process'
     $avant | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
@@ -83,7 +83,7 @@ if ($page) {
     Cliquer-A ([int](($p.G + $p.D) / 2)) ([int]($p.B - 40))
     Verifier 'un clic donne le clavier à la page' ([Win]::GetForegroundWindow() -eq $page)
     Touches 0x11, 0x50; Start-Sleep 1
-    Verifier 'depuis la page, Ctrl + P joint une photo et laisse le clavier' ((Photos-Jointes 'chanson') -eq 2 -and [Win]::GetForegroundWindow() -eq $page)
+    Verifier 'depuis la page, Ctrl + P joint une photo et laisse le clavier' ((Photos-Jointes 'chanson' 'page' 2) -and [Win]::GetForegroundWindow() -eq $page)
     Touches 0x11, 0x32; Start-Sleep 3
     Verifier 'depuis la page, Ctrl + 2 passe au film' ([bool](Select-String -Path "$env:CALQUE_PROFIL\journal.txt" -Pattern 'lecteur.html' -Quiet) -and [Win]::GetForegroundWindow() -eq $fenetre)
     # Un clic lance le film. Sa photo dit à quel moment elle a été prise.
@@ -92,18 +92,47 @@ if ($page) {
     $p = [Win]::Place((Page))
     Cliquer-A ([int](($p.G + $p.D) / 2)) ([int](($p.H + $p.B) / 2)); Start-Sleep 1
     Touches 0x11, 0x50; Start-Sleep 1; Photo 'film'
-    $ou = Get-Content "$env:CALQUE_PROFIL\brouillons\chanson\*\photo-03.json" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json
+    # Le film est une autre vue : il a sa note à lui.
+    $ou = (La-Note 'chanson' 'film').ou_des_photos.'photo-1.png'
     Verifier "la photo d'un film dit à quel moment" ($ou.secondes -gt 0) "à $($ou.secondes) s"
-    # La barre d'espace lance la musique. « Noter le moment » l'écrit dans l'avis, qui attend la suite.
+    # La barre d'espace lance la musique. « Noter le moment » l'écrit dans la note, qui attend la suite.
     Cliquer 'Musique'; Start-Sleep 3
     Verifier 'la musique se montre dans Calque' ([bool](Page))
     $p = [Win]::Place((Page))
     Cliquer-A ($p.G + 40) ($p.H + 40); Touches 0x20; Start-Sleep 2
-    Cliquer 'Noter le moment'; [System.Windows.Forms.SendKeys]::SendWait('un peu fort.'); Start-Sleep 1; Photo 'musique'
-    $note = Get-Content "$env:CALQUE_PROFIL\brouillons\chanson\*\avis.txt" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
-    Verifier "l'avis dit à quel moment du morceau" ($note -match '^À 0 min 0[1-3] : un peu fort\.$') $note
+    Cliquer 'Noter le moment'; Taper 'un peu fort.'; Start-Sleep 1; Photo 'musique'
+    $note = La-Note 'chanson' 'musique'
+    Verifier 'la note dit à quel moment du morceau' ($note.texte -match '^À 0 min 0[1-3] : un peu fort\.$') $note.texte
+    # Une image copiée ailleurs, comme une capture d'écran.
+    [System.Windows.Forms.Clipboard]::SetImage((New-Object System.Drawing.Bitmap 320, 200))
+    Cliquer 'Coller une image'
+    Verifier 'une image collée rejoint la note' (Photos-Jointes 'chanson' 'musique' 1)
+    Cliquer "C'est bon"; Start-Sleep 1; Photo 'c-est-bon'
+    $note = La-Note 'chanson' 'musique'
+    Verifier "« C'est bon » s'ajoute à la note" ($note.avis -eq 'bon' -and $note.texte -match 'un peu fort' -and $note.photos.Count -eq 1)
 }
-Cliquer 'La cabane'; Start-Sleep 1
+
+# --- La liste : la personne fait un dossier, y glisse un sujet, en archive un autre
+function Rangement { $fichier = "$livrables\dossiers.json"; if (Test-Path $fichier) { Get-Content $fichier -Raw -Encoding UTF8 | ConvertFrom-Json } }
+function Dedans($nom) { (Rangement).dossiers | Where-Object nom -eq $nom | ForEach-Object { $_.sujets } }
+Cliquer 'Nouveau dossier'; Taper 'Lieux'; Start-Sleep 1; Photo 'nouveau-dossier'; Taper '{ENTER}'
+Verifier 'un dossier se crée' ([bool](Trouver 'Lieux') -and (Rangement).dossiers.nom -eq 'Lieux')
+$prise = Trouver 'La cabane' 'ListItem'; $but = Trouver 'Lieux'
+Glisser $prise.X $prise.Y $but.X $but.Y; Photo 'range'
+Verifier "un sujet s'y glisse à la souris" ([bool](Attendre { (Dedans 'Lieux') -contains 'cabane' } 3))
+Clic-Droit 'La chanson' 'ListItem'; Photo 'menu'
+Cliquer 'Archiver'
+Verifier "un autre s'archive par son menu" ([bool](Attendre { (Rangement).archives.chanson } 3) -and (Trouver 'Archives'))
+# Le menu se suit aussi aux flèches. Sa première ligne renomme.
+Clic-Droit 'Lieux' 'ListItem'; Taper '{DOWN}'; Start-Sleep 1; Photo 'menu-au-clavier'; Taper '{ENTER}'; Start-Sleep 1; Taper 'Les lieux{ENTER}'
+Verifier 'un dossier se renomme au clavier, depuis son menu' ([bool](Attendre { (Rangement).dossiers.nom -contains 'Les lieux' } 3))
+# Puis un agent range à son tour, sans ouvrir de fenêtre : la liste le suit.
+$dit = & $Programme --livrables $livrables --ranger 'La chanson' --dossier 'Musiques' | Out-String
+Verifier 'un agent range par une commande' ([bool](Trouver 'Musiques') -and (Dedans 'Musiques') -contains 'chanson') $dit.Trim()
+$dit = & $Programme --livrables $livrables --rangement | Out-String
+Verifier 'et lit la liste comme la personne la voit' ($dit -match '(?s)« Les lieux »\s+- La cabane .*« Musiques »\s+- La chanson ') "`n$dit"
+Start-Sleep 1; Photo 'liste-rangee'; Noms 'noms-liste.txt'
+Cliquer 'La cabane' 'ListItem'; Start-Sleep 1
 Verifier 'la page se cache quand on la quitte' (-not (Page))
 
 # --- Le niveau, depuis un lieu de la carte
@@ -150,9 +179,9 @@ if ($jeu) {
     Verifier 'un clic donne le clavier au niveau' ([Win]::GetForegroundWindow() -eq $vue)
     Touches 0x5A; Touches 0x51; Start-Sleep 1
     Photo 'on-joue'
-    # Ctrl + P prend une photo sans quitter le niveau, même quand la colonne de l'avis est rangée.
+    # Ctrl + P prend une photo sans quitter le niveau, même quand la colonne de la note est rangée.
     Touches 0x11, 0x50; Start-Sleep 1; Photo 'photo-en-jouant'
-    Verifier 'Ctrl + P joint une photo sans quitter le niveau' ((Photos-Jointes 'cabane') -eq 1 -and [Win]::GetForegroundWindow() -eq $vue)
+    Verifier 'Ctrl + P joint une photo sans quitter le niveau' ((Photos-Jointes 'cabane' 'jouer' 1) -and [Win]::GetForegroundWindow() -eq $vue)
     Touches 0x10, 0x1B; Start-Sleep 1
     Verifier 'Maj + Échap rend le clavier à Calque' ([Win]::GetForegroundWindow() -eq $fenetre)
     # Ctrl + Tab va du niveau à la carte et revient, sans la souris.
@@ -175,10 +204,7 @@ if ($jeu) {
     Touches 0x10, 0x1B
     # Déplacer la fenêtre emmène le niveau, l'agrandir aussi.
     $x = $c.G + 400; $y = $c.H + 20
-    [Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 100
-    [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
-    foreach ($i in 1..10) { [Win]::SetCursorPos($x + 6 * $i, $y + 4 * $i) | Out-Null; Start-Sleep -Milliseconds 40 }
-    [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
+    Glisser $x $y ($x + 60) ($y + 40); Start-Sleep 1
     $n2 = [Win]::Place($vue); $c2 = [Win]::Place($fenetre)
     Verifier 'le niveau suit la fenêtre' (($c2.G -ne $c.G) -and [Math]::Abs(($n2.G - $c2.G) - ($n.G - $c.G)) -le 1 -and [Math]::Abs(($n2.H - $c2.H) - ($n.H - $c.H)) -le 1) "fenêtre bougée de $($c2.G - $c.G),$($c2.H - $c.H), niveau de $($n2.G - $n.G),$($n2.H - $n.H)"
     Photo 'deplace'
@@ -186,32 +212,25 @@ if ($jeu) {
     $n3 = [Win]::Place($vue)
     Verifier 'le niveau grandit avec la fenêtre' (($n3.D - $n3.G) -gt ($n2.D - $n2.G) -and (DansLaFenetre $vue)) "de $($n2.D - $n2.G) à $($n3.D - $n3.G) pixels de large"
     [Win]::ShowWindow($fenetre, 9) | Out-Null; Start-Sleep 1
-    # Une photo du niveau, jointe à l'avis.
-    Cliquer 'Photo pour ton avis'; Start-Sleep 1; Photo 'photo-jointe'
+    Cliquer 'Photo de la vue'; Start-Sleep 1; Photo 'photo-jointe'
 }
 
-# --- L'avis
-Cliquer 'Ton avis' 'Edit'
-[System.Windows.Forms.SendKeys]::SendWait('Les colonnes sont trop hautes.')
-Start-Sleep 1; Photo 'avis-ecrit'
-Cliquer 'Envoyer à Levels'; Start-Sleep 1; Photo 'avis-envoye'
-$retour = Get-ChildItem "$livrables\cabane\retours\*\retour.json" -ErrorAction SilentlyContinue | Select-Object -First 1
-Verifier "l'avis est enregistré" ([bool]$retour)
-if ($retour) {
-    $json = Get-Content $retour.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-    Dire (Get-Content $retour.FullName -Raw -Encoding UTF8)
-    Verifier "l'avis dit ce qui a été écrit" ($json.texte -eq 'Les colonnes sont trop hautes.')
-    Verifier "l'avis a ses photos" ($json.photos.Count -eq $(if ($jeu) { 2 } else { 0 }) -and -not ($json.photos | Where-Object { (Get-Item (Join-Path $retour.DirectoryName $_)).Length -lt 10000 }))
+# --- La note du niveau
+Cliquer 'Ta note' 'Edit'
+Taper 'Les colonnes sont trop hautes.'; Start-Sleep 1; Photo 'note'
+$note = La-Note 'cabane' 'jouer'
+Verifier 'la note est enregistrée pendant qu''on écrit' ($note.texte -eq 'Les colonnes sont trop hautes.')
+if ($note) {
+    Dire (Get-Content "$($note.dossier)\retour.json" -Raw -Encoding UTF8)
+    Verifier 'elle a ses photos' ($note.photos.Count -eq $(if ($jeu) { 2 } else { 0 }) -and -not ($note.photos | Where-Object { (Get-Item (Join-Path $note.dossier $_)).Length -lt 10000 }))
     if ($jeu) {
         $lieu = "Le bout de l'estrade"
-        Verifier "l'avis dit où il a été écrit, et où la photo a été prise" ($json.ou.pres_de -eq $lieu -and $json.ou_des_photos.'photo-1.png'.pres_de -eq $lieu -and $json.ou_des_photos.'photo-2.png'.pres_de -eq $lieu)
-        $journal = Join-Path $retour.DirectoryName 'niveau.txt'
-        Verifier "l'avis emporte ce que le niveau a écrit" ($json.journal -eq 'niveau.txt' -and (Test-Path $journal) -and (Get-Content $journal -Raw) -match 'Godot Engine')
+        Verifier "elle dit où elle a été écrite, et où la photo a été prise" ($note.ou.pres_de -eq $lieu -and $note.ou_des_photos.'photo-1.png'.pres_de -eq $lieu -and $note.ou_des_photos.'photo-2.png'.pres_de -eq $lieu)
+        $journal = Join-Path $note.dossier 'niveau.txt'
+        Verifier 'elle emporte ce que le niveau a écrit' ($note.journal -eq 'niveau.txt' -and (Test-Path $journal) -and (Get-Content $journal -Raw) -match 'Godot Engine')
     }
-    Copy-Item (Join-Path $retour.DirectoryName '*.png'), (Join-Path $retour.DirectoryName 'niveau.txt') $Sortie -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $note.dossier '*.png'), (Join-Path $note.dossier 'niveau.txt') $Sortie -ErrorAction SilentlyContinue
 }
-$colle = [System.Windows.Forms.Clipboard]::GetText()
-Verifier 'le message est prêt à coller' ($colle -like 'Les colonnes sont trop hautes.*Depuis Calque*') "`n$colle"
 
 # --- Le même niveau, dessiné comme les vrais. La machine de GitHub n'a pas de carte graphique : c'est lent,
 # et un échec ici ne dit rien de l'ordinateur de Kévin.
@@ -252,10 +271,10 @@ if ($jeu) {
     Photo 'revenue'
 }
 
-# --- L'arrêt : le niveau ne survit pas à Calque, un avis commencé, si
+# --- L'arrêt : le niveau ne survit pas à Calque, la phrase qu'on tapait, si
 Cliquer 'Jouer' 'RadioButton'
-Cliquer 'Ton avis' 'Edit'
-[System.Windows.Forms.SendKeys]::SendWait('Il manque une porte.')
+Cliquer 'Ta note' 'Edit'
+Taper '^{END}{ENTER}Il manque une porte.'
 if ($jeu) {
     # Par le bouton, comme une personne : Windows lui donne les lettres, puis le clic, dans cet ordre.
     Cliquer 'Fermer'
@@ -264,14 +283,14 @@ if ($jeu) {
     Verifier 'le niveau se ferme avec lui' (-not (Get-Process -Id $jeu.ProcessId -ErrorAction SilentlyContinue))
 }
 if (-not $calque.HasExited) { $calque.Kill() }
-$garde = Get-ChildItem -Recurse "$env:CALQUE_PROFIL\brouillons\cabane" -Filter 'avis.txt' -ErrorAction SilentlyContinue | Select-Object -First 1
-Verifier "l'avis commencé est gardé" ($garde -and (Get-Content $garde.FullName -Raw -Encoding UTF8) -eq 'Il manque une porte.')
+$note = La-Note 'cabane' 'jouer'
+Verifier 'la phrase tapée juste avant est gardée' ($note.texte -eq "Les colonnes sont trop hautes.`nIl manque une porte.") "« $($note.texte) »"
 
 # --- Une nouvelle version, posée à côté des livrables
 Copy-Item "$env:CALQUE_PROFIL\journal.txt" (Join-Path $Sortie 'journal-premier.txt')
 $calque = Start-Process $Programme -ArgumentList '--livrables', "`"$livrables`"", '--sujet', 'cabane', '--vue', 'jouer' -PassThru
 $fenetre = Attendre { LaFenetre $calque.Id } 30
-[Win]::SetForegroundWindow($fenetre) | Out-Null; Start-Sleep 3; Photo 'avis-retrouve'
+[Win]::SetForegroundWindow($fenetre) | Out-Null; Start-Sleep 3; Photo 'note-retrouvee'
 # Cette fois Calque n'est pas muet : une page s'entend tant qu'on la voit, et se tait quand on la quitte.
 function Son { Select-String -Path "$env:CALQUE_PROFIL\journal.txt" -Pattern "page : elle (s'entend|se tait)" | Select-Object -Last 1 | ForEach-Object { $_.Matches[0].Groups[1].Value } }
 Cliquer 'La chanson'; Attendre { Page } 30 | Out-Null; Start-Sleep 1; $montree = Son

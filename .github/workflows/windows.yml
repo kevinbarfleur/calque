@@ -1,5 +1,6 @@
-# Fabrique Calque.exe et l'essaie sur un vrai Windows, sans toucher à l'ordinateur de Kévin.
-# Dans les fichiers de chaque passage : « Calque », le dossier prêt à donner, et les images de chaque essai.
+# Fabrique Calque et son installeur, et les essaie sur un vrai Windows, sans toucher à l'ordinateur de Kévin.
+# Dans les fichiers de chaque passage : « Installeur », le seul fichier à donner ; « Calque », ce qu'il pose ; et
+# les images de chaque essai.
 name: Windows
 on:
   push:
@@ -11,6 +12,7 @@ on:
       - godot/**
       - essais/**
       - outils/**
+      - installeur/**
       - docs/LISEZ-MOI.txt
       - .github/workflows/windows.yml
   workflow_dispatch:
@@ -70,16 +72,48 @@ jobs:
           compression-level: 6
           retention-days: 14
 
+  installeur:
+    needs: fabriquer
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: installeur
+      - uses: actions/download-artifact@v4
+        with:
+          name: Calque
+          path: programme
+      # Inno Setup est déjà sur cette machine.
+      - name: Fabriquer l'installeur
+        shell: pwsh
+        run: |
+          ISCC.exe /Qp "/DProgramme=$PWD\programme" "/O$PWD\sortie" installeur\calque.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem sortie
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Installeur
+          path: sortie
+          # Il est déjà comprimé.
+          compression-level: 0
+          retention-days: 90
+
   essayer:
     name: essayer (${{ matrix.essai }})
-    needs: fabriquer
+    needs: installeur
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # Chaque vue et un niveau en 3D ; puis tout le chemin d'une autre personne, avec un jeu en 2D.
-        essai: [windows, auto-battler]
+        include:
+          # Chaque vue, la liste, un niveau en 3D, les notes, et le passage à la version suivante.
+          - { essai: windows, avec: Calque }
+          # Tout le chemin d'une autre personne et de son agent, avec un jeu en 2D.
+          - { essai: auto-battler, avec: Installeur }
+          # L'installeur lui-même : choisir où, mettre à jour, enlever.
+          - { essai: installeur, avec: Installeur }
     env:
       GODOT: Godot_v4.8-stable_win64
     steps:
@@ -90,13 +124,15 @@ jobs:
             outils
       - uses: actions/download-artifact@v4
         with:
-          name: Calque
-          path: programme
-      - uses: actions/cache@v4
+          name: ${{ matrix.avec }}
+          path: recu
+      - if: matrix.essai != 'installeur'
+        uses: actions/cache@v4
         with:
           path: godot
           key: godot-4.8-avec-modele-et-4.4
-      - name: Aller chercher Godot
+      - if: matrix.essai != 'installeur'
+        name: Aller chercher Godot
         shell: pwsh
         run: |
           $source = "https://github.com/godotengine/godot/releases/download"
@@ -120,7 +156,7 @@ jobs:
           Get-ChildItem $sortie
       - name: Essayer
         shell: powershell
-        run: essais/${{ matrix.essai }}.ps1 -Programme programme/Calque.exe -Sortie sortie
+        run: essais/${{ matrix.essai }}.ps1 (Get-ChildItem recu/*.exe).FullName -Sortie sortie
       - uses: actions/upload-artifact@v4
         if: always()
         with:

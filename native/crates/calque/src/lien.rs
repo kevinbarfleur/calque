@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-/// Ce que le jeu dit de lui-même ne doit pas remplir l'avis.
+/// Ce que le jeu dit de lui-même ne doit pas remplir la note.
 const MOTS_MAX: usize = 200;
 
 /// Où est le joueur : ses pieds, en mètres du niveau, et la direction de son regard, en degrés comme

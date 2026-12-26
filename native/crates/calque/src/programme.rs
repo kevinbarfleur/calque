@@ -1,10 +1,12 @@
-//! Le programme lui-même : un seul Calque ouvert à la fois, et la relève quand une nouvelle version
-//! arrive.
+//! Le programme lui-même : un seul Calque ouvert à la fois, ce qu'un agent lui demande, et la relève
+//! quand une nouvelle version arrive.
 //!
 //! Calque est installé dans `%LOCALAPPDATA%\Programs\Calque`. Une nouvelle version se pose à côté du
 //! dossier des livrables, que les fils peuvent atteindre : Calque la voit, la propose, puis la met à sa
 //! propre place. Il se voit aussi remplacé sur place.
 
+use crate::depot::Genre;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -17,8 +19,12 @@ const PATIENCE: Duration = Duration::from_secs(15);
 const VERROU: &str = "ouvert";
 /// Le numéro de la fenêtre, pour qu'un second lancement la ramène devant.
 const FENETRE: &str = "fenetre.txt";
-/// Le chemin du dernier Calque ouvert. La skill des agents le lit.
+/// Le chemin de Calque. La skill des agents le lit.
 const OU: &str = "programme.txt";
+/// La vue qu'un agent demande de montrer.
+const MONTRER: &str = "montrer.json";
+/// Le temps qu'un Calque ouvert met au plus à prendre la demande.
+pub const REPONSE: Duration = Duration::from_secs(5);
 /// Une nouvelle version, à côté du dossier des livrables.
 const LIVRE: &str = "Calque.exe";
 /// L'ancienne version, le temps qu'elle se ferme.
@@ -59,13 +65,32 @@ pub fn retenir_la_fenetre(dossier: &Path, poignee: isize) {
     }
 }
 
-/// Écrit où est ce programme : un agent qui travaille sur cet ordinateur le trouve par là.
+/// Écrit où est ce programme : un agent qui travaille sur cet ordinateur le trouve par là. L'installeur
+/// l'écrit aussi.
 pub fn dire_ou_il_est(dossier: &Path) {
-    let dit = std::env::current_exe()
-        .and_then(|programme| std::fs::write(dossier.join(OU), programme.display().to_string()));
+    let dit = std::env::current_exe().and_then(|programme| dire(dossier, &programme));
     if let Err(erreur) = dit {
         log::warn!("la place du programme n'a pas pu être écrite : {erreur}");
     }
+}
+
+/// Pareil, sauf si ce qui est écrit mène déjà à un Calque. Un agent qui l'a cherché sur tout l'ordinateur ne
+/// le cherche ainsi qu'une fois.
+pub fn se_faire_trouver(dossier: &Path) {
+    if ou_il_est(dossier).is_none() {
+        dire_ou_il_est(dossier);
+    }
+}
+
+fn dire(dossier: &Path, programme: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dossier)?;
+    std::fs::write(dossier.join(OU), programme.display().to_string())
+}
+
+/// Le Calque dont la place est écrite, s'il y est encore.
+fn ou_il_est(dossier: &Path) -> Option<PathBuf> {
+    let ecrit = std::fs::read_to_string(dossier.join(OU)).ok()?;
+    Some(PathBuf::from(ecrit.trim())).filter(|programme| programme.is_file())
 }
 
 /// La fenêtre du Calque déjà ouvert.
@@ -74,6 +99,44 @@ pub fn fenetre_ouverte(dossier: &Path) -> Option<isize> {
         .ok()?
         .trim()
         .parse()
+        .ok()
+}
+
+/// Une vue à montrer, demandée par un agent.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Demande {
+    pub sujet: String,
+    pub vue: Genre,
+    /// L'élément de la vue. Absent : celui que Calque montrerait.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rang: Option<usize>,
+}
+
+/// Demande au Calque ouvert de montrer une vue. Vrai s'il a pris la demande. Sinon elle attend : il la
+/// prendra en s'ouvrant.
+pub fn demander(dossier: &Path, demande: &Demande, patience: Duration) -> std::io::Result<bool> {
+    std::fs::create_dir_all(dossier)?;
+    let chemin = dossier.join(MONTRER);
+    let provisoire = chemin.with_extension("tmp");
+    std::fs::write(&provisoire, serde_json::to_string(demande)?)?;
+    std::fs::rename(provisoire, &chemin)?;
+    let debut = Instant::now();
+    while chemin.exists() {
+        if debut.elapsed() >= patience {
+            return Ok(false);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(true)
+}
+
+/// La demande qui attend, s'il y en a une. Elle ne se prend qu'une fois.
+pub fn prendre_la_demande(dossier: &Path) -> Option<Demande> {
+    let chemin = dossier.join(MONTRER);
+    let texte = std::fs::read(&chemin).ok()?;
+    std::fs::remove_file(&chemin).ok()?;
+    serde_json::from_slice(&texte)
+        .inspect_err(|erreur| log::warn!("demande illisible : {erreur}"))
         .ok()
 }
 
@@ -232,6 +295,58 @@ mod tests {
             Place::Libre(Some(_))
         ));
         ancien.join().unwrap();
+    }
+
+    #[test]
+    fn la_place_du_programme_s_ecrit_si_rien_n_y_mene() {
+        let dossier = tempfile::tempdir().unwrap();
+        let profil = dossier.path().join("profil");
+        let moi = std::env::current_exe().unwrap();
+        assert_eq!(ou_il_est(&profil), None);
+        se_faire_trouver(&profil);
+        assert_eq!(ou_il_est(&profil), Some(moi.clone()));
+        // Un autre Calque, bien là, garde la place. Parti, il la perd.
+        let autre = dossier.path().join("Calque.exe");
+        std::fs::write(&autre, "un autre").unwrap();
+        dire(&profil, &autre).unwrap();
+        se_faire_trouver(&profil);
+        assert_eq!(ou_il_est(&profil), Some(autre.clone()));
+        std::fs::remove_file(&autre).unwrap();
+        se_faire_trouver(&profil);
+        assert_eq!(ou_il_est(&profil), Some(moi));
+    }
+
+    #[test]
+    fn une_demande_attend_que_calque_la_prenne() {
+        let dossier = tempfile::tempdir().unwrap();
+        let profil = dossier.path().join("profil");
+        assert_eq!(prendre_la_demande(&profil), None);
+        let demande = Demande {
+            sujet: "aubepine".into(),
+            vue: Genre::Carte,
+            rang: Some(1),
+        };
+        // Calque est fermé : elle attend, et la suivante la remplace.
+        assert!(!demander(&profil, &demande, Duration::ZERO).unwrap());
+        let demande = Demande {
+            rang: None,
+            ..demande
+        };
+        assert!(!demander(&profil, &demande, Duration::ZERO).unwrap());
+        assert_eq!(prendre_la_demande(&profil), Some(demande.clone()));
+        assert_eq!(prendre_la_demande(&profil), None, "une seule fois");
+        // Calque est ouvert : il la prend.
+        let ouvert = std::thread::spawn({
+            let profil = profil.clone();
+            move || {
+                (0..200).find_map(|_| {
+                    std::thread::sleep(Duration::from_millis(10));
+                    prendre_la_demande(&profil)
+                })
+            }
+        });
+        assert!(demander(&profil, &demande, Duration::from_secs(5)).unwrap());
+        assert_eq!(ouvert.join().unwrap(), Some(demande));
     }
 
     #[test]

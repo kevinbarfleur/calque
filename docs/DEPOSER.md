@@ -1,6 +1,6 @@
 # Déposer un livrable dans Calque
 
-Pour les fils de The Last Guest. Calque est l'application où Kévin essaie ce que vous livrez et donne son avis. Un livrable est un dossier avec un fichier `depot.json`. Rien d'autre à installer, rien à compiler.
+Pour les fils de The Last Guest. Calque est l'application où Kévin essaie ce que vous livrez et laisse ses notes. Un livrable est un dossier avec un fichier `depot.json`. Rien d'autre à installer, rien à compiler.
 
 Ce guide dit ce qui est propre à ce projet. Le format, le même pour tous les jeux, est dans le dossier `skill`, à côté de ce guide dans `/mnt/project-files/calque/` ([dans le dépôt](../skill/SKILL.md)) :
 
@@ -24,6 +24,7 @@ Dans ta réponse à Kévin, une ligne suffit : « La nouvelle Aubépine est dans
 ```json
 {
   "sujet": "Aubépine",
+  "dossier": "Lieux",
   "fil": "World",
   "date": "2026-12-24T22:10:00Z",
   "titre": "Le départ à l'auberge",
@@ -40,6 +41,25 @@ Kévin lit le `change` du dernier dépôt, pas ceux d'avant. S'il n'a pas regard
 Un sujet est ce que Kévin choisit dans la liste : un lieu, un film, une musique, une interface. Plusieurs fils déposent dans le même sujet, sous le même nom (« Aubépine »). Calque réunit leurs vues derrière un bouton : World apporte la carte, les dessins et la fiche, Levels apporte le niveau.
 
 **Ne redépose que ce qui a changé** : un nouveau niveau ne fait pas disparaître la carte. En revanche, une vue remplace toute la précédente de la même sorte : une nouvelle carte doit contenir tous ses étages.
+
+## La liste, rangée
+
+Kévin a demandé des dossiers le 26 décembre : la liste devenait « le bordel dès que les trucs s'ajoutent ». L'agent « a la responsabilité de garder l'espace de travail cohérent et bien rangé ». Nomme donc le dossier de ton sujet dans chaque dépôt, avec `dossier`. Prends un de ceux-ci, écrit pareil :
+
+| `dossier` | Ce qu'on y range |
+|---|---|
+| `Jeu` | Le jeu entier : son exécutable, ce qui le présente |
+| `Lieux` | Aubépine, les autres biomes, les scènes repères |
+| `Personnages` | Les gens d'Aubépine, les compagnons, le laboratoire |
+| `Créatures` | Le bestiaire, les ennemis et les boss. Un sujet par biome : « Les créatures du Port » |
+| `Combat` | Les règles, la roue des talents, l'équilibrage |
+| `Objets` | Les objets et leurs dessins |
+| `Sons` | Les musiques, les bruits, les voix |
+| `Interfaces` | Les écrans, le carnet, les bulles |
+| `Cinématiques` | L'ouverture, les scènes, les films |
+| `Outils` | Calque et ce qui l'entoure |
+
+Le sujet s'y range en arrivant. S'il est déjà dans un dossier, il y reste : c'est peut-être Kévin qui l'y a mis. Il en manque un ? Demande à Tools. Un sujet qui a fini de servir va dans « Archives » : dis-le à Tools, qui l'y met. Rien ne s'efface, et une nouvelle livraison l'en ressort toute seule.
 
 ## Un niveau
 
@@ -61,11 +81,11 @@ Le programme ouvre le niveau, l'enregistre au départ puis à chacun de ses poin
 Un audit, une recherche, des résultats, une proposition, des choix à faire : **tous les documents ont le même style, celui de Calque**. Kévin l'a demandé le 26 décembre, pour ne plus réapprendre à lire d'un fil à l'autre, et il a choisi ce style sur une maquette. Tout est dans `skill/document.md` ; pars de `skill/document/modele.html`.
 
 - La page appelle `calque/document.css` et `calque/document.js`, à côté d'elle. `regarder.cjs` et `deposer.py` ajoutent ce dossier `calque` pour toi, et Calque le tient à jour : n'y change rien.
-- Kévin répond dans la page, d'un clic. Sa réponse part avec son avis, et tu la reçois mot pour mot.
+- Kévin répond dans la page, d'un clic. Sa réponse s'enregistre dans sa note, mot pour mot.
 - Il veut des images : « on a le droit de faire quelque chose de joli ». Elles viennent du travail : les dessins, les écrans, les êtres, les lieux photographiés dans le moteur (`banc/lieu.tscn`, dans `niveaux/` de the-last-guest). Jamais d'image générée.
 - Cite ses mots sans les signer : il n'aime pas voir son nom mis en avant.
 - Une scène du jeu, un écran, un essai à jouer gardent la direction artistique qu'il t'a donnée.
-- Les documents déjà rendus restent comme ils sont. Refais-en un dans ce style quand tu le reprends.
+- Les anciens documents passent eux aussi dans ce style : il l'a demandé, et Tools s'en occupe. Si tu en reprends un avant, refais-le dans ce style, et dis-le à Tools.
 
 ## Une page
 
@@ -79,12 +99,16 @@ node /mnt/project-files/calque/regarder.cjs <ton dossier>
 
 Le programme l'ouvre aux deux largeurs, en clair et en sombre, dit ce qui manque, ce qui vient d'internet, les erreurs, ce qui dépasse et ce qui reste caché sur le côté, et range une image de chaque, plus la page entière. Il ne clique sur rien : essaie toi-même les boutons.
 
-## Lire les avis de Kévin
+## Lire ses notes
 
-Kévin écrit son avis dans Calque, avec des photos s'il veut, puis l'envoie. Calque le range sur son ordinateur, dans `livrables/<sujet>/retours/<date>/retour.json`, et le copie : Kévin le colle dans ton fil.
+Dans Calque, Kévin écrit une note à côté de ce qu'il regarde, avec des photos s'il veut, ou dit « C'est bon ». Elle s'enregistre toute seule et reste accrochée à cette vue. **Rien ne vous est envoyé** : il vient vous dire de les lire, quand il a fini.
 
-S'il a répondu dans ta page, son message commence par là : chaque question, puis « → » et sa réponse, mot pour mot. Il finit par « Depuis Calque » : le sujet, la vue et le dépôt dont il parle. S'il jouait, il dit aussi où il était, vers où il regardait, et combien d'images par seconde le niveau montrait. Si la vue montrait plusieurs dessins ou plusieurs morceaux, il dit lequel. Puis viennent les fichiers : ses photos, chacune avec l'endroit du niveau, ou le moment du film, où elle a été prise, et `niveau.txt`, ce que le niveau a écrit pendant sa visite, erreurs comprises.
+Elles sont sur son ordinateur, dans son dossier `Documents\GitHub\calque`, sous `livrables\<sujet>\retours\<date>\`. Prends-les avec `device_list_dir`, puis `device_stage_files`. Si ce dossier ne t'est pas encore ouvert, demande-le une fois avec `device_request_folder_access`, en lecture seule. Tu n'y arrives pas ? Demande-les à Tools.
 
-Regarde-les avant de répondre. Ils se lisent avec `device_stage_files` si le dossier `calque` de son ordinateur t'est ouvert ; sinon, demande-les au fil Tools.
+- `retour.json` : la vue et le dépôt dont il parle, son texte (`texte`), ce qu'il a répondu dans ta page, chaque question avec sa réponse mot pour mot (`reponses`), et `"avis": "bon"` s'il a dit que c'est bon. Chaque ligne garde l'endroit du niveau, le dessin ou le moment du film qu'il regardait en l'écrivant.
+- Ses photos, à côté. Regarde-les avant de répondre.
+- `niveau.txt` : ce que le niveau a écrit pendant sa visite, erreurs comprises.
+
+Réponds par un nouveau dépôt du même sujet, dont le `change` commence par ce qu'il a demandé.
 
 Quand il a dit « C'est bon », ne redépose pas le même travail.
