@@ -1,0 +1,396 @@
+//! Les dossiers de la liste : quels sujets vont ensemble. C'est un classement, et rien d'autre : aucun
+//! fichier ne change de place.
+//!
+//! Dans le code, un dossier de la liste s'appelle un rayon : « dossier » y désigne déjà ceux du disque.
+//!
+//! `dossiers.json`, à la racine des livrables, le retient. La personne le change à la souris, un agent
+//! par `--ranger`. Un sujet que ce fichier ne cite pas va dans le dossier que nomme son dernier dépôt
+//! (`dossier`, dans `depot.json`) : un agent qui livre range d'avance, et ce qu'on a rangé à la main ne
+//! bouge plus.
+
+use crate::bibliotheque::{Bibliotheque, Sujet, cle};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+pub const FICHIER: &str = "dossiers.json";
+/// Le dossier de ce qui ne sert plus tous les jours : toujours le dernier, et replié.
+pub const ARCHIVES: &str = "Archives";
+/// Au-delà, un nom ne tient plus dans la liste.
+const LONGUEUR: usize = 40;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Rayon {
+    /// Vide : ce qu'on a sorti de son dossier, et qu'un dépôt ne doit pas y remettre.
+    pub nom: String,
+    /// Les sujets, par le nom de leur dossier sur le disque.
+    pub sujets: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Rayons {
+    dossiers: Vec<Rayon>,
+}
+
+/// Un dossier tel que la liste le montre.
+#[derive(Clone, Debug)]
+pub struct RayonMontre<'a> {
+    pub nom: &'a str,
+    pub sujets: Vec<&'a Sujet>,
+}
+
+impl RayonMontre<'_> {
+    pub fn cle(&self) -> String {
+        cle_du_rayon(self.nom)
+    }
+}
+
+/// Deux noms qui ne diffèrent que par un accent ou une majuscule désignent le même dossier.
+pub fn cle_du_rayon(nom: &str) -> String {
+    let cle = cle(nom);
+    match cle.as_str() {
+        // Un nom écrit dans un autre alphabet.
+        "" => nom.trim().to_lowercase(),
+        "archive" | "archived" => "archives".to_string(),
+        _ => cle,
+    }
+}
+
+pub fn est_les_archives(nom: &str) -> bool {
+    cle_du_rayon(nom) == "archives"
+}
+
+/// Le nom tel qu'on l'écrira, ou ce qui ne va pas.
+pub fn nom_valable(nom: &str) -> Result<String, String> {
+    let nom = nom.split_whitespace().collect::<Vec<_>>().join(" ");
+    if nom.is_empty() {
+        return Err("Un dossier a besoin d'un nom.".to_string());
+    }
+    if nom.chars().count() > LONGUEUR {
+        return Err(format!(
+            "« {nom} » est trop long pour la liste : {LONGUEUR} lettres au plus."
+        ));
+    }
+    Ok(if est_les_archives(&nom) {
+        ARCHIVES.to_string()
+    } else {
+        nom
+    })
+}
+
+impl Rayons {
+    /// Un fichier absent est un classement vide.
+    pub fn lire(racine: &Path) -> Result<Self, String> {
+        let texte = match std::fs::read_to_string(racine.join(FICHIER)) {
+            Ok(texte) => texte,
+            Err(erreur) if erreur.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self::default());
+            }
+            Err(erreur) => return Err(format!("{FICHIER} : {erreur}")),
+        };
+        serde_json::from_str(texte.trim_start_matches('\u{feff}'))
+            .map_err(|erreur| format!("{FICHIER} : {erreur}"))
+    }
+
+    /// Relit le fichier, le change et le réécrit : l'application et un agent peuvent ranger en même temps.
+    /// Un fichier abîmé reste tel quel, pour que rien ne s'y perde.
+    pub fn changer(racine: &Path, changement: impl FnOnce(&mut Self)) -> Result<Self, String> {
+        let avant = Self::lire(racine)?;
+        let mut rayons = avant.clone();
+        changement(&mut rayons);
+        if rayons != avant {
+            (rayons.ecrire(racine))
+                .map_err(|erreur| format!("{FICHIER} n'a pas pu être écrit : {erreur}"))?;
+        }
+        Ok(rayons)
+    }
+
+    /// À côté, puis à sa place : une coupure ne laisse jamais un fichier à moitié écrit.
+    fn ecrire(&self, racine: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(racine)?;
+        let provisoire = racine.join(FICHIER).with_extension("tmp");
+        std::fs::write(&provisoire, serde_json::to_string_pretty(self)?)?;
+        std::fs::rename(provisoire, racine.join(FICHIER))
+    }
+
+    /// Le dossier choisi pour ce sujet. Un nom vide : on l'a sorti du sien.
+    fn choisi(&self, sujet: &str) -> Option<&str> {
+        (self.dossiers.iter())
+            .find(|rayon| rayon.sujets.iter().any(|autre| autre == sujet))
+            .map(|rayon| rayon.nom.as_str())
+    }
+
+    fn rayon(&mut self, nom: &str) -> &mut Rayon {
+        let cle = cle_du_rayon(nom);
+        let rang = (self.dossiers.iter()).position(|rayon| cle_du_rayon(&rayon.nom) == cle);
+        let rang = rang.unwrap_or_else(|| {
+            self.dossiers.push(Rayon {
+                nom: nom.to_string(),
+                sujets: Vec::new(),
+            });
+            self.dossiers.len() - 1
+        });
+        &mut self.dossiers[rang]
+    }
+
+    /// Met des sujets dans un dossier, créé s'il le faut. Un nom vide les en sort. Le dossier qu'ils
+    /// laissent vide disparaît.
+    pub fn ranger(&mut self, sujets: &[String], nom: &str) {
+        self.dossiers.retain_mut(|rayon| {
+            let avant = rayon.sujets.len();
+            rayon.sujets.retain(|sujet| !sujets.contains(sujet));
+            rayon.sujets.len() == avant || !rayon.sujets.is_empty()
+        });
+        self.rayon(nom).sujets.extend_from_slice(sujets);
+    }
+
+    /// Un dossier vide, qui attend ses sujets.
+    pub fn creer(&mut self, nom: &str) {
+        self.rayon(nom);
+    }
+
+    /// Change le nom d'un dossier. `montres` : ce qu'il montre, y compris ce qu'un dépôt y a rangé. S'il
+    /// en existe déjà un de ce nom, les deux n'en font plus qu'un.
+    pub fn renommer(&mut self, ancien: &str, nouveau: &str, montres: &[String]) {
+        let ancien = cle_du_rayon(ancien);
+        if ancien == cle_du_rayon(nouveau) {
+            self.rayon(nouveau).nom = nouveau.to_string();
+            return;
+        }
+        (self.dossiers).retain(|rayon| cle_du_rayon(&rayon.nom) != ancien);
+        self.rayon(nouveau).sujets.extend_from_slice(montres);
+    }
+
+    /// Enlève un dossier. Ce qu'il montrait revient dans la liste, sans dossier.
+    pub fn enlever(&mut self, nom: &str, montres: &[String]) {
+        let cle = cle_du_rayon(nom);
+        (self.dossiers).retain(|rayon| cle_du_rayon(&rayon.nom) != cle);
+        if !montres.is_empty() {
+            self.ranger(montres, "");
+        }
+    }
+}
+
+impl Bibliotheque {
+    /// Le dossier d'un sujet dans la liste.
+    pub fn rayon_de<'a>(&'a self, sujet: &'a Sujet) -> Option<&'a str> {
+        (self.rayons.choisi(&sujet.cle))
+            .or_else(|| {
+                (sujet.depots.iter())
+                    .map(|depot| depot.depot.dossier.as_str())
+                    .find(|nom| !nom.is_empty())
+            })
+            .filter(|nom| !nom.is_empty())
+    }
+
+    /// Les dossiers de la liste, dans l'ordre des noms, les archives en dernier. Leurs sujets : du plus
+    /// récent au plus ancien.
+    pub fn rayons(&self) -> Vec<RayonMontre<'_>> {
+        let mut montres: Vec<RayonMontre> = (self.rayons.dossiers.iter())
+            .filter(|rayon| !rayon.nom.is_empty())
+            .map(|rayon| RayonMontre {
+                nom: &rayon.nom,
+                sujets: Vec::new(),
+            })
+            .collect();
+        for sujet in &self.sujets {
+            let Some(nom) = self.rayon_de(sujet) else {
+                continue;
+            };
+            let cle = cle_du_rayon(nom);
+            match montres.iter_mut().find(|montre| montre.cle() == cle) {
+                Some(montre) => montre.sujets.push(sujet),
+                None => montres.push(RayonMontre {
+                    nom: if est_les_archives(nom) { ARCHIVES } else { nom },
+                    sujets: vec![sujet],
+                }),
+            }
+        }
+        montres.sort_by_key(|montre| (est_les_archives(montre.nom), montre.cle()));
+        montres
+    }
+
+    /// Les sujets qui ne sont dans aucun dossier.
+    pub fn sans_rayon(&self) -> impl Iterator<Item = &Sujet> {
+        (self.sujets.iter()).filter(|sujet| self.rayon_de(sujet).is_none())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bibliotheque;
+
+    /// Des sujets d'un dépôt chacun, avec le dossier que ce dépôt demande.
+    fn livrables(sujets: &[(&str, &str)]) -> tempfile::TempDir {
+        let racine = tempfile::tempdir().unwrap();
+        for (sujet, dossier) in sujets {
+            let depot = racine.path().join(cle(sujet)).join("2026-12-24-2000-agent");
+            std::fs::create_dir_all(&depot).unwrap();
+            let json = serde_json::json!({
+                "sujet": sujet, "fil": "Agent", "dossier": dossier,
+                "vues": [{ "vue": "page", "adresse": "https://exemple.fr" }],
+            });
+            std::fs::write(depot.join("depot.json"), json.to_string()).unwrap();
+        }
+        racine
+    }
+
+    /// Chaque dossier et ses sujets, puis ce qui n'est dans aucun.
+    fn liste(racine: &Path) -> Vec<(String, Vec<String>)> {
+        let biblio = bibliotheque::lire(racine);
+        let noms = |sujets: &mut dyn Iterator<Item = &Sujet>| {
+            let mut noms: Vec<String> = sujets.map(|sujet| sujet.nom.clone()).collect();
+            noms.sort();
+            noms
+        };
+        let mut liste: Vec<(String, Vec<String>)> = (biblio.rayons().iter())
+            .map(|rayon| {
+                let sujets = noms(&mut rayon.sujets.iter().copied());
+                (rayon.nom.to_string(), sujets)
+            })
+            .collect();
+        liste.push((String::new(), noms(&mut biblio.sans_rayon())));
+        liste
+    }
+
+    fn attendu(liste: &[(&str, &[&str])]) -> Vec<(String, Vec<String>)> {
+        (liste.iter())
+            .map(|(nom, sujets)| {
+                let sujets = sujets.iter().map(|sujet| sujet.to_string()).collect();
+                (nom.to_string(), sujets)
+            })
+            .collect()
+    }
+
+    fn sujets(noms: &[&str]) -> Vec<String> {
+        noms.iter().map(|nom| nom.to_string()).collect()
+    }
+
+    #[test]
+    fn un_depot_range_son_sujet_tant_que_personne_n_en_decide_autrement() {
+        let racine = livrables(&[
+            ("La plage", "Lieux"),
+            ("Le port", "lieux"),
+            ("Le crabe", "Créatures"),
+            ("La vieille carte", "archivé"),
+            ("Un essai", ""),
+        ]);
+        let ici = racine.path();
+        assert_eq!(
+            liste(ici),
+            attendu(&[
+                ("Créatures", &["Le crabe"]),
+                ("Lieux", &["La plage", "Le port"]),
+                ("Archives", &["La vieille carte"]),
+                ("", &["Un essai"]),
+            ])
+        );
+        // Rangé à la main, il ne bouge plus ; sorti, son dépôt ne l'y remet pas.
+        Rayons::changer(ici, |rayons| {
+            rayons.ranger(&sujets(&["le-port"]), "À revoir");
+            rayons.ranger(&sujets(&["le-crabe"]), "");
+        })
+        .unwrap();
+        assert_eq!(
+            liste(ici),
+            attendu(&[
+                ("À revoir", &["Le port"]),
+                ("Lieux", &["La plage"]),
+                ("Archives", &["La vieille carte"]),
+                ("", &["Le crabe", "Un essai"]),
+            ])
+        );
+    }
+
+    #[test]
+    fn un_dossier_se_cree_se_renomme_et_s_enleve_sans_rien_perdre() {
+        let racine = livrables(&[
+            ("La plage", ""),
+            ("Le port", "Endroits"),
+            ("Le crabe", "Bêtes"),
+        ]);
+        let ici = racine.path();
+        Rayons::changer(ici, |rayons| rayons.creer("Lieux")).unwrap();
+        assert_eq!(liste(ici)[2], ("Lieux".to_string(), Vec::new()));
+        Rayons::changer(ici, |rayons| {
+            rayons.ranger(&sujets(&["la-plage"]), "LIEUX");
+        })
+        .unwrap();
+        // Les deux dossiers se rejoignent, avec ce que chacun montrait.
+        Rayons::changer(ici, |rayons| {
+            rayons.renommer("Endroits", "Lieux", &sujets(&["le-port"]));
+        })
+        .unwrap();
+        assert_eq!(
+            liste(ici),
+            attendu(&[
+                ("Bêtes", &["Le crabe"]),
+                ("Lieux", &["La plage", "Le port"]),
+                ("", &[]),
+            ])
+        );
+        // Une majuscule de plus suffit à changer un nom.
+        Rayons::changer(ici, |rayons| {
+            rayons.renommer("Lieux", "LIEUX", &sujets(&["la-plage", "le-port"]));
+        })
+        .unwrap();
+        assert_eq!(liste(ici)[1].0, "LIEUX");
+        Rayons::changer(ici, |rayons| {
+            rayons.enlever("lieux", &sujets(&["la-plage", "le-port"]));
+            rayons.enlever("Bêtes", &sujets(&["le-crabe"]));
+        })
+        .unwrap();
+        assert_eq!(
+            liste(ici),
+            attendu(&[("", &["La plage", "Le crabe", "Le port"])])
+        );
+    }
+
+    #[test]
+    fn un_dossier_qui_perd_son_dernier_sujet_disparait() {
+        let racine = livrables(&[("La plage", ""), ("Le port", "")]);
+        let ici = racine.path();
+        Rayons::changer(ici, |rayons| {
+            rayons.ranger(&sujets(&["la-plage"]), "Lieux");
+            rayons.creer("Idées");
+            rayons.ranger(&sujets(&["la-plage"]), "Archives");
+        })
+        .unwrap();
+        assert_eq!(
+            liste(ici),
+            attendu(&[
+                ("Idées", &[]),
+                ("Archives", &["La plage"]),
+                ("", &["Le port"]),
+            ])
+        );
+    }
+
+    #[test]
+    fn un_classement_abime_reste_tel_quel_et_le_reste_se_lit() {
+        let racine = livrables(&[("La plage", "Lieux")]);
+        let ici = racine.path();
+        std::fs::write(ici.join(FICHIER), "{ \"dossiers\": [").unwrap();
+        let biblio = bibliotheque::lire(ici);
+        assert_eq!(biblio.problemes.len(), 1);
+        assert!(biblio.problemes[0].starts_with(FICHIER));
+        assert_eq!(liste(ici)[0].0, "Lieux");
+        assert!(Rayons::changer(ici, |rayons| rayons.creer("Idées")).is_err());
+        assert_eq!(
+            std::fs::read_to_string(ici.join(FICHIER)).unwrap(),
+            "{ \"dossiers\": ["
+        );
+    }
+
+    #[test]
+    fn un_nom_se_nettoie_avant_de_servir() {
+        assert_eq!(nom_valable("  Les   lieux "), Ok("Les lieux".to_string()));
+        assert_eq!(nom_valable("Archivé"), Ok(ARCHIVES.to_string()));
+        assert!(nom_valable(" ").is_err());
+        assert!(nom_valable(&"a".repeat(41)).is_err());
+        assert_eq!(cle_du_rayon("敵"), "敵");
+        assert_ne!(cle_du_rayon("敵"), cle_du_rayon(""));
+    }
+}

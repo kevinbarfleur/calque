@@ -3,6 +3,7 @@
 //! ```text
 //! livrables/
 //!   fils.json                          le lien de chaque fil
+//!   dossiers.json                      les dossiers de la liste (`rayons`)
 //!   aubepine/                          un sujet
 //!     2026-12-24-2210-world/           un dépôt : depot.json et ses fichiers
 //!     retours/2026-12-24-223015/       une note : retour.json et ses photos
@@ -17,6 +18,7 @@
 
 use crate::depot::{self, Depot, Element, Genre};
 use crate::paquet;
+use crate::rayons::{self, Rayons};
 use crate::retours::{self, Avis, Retour};
 use crate::temps;
 use jiff::Timestamp;
@@ -217,7 +219,8 @@ pub struct Bibliotheque {
     /// Du plus récent au plus ancien.
     pub sujets: Vec<Sujet>,
     pub fils: HashMap<String, String>,
-    /// Les dossiers qu'on n'a pas pu lire, et pourquoi.
+    pub rayons: Rayons,
+    /// Ce qu'on n'a pas pu lire, et pourquoi.
     pub problemes: Vec<String>,
 }
 
@@ -254,6 +257,10 @@ pub fn lire(racine: &Path) -> Bibliotheque {
             Ok(fils) => biblio.fils = fils,
             Err(erreur) => biblio.problemes.push(format!("{FILS} : {erreur}")),
         }
+    }
+    match Rayons::lire(racine) {
+        Ok(rayons) => biblio.rayons = rayons,
+        Err(erreur) => biblio.problemes.push(erreur),
     }
     for dossier in sous_dossiers(racine) {
         if let Some(sujet) = lire_sujet(&dossier, &mut biblio.problemes) {
@@ -353,8 +360,8 @@ pub fn reste_dans_le_depot(fichier: &str) -> bool {
 }
 
 /// Des nombres qui changent dès que quelque chose change dans la bibliothèque : les noms, les tailles et
-/// les dates de tous les fichiers. Un pour ce que les agents déposent, un pour les notes : en écrire une
-/// ne doit pas faire relire toutes les images.
+/// les dates de tous les fichiers. Un pour ce que les agents déposent, un pour les notes et les dossiers de
+/// la liste : y toucher ne doit pas faire relire toutes les images.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Empreinte {
     pub depots: u64,
@@ -371,6 +378,7 @@ pub fn empreinte(racine: &Path) -> Empreinte {
     }
     let [mut depots, mut notes] = [DefaultHasher::new(), DefaultHasher::new()];
     ajouter(&racine.join(FILS), &mut depots);
+    ajouter(&racine.join(rayons::FICHIER), &mut notes);
     for sujet in sous_dossiers(racine) {
         for dossier in sous_dossiers(&sujet) {
             let (dossiers, resume) = if nom_de(&dossier) == RETOURS {
@@ -407,6 +415,35 @@ fn sous_dossiers(dossier: &Path) -> Vec<PathBuf> {
         .into_iter()
         .filter(|chemin| !nom_de(chemin).starts_with('.') && chemin.is_dir())
         .collect()
+}
+
+/// Un nom de dossier : « Le Port des Barques » devient « le-port-des-barques ».
+pub fn cle(texte: &str) -> String {
+    let mut cle = String::new();
+    for lettre in texte.chars().flat_map(char::to_lowercase) {
+        let simple = match lettre {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => "a",
+            'ç' => "c",
+            'è' | 'é' | 'ê' | 'ë' => "e",
+            'ì' | 'í' | 'î' | 'ï' => "i",
+            'ñ' => "n",
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => "o",
+            'ù' | 'ú' | 'û' | 'ü' => "u",
+            'ý' | 'ÿ' => "y",
+            'œ' => "oe",
+            'æ' => "ae",
+            'a'..='z' | '0'..='9' => {
+                cle.push(lettre);
+                continue;
+            }
+            // Un accent écrit à part de sa lettre.
+            '\u{300}'..='\u{36f}' => continue,
+            _ if cle.is_empty() || cle.ends_with('-') => continue,
+            _ => "-",
+        };
+        cle.push_str(simple);
+    }
+    cle.trim_end_matches('-').to_string()
 }
 
 pub fn nom_de(chemin: &Path) -> String {
@@ -657,5 +694,13 @@ mod tests {
         let arrive = empreinte(dossier.path());
         assert_ne!(note.depots, arrive.depots, "un fichier qui arrive se voit");
         assert_eq!(note.notes, arrive.notes);
+    }
+
+    #[test]
+    fn un_nom_devient_un_dossier() {
+        assert_eq!(cle("Le Port des Barques"), "le-port-des-barques");
+        assert_eq!(cle("  L'œil, « Été » n° 2 !"), "l-oeil-ete-n-2");
+        assert_eq!(cle("E\u{301}te\u{301}"), "ete");
+        assert_eq!(cle("…"), "");
     }
 }

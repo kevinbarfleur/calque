@@ -22,6 +22,7 @@ mod lien;
 mod paquet;
 mod programme;
 mod raccourcis;
+mod rayons;
 mod reglages;
 mod retours;
 mod systeme;

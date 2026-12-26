@@ -1,7 +1,7 @@
 //! Ce qu'un agent demande à Calque sans ouvrir de fenêtre : déposer un livrable, lire les notes, poser
 //! son mode d'emploi. De quoi travailler sur le même ordinateur, sans autre outil que `Calque.exe`.
 
-use crate::bibliotheque::{self, Bibliotheque, Sujet, nom_de, reste_dans_le_depot};
+use crate::bibliotheque::{self, Bibliotheque, Sujet, cle, nom_de, reste_dans_le_depot};
 use crate::depot::{self, Depot, Element, Genre};
 use crate::document;
 use crate::programme::{self, Demande};
@@ -523,35 +523,6 @@ fn pages(depot: &Depot) -> impl Iterator<Item = &str> {
         .filter(|vue| vue.genre == Genre::Page)
         .flat_map(|vue| &vue.elements)
         .filter_map(|element| element.fichier.as_deref())
-}
-
-/// Un nom de dossier : « Le Port des Barques » devient « le-port-des-barques ».
-fn cle(texte: &str) -> String {
-    let mut cle = String::new();
-    for lettre in texte.chars().flat_map(char::to_lowercase) {
-        let simple = match lettre {
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => "a",
-            'ç' => "c",
-            'è' | 'é' | 'ê' | 'ë' => "e",
-            'ì' | 'í' | 'î' | 'ï' => "i",
-            'ñ' => "n",
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => "o",
-            'ù' | 'ú' | 'û' | 'ü' => "u",
-            'ý' | 'ÿ' => "y",
-            'œ' => "oe",
-            'æ' => "ae",
-            'a'..='z' | '0'..='9' => {
-                cle.push(lettre);
-                continue;
-            }
-            // Un accent écrit à part de sa lettre.
-            '\u{300}'..='\u{36f}' => continue,
-            _ if cle.is_empty() || cle.ends_with('-') => continue,
-            _ => "-",
-        };
-        cle.push_str(simple);
-    }
-    cle.trim_end_matches('-').to_string()
 }
 
 /// Les fichiers d'un dossier, avec des barres `/`. Ce qui commence par un point reste chez l'agent.
@@ -1438,13 +1409,5 @@ mod tests {
             !source.path().join("bilan/calque").exists(),
             "le dossier de l'agent reste le sien"
         );
-    }
-
-    #[test]
-    fn un_nom_devient_un_dossier() {
-        assert_eq!(cle("Le Port des Barques"), "le-port-des-barques");
-        assert_eq!(cle("  L'œil, « Été » n° 2 !"), "l-oeil-ete-n-2");
-        assert_eq!(cle("E\u{301}te\u{301}"), "ete");
-        assert_eq!(cle("…"), "");
     }
 }

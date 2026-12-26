@@ -248,6 +248,8 @@ pub struct Depot {
     pub titre: String,
     pub change: String,
     pub a_regarder: Vec<String>,
+    /// Le dossier de la liste où ranger le sujet. Vide, il n'en demande aucun.
+    pub dossier: String,
     pub vues: Vec<Vue>,
     /// La vue écrite en premier : c'est elle qui s'ouvre.
     pub premiere: Option<Genre>,
@@ -267,6 +269,8 @@ struct DepotBrut {
     change: String,
     #[serde(default, deserialize_with = "un_ou_plusieurs")]
     a_regarder: Vec<String>,
+    #[serde(default)]
+    dossier: String,
     #[serde(default)]
     vues: Vec<serde_json::Value>,
     #[serde(default)]
@@ -309,6 +313,7 @@ impl Depot {
                 titre: brut.titre.trim().to_string(),
                 change: brut.change.trim().to_string(),
                 a_regarder: brut.a_regarder,
+                dossier: brut.dossier.trim().to_string(),
                 vues,
                 premiere,
                 paquet: brut.paquet,
