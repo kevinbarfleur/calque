@@ -62,7 +62,7 @@ PNG, JPG ou WebP. On s'y rapproche à la molette.
 ```
 
 - Un élément par étage ou par acte, dans l'ordre. `"en_premier": true` choisit celui qui s'ouvre ; sinon, c'est le premier.
-- `lieux` : placés dans les unités du jeu, `x` et `y` en 2D, `x`, `y` (la hauteur du sol) et `z` en 3D. Ou directement sur l'image : `"pixel": [40, 50]`.
+- `lieux` : placés dans les unités du jeu, `x` et `y` en 2D, `x`, `y` (la hauteur du sol) et `z` en 3D. Ou directement sur l'image : `"pixel": [40, 50]`. Mets le point sur la chose elle-même : si elle prend la place, le joueur arrive à deux pas.
 - `repere` fait le lien entre les deux : un pixel connu, sa position dans le jeu (`metres` : x et y en 2D, x et z en 3D), et ce que vaut un pixel vers la droite, puis vers le bas (`pas`). Avec lui, Calque montre où est le joueur et l'emmène au lieu choisi. Il n'est pas utile si tous les lieux sont en pixels et que personne ne se promène.
 - `hauteurs`, en 3D : `[24.3, 33.0]`, entre quelles hauteurs se trouve l'étage. La carte s'ouvre à celui du joueur.
 - `sortes` : la légende, dans l'ordre voulu. Un clic cache ou montre une sorte. Sans couleur, Calque en choisit une.
@@ -109,7 +109,7 @@ Ouvre l'image. Recommence avec `1280,1600`, puis essaie les boutons si tu as de 
 { "vue": "musique", "elements": [ { "titre": "La victoire", "fichier": "victoire.ogg" }, { "titre": "La défaite", "fichier": "defaite.ogg" } ] }
 ```
 
-MP4 (H.264) ou WebM ; MP3, OGG, WAV, M4A ou FLAC. Un bouton « Noter le moment » écrit dans l'avis où on en est : « À 0 min 47 de « La victoire » : ».
+MP4 (H.264) ou WebM ; MP3, OGG, WAV, M4A ou FLAC. Une page lit les mêmes. Un bouton « Noter le moment » écrit dans l'avis où on en est : « À 0 min 47 de « La victoire » : ».
 
 ### `programme` : un programme dans sa propre fenêtre
 

@@ -185,9 +185,10 @@ def verifier_plan(element, ou, erreurs, remarques):
             elif champ == "pas" and 0 in valeur:
                 erreurs.append(f"{ou} : dans « repere », « pas » ne peut pas être nul")
     for lieu in element.get("lieux", []):
-        en_metres = repere is not None and all(isinstance(lieu.get(a), (int, float)) for a in "xz")
+        # En 2D, un lieu n'a que x et y ; en 3D, y est la hauteur du sol, et c'est z qui place.
+        en_metres = repere is not None and all(isinstance(v, (int, float)) for v in (lieu.get("x"), lieu.get("z", lieu.get("y"))))
         if not lieu.get("pixel") and not en_metres:
-            erreurs.append(f"{ou} : « {lieu.get('nom')} » ne se place pas : donner x et z avec un « repere », ou « pixel »")
+            erreurs.append(f"{ou} : « {lieu.get('nom')} » ne se place pas : donner x et z (x et y en 2D) avec un « repere », ou « pixel »")
     for sorte in element.get("sortes", []):
         if sorte.get("couleur") and not re.fullmatch(r"#[0-9a-fA-F]{6}", sorte["couleur"]):
             erreurs.append(f"{ou} : la couleur « {sorte['couleur']} » s'écrit #rrggbb")

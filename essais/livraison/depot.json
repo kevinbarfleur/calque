@@ -1,0 +1,23 @@
+{
+  "sujet": "Un auto-battler d'essai",
+  "fil": "Tools",
+  "titre": "Les archers visent le plus faible",
+  "change": "Un petit jeu inventé, pour essayer Calque avec autre chose qu'un lieu en 3D. J'ai suivi la skill comme le ferait l'agent d'un autre projet : lire le jeu, écrire sa fiche, puis montrer un changement de règle de la façon que la fiche demande.",
+  "a_regarder": [
+    "« Cinq archers, avant », puis « Cinq archers, après » : est-ce que la différence se voit sans explication ?",
+    "La page d'équilibrage : est-ce que c'est la bonne façon de montrer des nombres pour un auto-battler ?"
+  ],
+  "vues": [
+    { "vue": "jouer", "elements": [
+      { "titre": "Cinq archers, avant", "texte": "L'ancienne règle : chaque archer vise le plus proche.",
+        "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "1", "--graine", "1", "--regle", "avant"] },
+      { "titre": "Cinq archers, après", "texte": "Le même combat. Chaque archer vise le plus faible de ceux qu'il peut toucher.",
+        "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "1", "--graine", "1"] },
+      { "titre": "Deux soigneurs", "texte": "Est-ce qu'un soigneur sert encore à quelque chose ?",
+        "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "2", "--graine", "7"] },
+      { "titre": "Quatre lames", "texte": "Une équipe sans archer contre une équipe qui en a un.",
+        "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "3", "--graine", "7"] } ] },
+    { "vue": "page", "titre": "L'équilibrage", "fichier": "equilibrage.html" },
+    { "vue": "fiche", "titre": "La fiche du projet", "fichier": "CALQUE.md" }
+  ]
+}

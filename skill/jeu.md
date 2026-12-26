@@ -9,11 +9,12 @@ Il faut Godot 4.4 ou plus récent : les versions d'avant ne savent pas s'ouvrir 
 **L'exporter pour Windows**, sans ouvrir l'éditeur :
 
 ```bash
-mkdir -p livraison/jeu
-godot --headless --path . --export-release "Windows Desktop" livraison/jeu/MonJeu.exe
+LIVRAISON="$TEMP/livraison"
+mkdir -p "$LIVRAISON/jeu"
+godot --headless --path . --export-release "Windows Desktop" "$LIVRAISON/jeu/MonJeu.exe"
 ```
 
-Le nom entre guillemets est celui du préréglage, dans `export_presets.cfg`. S'il n'y en a pas pour Windows, ajoutes-en un, avec `embed_pck=false` : le programme et ses données restent alors dans deux fichiers, et d'une livraison à l'autre Calque ne garde qu'une fois ce qui n'a pas changé. L'export demande les modèles d'export de cette version de Godot, dans `%APPDATA%\Godot\export_templates`.
+Le dossier est hors du projet : Godot importerait ce qu'on y met. Le nom entre guillemets est celui du préréglage, dans `export_presets.cfg`. S'il n'y en a pas pour Windows, ajoutes-en un, avec `embed_pck=false` : le programme et ses données restent alors dans deux fichiers, et d'une livraison à l'autre Calque ne garde qu'une fois ce qui n'a pas changé. L'export demande les modèles d'export de cette version de Godot, dans `%APPDATA%\Godot\export_templates`.
 
 ```json
 { "vue": "jouer", "elements": [
@@ -71,7 +72,7 @@ Calque.dire("manche 5, combat 2, graine 7, à 14 s")
 
 L'avis se termine alors par « Le jeu disait « manche 5, combat 2, graine 7, à 14 s » », et chaque photo porte les mots du moment où elle a été prise. Mets-y ce qu'il te faut pour retrouver la même image : la situation, la graine, le temps, l'équipe.
 
-**Un jeu où l'on se promène**, en 2D ou en 3D, n'a rien à écrire. Calque trouve le personnage (le `CharacterBody2D` ou `CharacterBody3D` qui porte la caméra ; sinon, `Calque.suivre(noeud)`), le montre sur la vue `carte`, et l'y emmène quand on choisit un lieu. Il faut que la carte et le jeu comptent pareil : voir `repere` dans [depot.md](depot.md).
+**Un jeu où l'on se promène**, en 2D ou en 3D, n'a rien à écrire. Calque trouve le personnage (le `CharacterBody2D` ou `CharacterBody3D` qui porte la caméra ; sinon, `Calque.suivre(noeud)`), le montre sur la vue `carte`, et l'y emmène quand on choisit un lieu. Il faut que la carte et le jeu comptent pareil : voir `repere` dans [depot.md](depot.md). Vers un lieu qui n'existe pas encore dans le jeu, le personnage reste où il est, et le jeu l'écrit à l'écran.
 
 Pendant que la personne regarde une autre vue, le jeu ne dessine plus et se tait, mais il continue. S'il se joue tout seul, mets-le en pause, pour qu'elle ne rate rien :
 
@@ -83,6 +84,7 @@ En C#, le même script s'appelle ainsi : `GetNode("/root/Calque").Call("dire", "
 
 ## Dans la fenêtre
 
+- Calque lance `<programme> --wid <fenêtre> --windowed --position <x>,<y> --resolution <L>x<H> --print-fps`, puis tes arguments.
 - La zone est presque carrée quand Calque s'ouvre, environ 850 × 835, et plus large en plein écran, environ 1280 × 990 sur un écran de 1920. Le jeu doit accepter de changer de taille : en 2D, l'étirement `canvas_items` avec l'aspect `expand` ou `keep` suffit. Vérifie que rien d'important ne sort de l'image dans la plus petite.
 - Le jeu ne demande pas le plein écran lui-même.
 - Ctrl + Tab, Ctrl + P et Maj + Échap appartiennent à Calque : changer de vue, prendre une photo, rendre le clavier.

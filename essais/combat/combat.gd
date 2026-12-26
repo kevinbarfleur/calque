@@ -1,6 +1,7 @@
 extends Node2D
-## Montre un combat. « -- --combat 2 --graine 7 » choisit lequel. « -- --simuler 200 » n'ouvre rien : il en joue
-## deux cents de chaque, écrit le bilan et s'arrête.
+## Montre un combat. « -- --combat 2 --graine 7 » choisit lequel, et « --regle avant » le joue avec l'ancienne
+## règle. « -- --simuler 200 » ne montre rien : chaque équipe en rencontre chaque autre deux cents fois, avec
+## l'ancienne règle puis la nouvelle, une ligne par rencontre ; « --equipe 2 » se limite à celles de la deuxième.
 
 const FOND := Color("17161c")
 const CASES := [Color("211f28"), Color("25232d")]
@@ -13,6 +14,7 @@ const DUREE_D_UN_NOMBRE := 0.8
 
 var combat := 0
 var graine := 7
+var au_plus_faible := true
 var vitesse := 1.0
 var partie: Partie
 var _retard := 0.0
@@ -29,12 +31,13 @@ func _ready() -> void:
 	var mots := OS.get_cmdline_user_args()
 	var fois := int(_apres(mots, "--simuler", "0"))
 	if fois > 0:
-		print("BILAN ", JSON.stringify(range(Partie.COMBATS.size()).map(func(i: int) -> Dictionary: return Partie.beaucoup(i, fois))))
+		_simuler(fois, int(_apres(mots, "--equipe", "0")))
 		set_process(false)
 		get_tree().quit()
 		return
 	combat = clampi(int(_apres(mots, "--combat", "1")) - 1, 0, Partie.COMBATS.size() - 1)
 	graine = int(_apres(mots, "--graine", "7"))
+	au_plus_faible = _apres(mots, "--regle", "après") != "avant"
 	RenderingServer.set_default_clear_color(FOND)
 	_titre = Label.new()
 	_sous = Label.new()
@@ -65,6 +68,15 @@ func _apres(mots: PackedStringArray, mot: String, sinon: String) -> String:
 	return mots[rang + 1] if rang >= 0 and rang + 1 < mots.size() else sinon
 
 
+## Chaque équipe contre celles qui la suivent. Le numéro 0 les fait toutes.
+func _simuler(fois: int, laquelle: int) -> void:
+	var noms := Partie.EQUIPES.keys()
+	for i in noms.size():
+		for j in range(i + 1, noms.size() if laquelle in [0, i + 1] else 0):
+			for nouvelle: bool in [false, true]:
+				print("BILAN ", JSON.stringify(Partie.beaucoup(noms[i], noms[j], fois, nouvelle)))
+
+
 func _bouton(nom: String, faire: Callable) -> Button:
 	var bouton := Button.new()
 	bouton.text = nom
@@ -77,7 +89,7 @@ func _bouton(nom: String, faire: Callable) -> Button:
 
 
 func _commencer() -> void:
-	partie = Partie.new(combat, graine)
+	partie = Partie.new(Partie.COMBATS[combat][0], Partie.COMBATS[combat][1], graine, au_plus_faible)
 	_retard = 0.0
 	_traces.clear()
 	if _en_pause:
@@ -101,12 +113,14 @@ func _process(dt: float) -> void:
 	for trace in _traces:
 		trace["age"] += dt * vitesse
 	_traces = _traces.filter(func(trace: Dictionary) -> bool: return trace["age"] < DUREE_D_UN_NOMBRE)
-	var nom: String = Partie.COMBATS[combat]["nom"]
+	var equipes: Array = Partie.COMBATS[combat]
+	var rencontre := "%s contre %s" % [equipes[0], equipes[1].to_lower()]
 	var fin: String = ["", "L'équipe orange gagne", "L'équipe bleue gagne", "Personne ne gagne"][partie.gagnant + 1]
-	_titre.text = nom if fin.is_empty() else "%s. %s." % [nom, fin]
-	_sous.text = "Combat %d, graine %d, %.0f s" % [combat + 1, graine, floorf(partie.temps)]
+	var ici := "combat %d%s, graine %d, à %.0f s" % [combat + 1, "" if au_plus_faible else " avec l'ancienne règle", graine, floorf(partie.temps)]
+	_titre.text = rencontre if fin.is_empty() else fin
+	_sous.text = ("" if fin.is_empty() else rencontre + ", ") + ici
 	# Un auto-battler n'a pas de joueur à suivre : il dit à Calque où il en est, dans ses mots.
-	Calque.dire("combat %d, graine %d, à %.0f s%s" % [combat + 1, graine, floorf(partie.temps), "" if fin.is_empty() else ", " + fin.to_lower()])
+	Calque.dire(ici if fin.is_empty() else ici + ", " + fin.to_lower())
 	queue_redraw()
 
 
@@ -163,7 +177,7 @@ func _unite(unite: Partie.Unite, cote: float) -> void:
 				draw_line(la - bras, la + bras, CLAIR, r * 0.3)
 	var barre := Rect2(la + Vector2(-r, -r * 1.75), Vector2(r * 2.0, maxf(4.0, cote * 0.05)))
 	draw_rect(barre, Color(0, 0, 0, 0.5))
-	barre.size.x *= unite.vie / unite.regle("vie")
+	barre.size.x *= unite.vie / unite.vie_entiere
 	draw_rect(barre, VIE)
 
 

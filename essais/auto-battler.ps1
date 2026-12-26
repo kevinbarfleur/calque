@@ -33,7 +33,7 @@ $sans_marque = New-Object Text.UTF8Encoding $false
 # Ce que fait l'agent : une commande dans Git Bash ou dans PowerShell, depuis le dossier du jeu.
 function En-Bash($texte, $ici = $projet) {
     $fichier = Join-Path $env:TEMP 'commande.sh'
-    [IO.File]::WriteAllText($fichier, $texte.Replace("`r", ''), $sans_marque)
+    Ecrire $fichier $texte.Replace("`r", '')
     Push-Location $ici
     try { (& 'C:\Program Files\Git\bin\bash.exe' -l $fichier.Replace('\', '/') | Out-String).Trim() } finally { Pop-Location }
 }
@@ -44,14 +44,11 @@ function En-PowerShell($texte, $lequel = 'powershell') {
     try { (& $lequel -NoProfile -ExecutionPolicy Bypass -File $fichier | Out-String).Trim() } finally { Pop-Location }
 }
 # Un exemple de la skill, comme il y est écrit.
-function Exemple($fichier, $langue) {
+function Exemple($fichier, $langue, $rang = 0) {
     $texte = [IO.File]::ReadAllText("$projet\.claude\skills\calque\$fichier").Replace("`r", '')
-    [regex]::Match($texte, '(?s)```' + $langue + '\n(.*?)```').Groups[1].Value
+    [regex]::Matches($texte, '(?s)```' + $langue + '\n(.*?)```')[$rang].Groups[1].Value
 }
-function Preparer($dossier, $json) {
-    New-Item -ItemType Directory -Force "$projet\$dossier" | Out-Null
-    [IO.File]::WriteAllText("$projet\$dossier\depot.json", $json, $sans_marque)
-}
+function Ecrire($fichier, $texte) { [IO.File]::WriteAllText($fichier, $texte, $sans_marque) }
 function Le-Jeu($nom, $secondes = 30) { Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object Name -eq $nom | Select-Object -First 1 } $secondes }
 function Sa-Fenetre($jeu, $secondes = 60) { Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } $secondes }
 
@@ -74,86 +71,93 @@ foreach ($essai in @(, @('Git Bash', (En-Bash (Exemple 'SKILL.md' 'bash')))) + @
 }
 $calque_sh = (Exemple 'SKILL.md' 'bash').Split("`n")[0]
 
-# --- Il exporte le jeu, comme jeu.md le dit
+# --- Il exporte le jeu, puis l'essaie sans fenêtre, comme jeu.md le dit
 Copy-Item -Force "$projet\.claude\skills\calque\calque.gd" $projet
+$livraison = "$env:TEMP\livraison"
+$godot_sh = "godot() { '$Godot/Godot_v4.8-stable_win64_console.exe' `"`$@`" 2>&1; }`n".Replace('\', '/')
 $debut = Get-Date
-$dit = En-Bash ("godot() { '$Godot/Godot_v4.8-stable_win64_console.exe' `"`$@`" 2>&1; }`n".Replace('\', '/') + (Exemple 'jeu.md' 'bash').Replace('Windows Desktop', 'Windows'))
-Verifier "l'export de la skill marche" ((Test-Path "$projet\livraison\jeu\MonJeu.exe") -and (Test-Path "$projet\livraison\jeu\MonJeu.pck")) ("en {0:0} s" -f ((Get-Date) - $debut).TotalSeconds)
-if (-not (Test-Path "$projet\livraison\jeu\MonJeu.pck")) { Dire $dit }
+$dit = En-Bash ($godot_sh + (Exemple 'jeu.md' 'bash').Replace('Windows Desktop', 'Windows'))
+$exporte = (Test-Path "$livraison\jeu\MonJeu.exe") -and (Test-Path "$livraison\jeu\MonJeu.pck")
+Verifier "l'export de la skill marche" $exporte ("en {0:0} s{1}" -f ((Get-Date) - $debut).TotalSeconds, $(if (-not $exporte) { "`n$dit" }))
+$dit = En-Bash ($godot_sh + (Exemple 'jeu.md' 'bash' 1))
+Verifier 'le jeu tourne sans fenêtre' ($dit -match 'Godot Engine' -and $dit -notmatch 'ERROR|WARNING') "`n$dit"
 
 # --- Il dépose. Un dossier incomplet est refusé ; corrigé, il arrive dans la fenêtre
-$json = @'
-{ "sujet": "Les combats", "fil": "Règles", "titre": "Trois combats à regarder",
-  "change": "Chaque combat part tout de suite et se rejoue à l'identique.",
-  "a_regarder": ["Est-ce qu'on comprend pourquoi une équipe gagne ?"],
-  "vues": [ { "vue": "jouer", "elements": [
-    { "titre": "Le mur et les archers", "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "1", "--graine", "7"] },
-    { "titre": "Deux soigneurs", "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "2", "--graine", "7"] },
-    { "titre": "Quatre lames", "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "3", "--graine", "7"] } ] } ] }
-'@
-Preparer 'livraison' $json.Replace('jeu/MonJeu.exe', 'jeu/Oubli.exe')
-$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer livraison; echo `"code `$?`""
-Verifier 'un dossier incomplet est refusé' ($dit -match "À corriger" -and $dit -match "« jeu/Oubli.exe » n'existe pas" -and $dit -match 'code 1$' -and -not (Test-Path "$chez\Calque\livrables")) "`n$dit"
-Preparer 'livraison' $json
-$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer livraison; echo `"code `$?`""
-Verifier 'un dossier complet est déposé' ($dit -match '^Déposé : .*\\les-combats\\.*-regles' -and $dit -match 'code 0$') "`n$dit"
-Verifier 'il arrive dans la fenêtre' ([bool](Trouver 'Les combats' '' 10)); Start-Sleep 1; Photo 'les-combats'
+Copy-Item "$PSScriptRoot\livraison\*", "$projet\CALQUE.md" $livraison
+# Sans carte graphique, cette machine a besoin qu'on lui dise comment dessiner.
+$pilote = '"--rendering-driver", "opengl3_angle", "--"'
+$json = [IO.File]::ReadAllText("$livraison\depot.json").Replace('["--"', "[$pilote")
+$sujet = "Un auto-battler d'essai"
+$range = "$chez\Calque\livrables\un-auto-battler-d-essai"
+$deposer = "$calque_sh`n`"`$CALQUE`" --deposer `"`$TEMP/livraison`"; echo `"code `$?`""
+Ecrire "$livraison\depot.json" $json.Replace('jeu/MonJeu.exe', 'jeu/Oubli.exe')
+$dit = En-Bash $deposer
+Verifier 'un dossier incomplet est refusé' ($dit -match 'À corriger' -and $dit -match "« jeu/Oubli.exe » n'existe pas" -and $dit -match 'code 1$' -and -not (Test-Path $range)) "`n$dit"
+Ecrire "$livraison\depot.json" $json
+$dit = En-Bash $deposer
+Verifier 'un dossier complet est déposé' ($dit -match 'Déposé : .*\\un-auto-battler-d-essai\\.*-tools' -and $dit -match 'code 0$') "`n$dit"
+Verifier 'il arrive dans la fenêtre' ([bool](Trouver $sujet '' 10)); Start-Sleep 1; Photo 'le-sujet'; Noms 'noms-sujet.txt'
 
-# --- La personne joue, passe d'un combat à l'autre, et répond
-Cliquer 'Jouer' 'Button'
+# --- La personne regarde les nombres, la fiche, puis joue
+Cliquer 'Page' 'RadioButton'
+$page = Attendre { Page } 30
+Start-Sleep 3; Photo 'equilibrage'
+Verifier "la page d'équilibrage se montre" ($page -and (Part $page 0x17 0x16 0x1c) -gt 30)
+Cliquer 'Fiche' 'RadioButton'; Start-Sleep 1; Photo 'fiche'
+Cliquer 'Jouer' 'RadioButton'; Start-Sleep 1; Cliquer 'Jouer' 'Button'
 $jeu = Le-Jeu 'MonJeu.exe'
-Verifier "le premier combat s'ouvre" ($jeu -and $jeu.CommandLine -match '--combat 1 ')
-$vue = if ($jeu) { Sa-Fenetre $jeu }
+Verifier "le premier combat s'ouvre" ($jeu -and $jeu.CommandLine -match '--combat 1 .*--regle avant')
+$vue = if ($jeu) { LaisserLaPlace $jeu; Sa-Fenetre $jeu }
 Start-Sleep 5; Photo 'combat-1'
 Verifier 'il se joue dans la fenêtre' ($vue -and [Win]::GetWindow($vue, 4) -eq $fenetre -and (DansLaFenetre $vue))
+
+# --- Elle passe à un autre combat, et répond
 Cliquer 'Quatre lames'
 $autre = Attendre { Le-Jeu 'MonJeu.exe' 1 | Where-Object { $_.CommandLine -match '--combat 3 ' } } 20
 Verifier "un clic sur un autre combat l'ouvre à sa place" ([bool]$autre)
-$vue = if ($autre) { Sa-Fenetre $autre }
+$vue = if ($autre) { LaisserLaPlace $autre; Sa-Fenetre $autre }
 Start-Sleep 6; Photo 'combat-3'
 Cliquer 'Ton avis' 'Edit'
 [System.Windows.Forms.SendKeys]::SendWait('Les lames tombent trop vite.'); Start-Sleep 1
-Cliquer 'Envoyer à Règles'; Start-Sleep 1; Photo 'avis'
-$retour = Get-ChildItem "$chez\Calque\livrables\les-combats\retours\*\retour.json" -ErrorAction SilentlyContinue | Select-Object -First 1
+Cliquer 'Envoyer à Tools'; Start-Sleep 1; Photo 'avis'
+$retour = Get-ChildItem "$range\retours\*\retour.json" -ErrorAction SilentlyContinue | Select-Object -First 1
 $ici = if ($retour) { (Get-Content $retour.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).ou.ici }
 Verifier "l'avis dit où en était le combat" ($ici -match '^combat 3, graine 7, à \d+ s') "« $ici »"
 
 # --- L'agent lit l'avis, puis y répond par un nouveau dépôt
 $dit = En-PowerShell (Exemple 'SKILL.md' 'powershell')
 Verifier "l'agent lit l'avis" ($dit -match 'Les lames tombent trop vite\.' -and $dit -match 'Le jeu disait « combat 3, graine 7') "`n$dit"
-Preparer 'livraison' $json.Replace('Trois combats à regarder', 'Des lames plus solides')
-$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer livraison && `"`$CALQUE`" --avis"
+$dit = En-Bash "$deposer && `"`$CALQUE`" --avis"
 Verifier "une suite déposée, l'avis n'attend plus" ($dit -match "Aucun avis n'attend de suite") "`n$dit"
-$exe = Get-ChildItem "$chez\Calque\livrables\les-combats\*\jeu\MonJeu.exe" | Select-Object -First 1
-$noms = @(fsutil hardlink list $exe.FullName).Count
+$exe = Get-ChildItem "$range\*\jeu\MonJeu.exe" | Select-Object -First 1
+$noms = if ($exe) { @(fsutil hardlink list $exe.FullName).Count }
 Verifier "le même programme livré deux fois n'est gardé qu'une fois" ($noms -eq 2) "$noms noms pour un fichier"
 
 # --- Le jeu sans l'exporter, avec l'éditeur de Godot
-$editeur = "$Godot\Godot_v4.8-stable_win64.exe".Replace('\', '/')
-Preparer 'chantier' ('{ "sujet": "Le chantier", "fil": "Règles", "vues": [ { "vue": "jouer", "programme": "EDITEUR", "projet": "PROJET", "arguments": ["--", "--combat", "2"] } ] }'.Replace('EDITEUR', $editeur).Replace('PROJET', $projet.Replace('\', '/')))
-$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer chantier"
+$chantier = New-Item -ItemType Directory -Force "$env:TEMP\chantier"
+Ecrire "$chantier\depot.json" ('{ "sujet": "Le chantier", "fil": "Tools", "vues": [ { "vue": "jouer", "programme": "EDITEUR", "projet": "PROJET", "arguments": [PILOTE, "--combat", "2"] } ] }'.
+    Replace('EDITEUR', "$Godot\Godot_v4.8-stable_win64.exe".Replace('\', '/')).Replace('PROJET', $projet.Replace('\', '/')).Replace('PILOTE', $pilote))
+$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer `"`$TEMP/chantier`""
 Verifier 'un projet se dépose sans export' ($dit -match 'Déposé : ') "`n$dit"
 if (Trouver 'Le chantier' '' 10) {
     Cliquer 'Le chantier'; Start-Sleep 1; Cliquer 'Jouer' 'Button'
     $jeu = Le-Jeu 'Godot_v4.8-stable_win64.exe'
-    $vue = if ($jeu) { Sa-Fenetre $jeu }
+    $vue = if ($jeu) { LaisserLaPlace $jeu; Sa-Fenetre $jeu }
     Start-Sleep 5; Photo 'sans-export'
     Verifier 'et se joue dans la fenêtre' ($vue -and [Win]::GetWindow($vue, 4) -eq $fenetre -and (DansLaFenetre $vue)) $(if ($jeu) { $jeu.CommandLine })
 }
 
 # --- La photo d'une page, comme depot.md le dit
-$page = New-Item -ItemType Directory -Force "$projet\une page"
-[IO.File]::WriteAllText("$page\index.html", '<!doctype html><meta charset="utf-8"><body style="background:#c04;margin:0"><h1>Équilibrage</h1><script>document.body.append(innerWidth)</script>', $sans_marque)
-$dit = En-Bash ((Exemple 'depot.md' 'bash') + "echo fini") $page.FullName
-$image = if (Test-Path "$page\page.png") { [System.Drawing.Image]::FromFile("$page\page.png") }
-Verifier 'Edge photographie une page sans fenêtre' ($image -and $image.Width -eq 852 -and $image.GetPixel(700, 500).R -gt 180) $(if ($image) { "$($image.Width) x $($image.Height)" } else { "`n$dit" })
-if ($image) { $image.Dispose(); Copy-Item "$page\page.png" (Join-Path $Sortie 'page-par-edge.png') }
+$dit = En-Bash (Exemple 'depot.md' 'bash').Replace('index.html', 'equilibrage.html') $livraison
+$image = if (Test-Path "$livraison\page.png") { [System.Drawing.Image]::FromFile("$livraison\page.png") }
+Verifier 'Edge photographie une page sans fenêtre' ($image -and $image.Width -eq 852) $(if ($image) { "$($image.Width) x $($image.Height)" } else { "`n$dit" })
+if ($image) { $image.Dispose(); Copy-Item "$livraison\page.png" (Join-Path $Sortie 'page-par-edge.png') }
 
 # --- La fin
 $calque.CloseMainWindow() | Out-Null
 Verifier 'Calque se ferme' ($calque.WaitForExit(8000))
 if (-not $calque.HasExited) { $calque.Kill() }
 Copy-Item "$env:LOCALAPPDATA\Calque\journal.txt" $Sortie -ErrorAction SilentlyContinue
-Copy-Item -Recurse "$chez\Calque\livrables\les-combats\retours" $Sortie -ErrorAction SilentlyContinue
+Copy-Item -Recurse "$range\retours" $Sortie -ErrorAction SilentlyContinue
 Dire "$rates essai(s) raté(s)"
 exit $rates
