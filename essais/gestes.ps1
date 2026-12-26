@@ -99,14 +99,43 @@ function Cliquer($nom, $sorte = '') {
 }
 # La grande fenêtre d'un programme.
 function LaFenetre($pid_) { [Win]::Fenetres($pid_) | Where-Object { [Win]::IsWindowVisible($_) -and [Win]::Place($_).D - [Win]::Place($_).G -gt 400 } | Select-Object -First 1 }
-# Tout ce qui a un nom dans la fenêtre, pour chercher pourquoi un essai rate.
-function Noms($fichier) {
-    [System.Windows.Automation.AutomationElement]::FromHandle($script:fenetre).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+# Tout ce qui a un nom dans une fenêtre, celle de Calque ou une autre, pour chercher pourquoi un essai rate.
+function Noms($fichier, $ou = $script:fenetre) {
+    [System.Windows.Automation.AutomationElement]::FromHandle($ou).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
         ForEach-Object { $r = $_.Current.BoundingRectangle; "$($_.Current.ControlType.ProgrammaticName) | $($_.Current.Name) | $($r.X),$($r.Y) $($r.Width)x$($r.Height)" } |
         Set-Content -Encoding UTF8 (Join-Path $Sortie $fichier)
 }
 # La fenêtre du moteur de pages, si elle est montrée.
 function Page { [Win]::Fenetres($script:calque.Id) | Where-Object { [Win]::Classe($_) -eq 'CalquePage' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 }
+# Trouve une chose de la page montrée, par le début de son nom. Le moteur ne décrit une page que quand on la
+# lui demande : la première fois, il lui faut un moment.
+function Dans-La-Page($debut, $sorte = 'Button', $secondes = 20) {
+    $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ControlTypeProperty), ([System.Windows.Automation.ControlType]::$sorte)
+    Attendre {
+        $page = Page
+        if (-not $page) { return }
+        # La page peut changer pendant qu'on la lit : on recommence.
+        try {
+            foreach ($e in [System.Windows.Automation.AutomationElement]::FromHandle($page).FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)) {
+                $r = $e.Current.BoundingRectangle
+                if ($r.IsEmpty -or -not $e.Current.Name.StartsWith($debut)) { continue }
+                return [pscustomobject]@{ X = [int]($r.X + $r.Width / 2); Y = [int]($r.Y + $r.Height / 2); Nom = $e.Current.Name }
+            }
+        } catch [System.Windows.Automation.ElementNotAvailableException] { }
+    } $secondes
+}
+# Clique sur un bouton de la page, en descendant jusqu'à lui.
+function Cliquer-Dans-La-Page($debut) {
+    $p = [Win]::Place((Page))
+    [Win]::SetCursorPos([int](($p.G + $p.D) / 2), [int](($p.H + $p.B) / 2)) | Out-Null
+    foreach ($fois in 1..12) {
+        $e = Dans-La-Page $debut
+        if (-not $e) { Verifier "trouver « $debut » dans la page" $false; return }
+        if ($e.Y -lt $p.B - 60) { break }
+        Molette -2; Start-Sleep -Milliseconds 700
+    }
+    Cliquer-A $e.X $e.Y
+}
 # La part d'une couleur dans une fenêtre, d'après ce que l'écran montre vraiment.
 function Part($h, $r, $v, $b) {
     $c = [Win]::Place($h)

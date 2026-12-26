@@ -172,3 +172,26 @@ static func beaucoup(une: String, autre: String, fois: int, au_plus_faible: bool
 	secondes.sort()
 	return {"une": une, "autre": autre, "regle": "après" if au_plus_faible else "avant", "gagnes": gagnes,
 		"secondes": [secondes[fois / 10], secondes[fois / 2], secondes[fois * 9 / 10]].map(func(s: float) -> float: return snappedf(s, 0.1))}
+
+
+## Un combat pas à pas : la place de chacun cinq fois par seconde, en centièmes de case, et chaque coup avec le
+## pas où il tombe, celui qui le donne, celui qui le reçoit et sa force. Négative, elle soigne.
+static func raconter(gauche: String, droite: String, graine: int, au_plus_faible: bool) -> Dictionary:
+	var partie := Partie.new(gauche, droite, graine, au_plus_faible)
+	var places: Array[Array] = []
+	var donnes: Array[Array] = []
+	var pas := 0
+	while partie.gagnant < 0:
+		if pas % 6 == 0:
+			var la: Array[int] = []
+			for unite in partie.unites:
+				la.append_array([roundi(unite.ou.x * 100.0), roundi(unite.ou.y * 100.0)])
+			places.append(la)
+		partie.avancer()
+		pas += 1
+		for coup in partie.coups:
+			var force: float = snappedf(coup["valeur"], 0.01)
+			donnes.append([pas, partie.unites.find(coup["de"]), partie.unites.find(coup["vers"]), -force if coup["soin"] else force])
+	return {"regle": "après" if au_plus_faible else "avant", "gauche": gauche, "droite": droite, "graine": graine,
+		"unites": partie.unites.map(func(unite: Unite) -> String: return unite.sorte), "a_droite": EQUIPES[gauche].size(),
+		"gagnant": partie.gagnant, "pas": pas, "places": places, "coups": donnes}

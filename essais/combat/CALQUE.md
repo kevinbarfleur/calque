@@ -17,7 +17,7 @@ Un seul, « Un auto-battler d'essai », tant que le jeu tient dans un combat. Le
 | Travail | Vue | Ce qu'il y a dedans |
 |---|---|---|
 | Une règle de combat | `jouer` | Le même combat avec l'ancienne règle, puis avec la nouvelle, sur une graine où l'issue change. Puis un ou deux combats où elle pourrait gêner. |
-| | `page` | L'équilibrage : chaque équipe contre chaque autre, 1 000 combats par rencontre, avant et après côte à côte. L'équipe qui monte le plus donne le titre. Sous le tableau, la durée des combats. |
+| | `page` | L'équilibrage, en document. L'équipe qui monte le plus donne le titre, posé sur un combat dont l'issue change : on le rejoue avec l'une ou l'autre règle. Puis ce qu'on fait de la règle, à trancher. Puis chaque équipe contre chaque autre, 1 000 combats par rencontre, avant et après, et la durée des combats. |
 | La force d'une unité | `page` | La même page. Le combat le plus injuste devient un bouton de `jouer`. |
 | Le dessin d'une unité | `dessins` | Sur le plateau, à sa taille, dans les deux couleurs, à côté des trois autres. |
 | Un effet, un coup | `jouer` | Un combat où il arrive dans les cinq premières secondes. |
@@ -27,13 +27,14 @@ Un seul, « Un auto-battler d'essai », tant que le jeu tient dans un combat. Le
 - Export : préréglage « Windows ». `godot --headless --path . --export-release "Windows" <dossier>/jeu/MonJeu.exe`
 - `-- --combat <1 à 3> --graine <nombre>` : un combat, tout de suite. `--regle avant` le joue avec l'ancienne règle.
 - `--headless -- --simuler 1000` : chaque équipe contre chaque autre, avec les deux règles. Une ligne `BILAN {…}` par rencontre : combien de combats chacune gagne, et leur durée. Compter dix minutes sur un cœur ; `--equipe <1 à 5>` partage le travail.
+- `--headless -- --raconter 1 --graine 1` : le premier combat, écrit pas à pas avec chaque règle, une ligne `COMBAT {…}` pour chacune. De quoi le rejouer dans une page.
 - `Calque.dire` écrit : « combat 1 avec l'ancienne règle, graine 7, à 14 s, l'équipe bleue gagne ».
 
-## Le style
+## Le style du jeu
 
-Une page : le résultat en une phrase, puis les tableaux, et ce que j'en pense à la fin.
+Fond `#17161c`, cases `#211f28`. L'équipe de gauche est orange, `#e58a5c` ; celle de droite est bleue, `#62a9d8`. Un carré est un bouclier, une flèche une lame, un losange un archer, un rond avec une croix un soigneur : un document montre ces formes, pas seulement les noms.
 
-Fond `#17161c`, cases `#211f28`, texte `#f1ece4`, discret `#a9a3b1`. L'équipe de gauche est orange, `#e58a5c` ; celle de droite est bleue, `#62a9d8`. Un carré est un bouclier, une flèche une lame, un losange un archer, un rond avec une croix un soigneur : une page montre ces formes, pas seulement les noms.
+Un document s'ouvre sur un vrai combat, redessiné sur une toile avec ce que `--raconter` en dit. `--ambiance: #46425e`.
 
 ## Ce que la personne veut
 

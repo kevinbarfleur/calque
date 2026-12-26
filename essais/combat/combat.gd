@@ -2,6 +2,7 @@ extends Node2D
 ## Montre un combat. « -- --combat 2 --graine 7 » choisit lequel, et « --regle avant » le joue avec l'ancienne
 ## règle. « -- --simuler 200 » ne montre rien : chaque équipe en rencontre chaque autre deux cents fois, avec
 ## l'ancienne règle puis la nouvelle, une ligne par rencontre ; « --equipe 2 » se limite à celles de la deuxième.
+## « -- --raconter 1 --graine 1 » écrit le premier combat pas à pas, avec chaque règle : de quoi le rejouer dans une page.
 
 const FOND := Color("17161c")
 const CASES := [Color("211f28"), Color("25232d")]
@@ -35,8 +36,16 @@ func _ready() -> void:
 		set_process(false)
 		get_tree().quit()
 		return
+	var raconte := int(_apres(mots, "--raconter", "0"))
 	combat = clampi(int(_apres(mots, "--combat", "1")) - 1, 0, Partie.COMBATS.size() - 1)
 	graine = int(_apres(mots, "--graine", "7"))
+	if raconte > 0:
+		var equipes: Array = Partie.COMBATS[clampi(raconte - 1, 0, Partie.COMBATS.size() - 1)]
+		for nouvelle: bool in [false, true]:
+			print("COMBAT ", JSON.stringify(Partie.raconter(equipes[0], equipes[1], graine, nouvelle)))
+		set_process(false)
+		get_tree().quit()
+		return
 	au_plus_faible = _apres(mots, "--regle", "après") != "avant"
 	RenderingServer.set_default_clear_color(FOND)
 	_titre = Label.new()

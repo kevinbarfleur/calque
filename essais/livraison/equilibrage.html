@@ -1,162 +1,268 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>L'équilibrage</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="calque/document.css">
 <style>
-  :root { --fond: #17161c; --case: #211f28; --filet: #38343f; --clair: #f1ece4; --gris: #a9a3b1; --orange: #e58a5c; --bleu: #62a9d8; --milieu: #3a3743; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--fond); color: var(--clair); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 1160px; margin: 0 auto; padding: 36px 32px 56px; }
-  h1 { font-size: 31px; line-height: 1.2; font-weight: 600; margin: 0 0 10px; text-wrap: balance; }
-  h2 { font-size: 19px; font-weight: 600; margin: 44px 0 4px; }
-  p { margin: 0; max-width: 68ch; }
-  .gris { color: var(--gris); }
-  .petit { font-size: 14px; }
-  svg { display: block; fill: currentColor; }
-  .equipe { display: flex; gap: 3px; }
-
-  .parts { display: grid; grid-template-columns: max-content max-content 1fr max-content; column-gap: 18px; align-items: center; margin-top: 18px; }
-  .parts > * { height: 40px; display: flex; align-items: center; }
-  .parts .equipe { color: var(--gris); }
-  .parts .fort { font-weight: 600; }
-  .piste { position: relative; border-left: 1px solid var(--filet); border-right: 1px solid var(--filet); }
-  .piste::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1.5px dashed var(--gris); opacity: .55; }
-  .trait { position: absolute; height: 2px; background: var(--gris); }
-  .fort + .piste .trait { height: 4px; }
-  .point { position: absolute; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--clair); box-shadow: 0 0 0 2px var(--fond); }
-  .avant { background: var(--fond); border: 2px solid var(--gris); }
-  .chiffres { font-variant-numeric: tabular-nums; justify-content: flex-end; }
-  .echelle { position: relative; align-items: flex-start !important; justify-content: space-between; }
-  .echelle :nth-child(2) { position: absolute; left: 50%; transform: translateX(-50%); }
-  .legende { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; }
-  .legende span { display: inline-flex; align-items: center; gap: 8px; }
-  .legende .point { position: static; margin: 0; }
-
-  .cote { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 16px; }
-  table { border-collapse: separate; border-spacing: 2px; width: 100%; table-layout: fixed; }
-  caption { text-align: left; font-weight: 600; padding: 0 0 8px 2px; }
-  thead td { width: 30%; }
-  th { font-weight: 400; font-size: 13.5px; line-height: 1.25; text-align: left; }
-  thead th { color: var(--bleu); padding: 0 0 6px; vertical-align: bottom; }
-  thead .equipe { flex-wrap: wrap-reverse; justify-content: center; width: 28px; margin: 0 auto; }
-  tbody th span { display: block; border-left: 3px solid var(--orange); padding: 5px 0 5px 8px; }
-  tbody td { height: 44px; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; outline-offset: -2px; }
-  tbody td:hover, tbody td:focus-visible { outline: 2px solid var(--clair); }
-  td.vide { background: var(--case); }
-  .rampe { width: 220px; height: 12px; border-radius: 4px; background: linear-gradient(in oklab to right, var(--bleu), var(--milieu), var(--orange)); }
-  #bulle { position: fixed; pointer-events: none; background: var(--clair); color: var(--fond); border-radius: 6px; padding: 8px 12px; font-size: 14px; line-height: 1.4; max-width: 250px; visibility: hidden; }
-  #bulle b { display: block; font-size: 16px; }
-
-  .trois { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-  @media (max-width: 1000px) { .trois { grid-template-columns: 1fr; gap: 0; } }
+:root { --ambiance: #46425e; }
+/* Les formes du jeu, à côté du nom d'une équipe. */
+.equipe { display: inline-flex; gap: 3px; margin-right: 8px; vertical-align: -1px; color: var(--tiers); }
+.equipe svg { width: 12px; height: 12px; fill: currentColor; }
+.ecarts .equipe { width: 72px; }
+.sorte svg { width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; fill: currentColor; }
 </style>
-<main>
-  <h1 id="titre"></h1>
-  <p id="chapeau"></p>
-  <p class="gris petit" id="combien" style="margin-top:10px"></p>
+</head>
+<body>
 
-  <h2>Combats gagnés par chaque équipe, contre les cinq autres</h2>
-  <p class="gris petit legende"><span><i class="point avant"></i>avant : l'archer vise le plus proche</span><span><i class="point"></i>après : l'archer vise le plus faible</span></p>
-  <div class="parts" id="parts"></div>
-
-  <h2>Qui bat qui</h2>
-  <p class="gris petit">Chaque nombre dit combien de combats sur cent gagne l'équipe de la ligne, en orange, contre celle de la colonne, en bleu.</p>
-  <div class="cote" id="cote"></div>
-  <p class="gris petit legende" style="margin-top:12px"><span>le bleu gagne<i class="rampe"></i>l'orange gagne</span></p>
-  <p class="gris petit legende" id="sortes" style="margin-top:8px"></p>
-
-  <div class="trois">
-    <div><h2>Est-ce que ça traîne ?</h2><p id="duree"></p></div>
-    <div><h2>À voir dans le jeu</h2><p>« Cinq archers, avant » et « Cinq archers, après » rejouent le même combat avec chacune des deux règles. Avant, le mur l'emporte. Après, il perd.</p></div>
-    <div><h2>Ce que j'en pense</h2><p>La règle se comprend d'un coup d'œil, et il faut maintenant protéger ses blessés. Mais elle donne trop aux équipes pleines d'archers. Je la garderais, en baissant leur coup. Cette suite n'est pas encore essayée.</p></div>
+<header class="ouverture">
+  <canvas class="image" id="plateau" role="img" aria-label="Le plateau, en plein combat : le mur, en orange, contre cinq archers, en bleu"></canvas>
+  <div class="dire">
+    <h1 id="titre"></h1>
+    <p class="chapeau" id="chapeau"></p>
+    <div class="commandes">
+      <div class="choix" id="regle" role="group" aria-label="La règle avec laquelle ce combat se joue"><button value="après" aria-pressed="true">Nouvelle règle</button><button value="avant" aria-pressed="false">Ancienne règle</button></div>
+    </div>
   </div>
+</header>
+
+<main class="doc">
+  <dl class="ou">
+    <div class="rien"><dt class="etat valide">Validé</dt><dd>Rien pour l'instant.</dd></div>
+    <div><dt class="etat propose">Proposé</dt><dd>L'archer vise le plus faible de ceux qu'il peut toucher. Le jeu se joue déjà ainsi.</dd></div>
+    <div><dt class="etat pas-teste">Pas testé</dt><dd>Un coup d'archer moins fort, pour que cette équipe ne gagne pas à tous les coups.</dd></div>
+  </dl>
+
+  <section class="trancher">
+    <h2>Que fait-on de la nouvelle règle ?</h2>
+    <p class="pourquoi">Elle donne une raison de protéger ses blessés, mais elle avantage trop les équipes pleines d'archers.</p>
+    <div class="options">
+      <button class="option"><b>La garder, avec un coup d'archer plus faible <span class="conseil">Conseillé</span></b><span class="dit">Je cherche le bon coup, et je refais tous les combats.</span></button>
+      <button class="option"><b>La garder telle quelle</b><span class="dit" id="telle"></span></button>
+      <button class="option"><b>Revenir à l'ancienne règle</b><span class="dit" id="ancienne"></span></button>
+    </div>
+    <p class="suite">En attendant, « Cinq archers, avant » et « Cinq archers, après » rejouent ce combat dans le jeu.</p>
+  </section>
+
+  <section class="partie">
+    <div class="titre"><h2>Qui y gagne, qui y perd</h2><p>Les combats gagnés sur cent, contre les cinq autres équipes. Avant, puis après.</p></div>
+    <div><dl class="ecarts" id="ecarts"></dl></div>
+  </section>
+
+  <section class="partie">
+    <div class="titre"><h2>Qui bat qui</h2><p>Combien de combats sur cent l'équipe de la ligne gagne contre celle de la colonne.</p></div>
+    <div>
+      <div class="commandes"><div class="choix" id="quand" role="group" aria-label="La règle du tableau"><button value="après" aria-pressed="true">Nouvelle règle</button><button value="avant" aria-pressed="false">Ancienne règle</button></div></div>
+      <table class="tableau croise" id="croise"></table>
+      <p class="legende" id="sortes"></p>
+    </div>
+  </section>
+
+  <section class="partie">
+    <div class="titre"><h2>Est-ce que ça traîne ?</h2><p>Un peu plus qu'avant, sans qu'un combat s'éternise.</p></div>
+    <div><dl class="nombres" id="durees"></dl></div>
+  </section>
+
+  <section class="partie">
+    <div class="titre"><h2>Pour aller plus loin</h2><p>Le détail, pour vérifier.</p></div>
+    <div>
+      <details class="plus"><summary>Comment c'est mesuré</summary><div>
+        <p>Chaque équipe a rencontré chaque autre mille fois avec chaque règle, en changeant de côté une fois sur deux : 30 000 combats, joués par la machine avec les règles du jeu. Un écart de moins de 5 peut venir du hasard. Treize combats n'ont pas eu de gagnant, et ne comptent pour personne.</p>
+        <p>Le combat de l'ouverture est l'un d'eux, avec la graine 1. Les places, les coups et la vie sont ceux du jeu.</p></div></details>
+      <details class="plus"><summary>Ce que sait faire chaque unité</summary><div><table class="tableau">
+        <thead><tr><th>Unité</th><th class="n">Vie</th><th class="n">Coup</th><th class="n">Portée</th><th class="n">Vitesse</th></tr></thead>
+        <tbody id="unites"></tbody></table></div></details>
+    </div>
+  </section>
+
+  <p class="source">Un jeu inventé pour l'exemple. Le plateau est redessiné par la page avec les formes du jeu.</p>
 </main>
-<div id="bulle" role="status"></div>
+
+<script src="calque/document.js"></script>
 <script src="bilan.js"></script>
+<script src="combat.js"></script>
 <script>
-// Les mêmes équipes et les mêmes formes que dans le jeu.
+const { $, el } = Calque;
+
+// Les mêmes équipes, les mêmes unités et les mêmes formes que dans le jeu.
 const EQUIPES = {
-  "Le mur": ["bouclier", "bouclier", "archer", "archer"], "Cinq archers": Array(5).fill("archer"),
-  "Deux soigneurs": ["bouclier", "soigneur", "soigneur", "archer"], "Un de chaque": ["bouclier", "lame", "archer", "soigneur"],
-  "Quatre lames": Array(4).fill("lame"), "La garde": ["bouclier", "lame", "lame", "archer"],
+  'Le mur': ['bouclier', 'bouclier', 'archer', 'archer'], 'Cinq archers': Array(5).fill('archer'),
+  'Deux soigneurs': ['bouclier', 'soigneur', 'soigneur', 'archer'], 'Un de chaque': ['bouclier', 'lame', 'archer', 'soigneur'],
+  'Quatre lames': Array(4).fill('lame'), 'La garde': ['bouclier', 'lame', 'lame', 'archer'],
+};
+const UNITES = {
+  bouclier: { vie: 430, coup: 15, portee: 1.15, vitesse: 1.2 }, lame: { vie: 215, coup: 23, portee: 1.15, vitesse: 2.2 },
+  archer: { vie: 145, coup: 19, portee: 4.2, vitesse: 1.3 }, soigneur: { vie: 180, coup: 26, portee: 3.2, vitesse: 1.3 },
 };
 const FORMES = {
-  bouclier: "M1 1h12v12h-12z M4 4v6h6v-6z", lame: "M14 7L1 1L4 7L1 13z",
-  archer: "M7 0L14 7L7 14L0 7z M7 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", soigneur: "M7 0a7 7 0 1 0 0 14a7 7 0 1 0 0-14z M6 3h2v3h3v2h-3v3h-2v-3h-3v-2h3z",
+  bouclier: 'M1 1h12v12h-12z M4 4v6h6v-6z', lame: 'M14 7L1 1L4 7L1 13z',
+  archer: 'M7 0L14 7L7 14L0 7z M7 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z', soigneur: 'M7 0a7 7 0 1 0 0 14a7 7 0 1 0 0-14z M6 3h2v3h3v2h-3v3h-2v-3h-3v-2h3z',
 };
+const forme = (sorte) => `<svg viewBox="0 0 14 14" aria-hidden="true"><path fill-rule="evenodd" d="${FORMES[sorte]}"/></svg>`;
+const equipe = (nom) => `<span class="equipe">${EQUIPES[nom].map(forme).join('')}</span>`;
 
-const faire = (nom, classe, texte) => { const e = document.createElement(nom); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; };
-const ajouter = (ou, ...quoi) => (ou.append(...quoi), ou);
-function forme(sorte) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), trait = document.createElementNS(svg.namespaceURI, "path");
-  svg.setAttribute("viewBox", "0 0 14 14"); svg.setAttribute("width", 12); svg.setAttribute("height", 12); svg.setAttribute("aria-hidden", "true");
-  trait.setAttribute("d", FORMES[sorte]); trait.setAttribute("fill-rule", "evenodd");
-  return ajouter(svg, trait);
-}
-const equipe = nom => ajouter(faire("span", "equipe"), ...EQUIPES[nom].map(forme));
+/* ---------- ce que disent les nombres ---------- */
 
-// La part des combats que gagne une équipe contre une autre, et combien de temps ils durent.
-const rencontres = {};
-let joues = 0;
+const rencontres = {}, noms = Object.keys(EQUIPES), rond = Math.round;
 for (const { une, autre, regle, gagnes, secondes } of BILAN) {
   const fois = gagnes[0] + gagnes[1] + gagnes[2];
-  joues += fois;
-  rencontres[[regle, une, autre]] = { part: 100 * gagnes[0] / fois, secondes, fois };
-  rencontres[[regle, autre, une]] = { part: 100 * gagnes[1] / fois, secondes, fois };
+  rencontres[[regle, une, autre]] = { part: 100 * gagnes[0] / fois, secondes };
+  rencontres[[regle, autre, une]] = { part: 100 * gagnes[1] / fois, secondes };
 }
-const noms = Object.keys(EQUIPES);
-const moyenne = (regle, nom) => noms.filter(n => n !== nom).reduce((s, n) => s + rencontres[[regle, nom, n]].part, 0) / (noms.length - 1);
-const avant = Object.fromEntries(noms.map(n => [n, moyenne("avant", n)])), apres = Object.fromEntries(noms.map(n => [n, moyenne("après", n)]));
-const change = n => apres[n] - avant[n], rond = Math.round;
+const autres = (nom) => noms.filter((n) => n !== nom);
+const moyenne = (regle, nom) => autres(nom).reduce((s, n) => s + rencontres[[regle, nom, n]].part, 0) / (noms.length - 1);
+const avant = Object.fromEntries(noms.map((n) => [n, moyenne('avant', n)])), apres = Object.fromEntries(noms.map((n) => [n, moyenne('après', n)]));
 noms.sort((a, b) => apres[b] - apres[a]);
-const monte = noms.reduce((a, b) => change(b) > change(a) ? b : a), descend = noms.reduce((a, b) => change(b) < change(a) ? b : a);
+const ecart = (n) => apres[n] - avant[n], monte = noms.reduce((a, b) => (ecart(b) > ecart(a) ? b : a)), descend = noms.reduce((a, b) => (ecart(b) < ecart(a) ? b : a));
 
-titre.textContent = `${monte} gagnent maintenant ${rond(apres[monte])} combats sur 100, au lieu de ${rond(avant[monte])}`;
-chapeau.textContent = `C'est l'effet de la nouvelle règle : un archer vise le plus faible des ennemis à sa portée, au lieu du plus proche. ${descend} passe de ${rond(avant[descend])} à ${rond(apres[descend])}.`;
-combien.textContent = `Chaque équipe a rencontré chaque autre ${BILAN[0].gagnes.reduce((a, b) => a + b).toLocaleString("fr")} fois avec chaque règle : ${joues.toLocaleString("fr")} combats, joués par la machine avec les règles du jeu. Dans le tableau, un écart de moins de 5 peut venir du hasard.`;
+$('#titre').textContent = `${monte} gagnent maintenant ${rond(apres[monte])} combats sur 100, au lieu de ${rond(avant[monte])}`;
+$('#chapeau').textContent = `Un archer vise désormais le plus faible des ennemis à sa portée, et non plus le plus proche. ${descend}, elle, tombe de ${rond(avant[descend])} à ${rond(apres[descend])}.`;
+$('#telle').textContent = `Aucune équipe ne bat ${monte.toLowerCase()} plus de ${rond(Math.max(...autres(monte).map((n) => rencontres[['après', n, monte]].part)))} fois sur 100.`;
+$('#ancienne').textContent = `Aucune équipe ne dépasse ${rond(Math.max(...noms.map((n) => avant[n])))} sur 100, mais protéger un blessé ne sert plus à rien.`;
 
-for (const nom of noms) {
-  const fort = [monte, descend].includes(nom) ? "fort" : "", piste = faire("div", "piste");
-  const trait = faire("i", "trait"), a = faire("i", "point avant"), b = faire("i", "point");
-  trait.style.left = Math.min(avant[nom], apres[nom]) + "%"; trait.style.width = Math.abs(change(nom)) + "%";
-  a.style.left = avant[nom] + "%"; b.style.left = apres[nom] + "%";
-  parts.append(equipe(nom), faire("div", fort, nom), ajouter(piste, trait, a, b), faire("div", "chiffres " + fort, `${rond(avant[nom])} → ${rond(apres[nom])}`));
+$('#ecarts').innerHTML = noms.map((n) => `<div style="--a: ${avant[n].toFixed(1)}; --b: ${apres[n].toFixed(1)}"><dt>${equipe(n)}${n}</dt><dd><span>${rond(avant[n])} →</span> ${rond(apres[n])}</dd></div>`).join('');
+
+const croise = $('#croise');
+function tableau(regle) {
+  croise.innerHTML = `<thead><tr><th></th>${noms.map((n) => `<th scope="col">${n}</th>`).join('')}</tr></thead><tbody>${noms.map((une) => `<tr><th scope="row">${une}</th>${noms.map((autre) =>
+    (une === autre ? '<td class="vide">·</td>' : `<td style="--v: ${rond(rencontres[[regle, une, autre]].part)}" data-une="${une}" data-autre="${autre}">${rond(rencontres[[regle, une, autre]].part)}</td>`)).join('')}</tr>`).join('')}</tbody>`;
+  croise.dataset.regle = regle;
 }
-parts.append(faire("div"), faire("div"), ajouter(faire("div", "echelle gris petit"), faire("span", "", "aucun"), faire("span", "", "un sur deux"), faire("span", "", "tous")), faire("div"));
+tableau('après');
+$('#quand').addEventListener('choix', (e) => tableau(e.detail));
+croise.addEventListener('pointermove', (e) => {
+  const c = e.target.closest('td[data-une]');
+  if (!c) return Calque.bulle(null);
+  const { une, autre } = c.dataset, ici = croise.dataset.regle, la = ici === 'avant' ? 'après' : 'avant', { part, secondes } = rencontres[[ici, une, autre]];
+  Calque.bulle(`<b>${une} contre ${autre.toLowerCase()}</b><div><span>${ici === 'avant' ? 'Ancienne' : 'Nouvelle'} règle</span><i>${rond(part)} sur 100</i></div>`
+    + `<div><span>${la === 'avant' ? 'Ancienne' : 'Nouvelle'} règle</span><i>${rond(rencontres[[la, une, autre]].part)} sur 100</i></div><div><span>Durée habituelle</span><i>${rond(secondes[1])} s</i></div>`, e.clientX, e.clientY);
+});
+croise.addEventListener('pointerleave', () => Calque.bulle(null));
 
-for (const regle of ["avant", "après"]) {
-  const table = faire("table"), tete = faire("tr"), corps = faire("tbody");
-  tete.append(faire("td"));
-  for (const nom of noms) { const th = ajouter(faire("th"), equipe(nom)); th.scope = "col"; th.setAttribute("aria-label", nom); th.title = nom; tete.append(th); }
-  for (const une of noms) {
-    const ligne = faire("tr"), th = ajouter(faire("th"), faire("span", "", une));
-    th.scope = "row"; ligne.append(th);
-    for (const autre of noms) {
-      if (une === autre) { ligne.append(faire("td", "vide")); continue; }
-      const { part, secondes } = rencontres[[regle, une, autre]], force = Math.abs(part - 50) / 50, case_ = faire("td", "", rond(part));
-      case_.style.background = `color-mix(in oklab, var(${part > 50 ? "--orange" : "--bleu"}) ${100 * force}%, var(--milieu))`;
-      case_.style.color = force > .5 ? "var(--fond)" : "var(--clair)";
-      case_.tabIndex = 0;
-      const montrer = () => {
-        const autrefois = rencontres[[regle === "avant" ? "après" : "avant", une, autre]].part, cadre = case_.getBoundingClientRect();
-        bulle.replaceChildren(faire("b", "", `${rond(part)} combats sur 100`), `${une} contre ${autre.toLowerCase()}, ${regle}. ${regle === "avant" ? "Après" : "Avant"} : ${rond(autrefois)}. Le combat dure ${rond(secondes[1])} s d'ordinaire.`);
-        bulle.style.left = Math.min(Math.max(8, cadre.left + cadre.width / 2 - bulle.offsetWidth / 2), innerWidth - bulle.offsetWidth - 8) + "px";
-        bulle.style.top = (cadre.top > bulle.offsetHeight + 16 ? cadre.top - bulle.offsetHeight - 8 : cadre.bottom + 8) + "px";
-        bulle.style.visibility = "visible";
-      };
-      case_.onpointerenter = case_.onfocus = montrer;
-      case_.onpointerleave = case_.onblur = () => bulle.style.visibility = "hidden";
-      ligne.append(case_);
-    }
-    corps.append(ligne);
+const temps = (regle) => { const s = BILAN.filter((b) => b.regle === regle).map((b) => b.secondes); return [Math.min(...s.map((x) => x[1])), Math.max(...s.map((x) => x[1])), Math.max(...s.map((x) => x[2]))].map(rond); };
+const [court, long, bout] = temps('après'), [court0, long0, bout0] = temps('avant');
+$('#durees').innerHTML = [[`de ${court} à ${long} s`, `un combat ordinaire, selon la rencontre. Avant : de ${court0} à ${long0} s.`], [`${bout} s`, `ce que dépasse un combat sur dix, dans la rencontre la plus lente. Avant : ${bout0} s.`]]
+  .map(([dd, dt]) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`).join('');
+
+$('#sortes').innerHTML = 'Au survol, une case donne aussi la durée du combat.';
+$('#unites').innerHTML = Object.entries(UNITES).map(([sorte, u]) => `<tr><td class="sorte">${forme(sorte)}${sorte[0].toUpperCase()}${sorte.slice(1)}</td><td class="n">${u.vie}</td><td class="n">${u.coup}</td><td class="n">${String(u.portee).replace('.', ',')}</td><td class="n">${String(u.vitesse).replace('.', ',')}</td></tr>`).join('');
+
+/* ---------- l'ouverture : le combat, rejoué coup par coup ---------- */
+
+const PAS = 30, IMAGES = 5, ORANGE = '#e58a5c', BLEU = '#62a9d8', CLAIR = '#f1ece4', VIE = '#7cc47f';
+let regle = 'après', ou = 5.4;
+$('#regle').addEventListener('choix', (e) => { regle = e.detail; ou = 0; scene.redessine(); });
+
+/* Où est chacun, et ce qu'il lui reste de vie, à ce moment du combat. */
+function moment(combat, secondes) {
+  const image = Math.min(combat.places.length - 1, secondes * IMAGES), i = Math.floor(image), part = image - i;
+  const la = combat.places[i], puis = combat.places[Math.min(combat.places.length - 1, i + 1)];
+  const unites = combat.unites.map((sorte, n) => ({
+    sorte, bleue: n >= combat.a_droite, vie: UNITES[sorte].vie, tombe: 0,
+    x: (la[2 * n] + (puis[2 * n] - la[2 * n]) * part) / 100, y: (la[2 * n + 1] + (puis[2 * n + 1] - la[2 * n + 1]) * part) / 100,
+  }));
+  const coups = [];
+  for (const [pas, de, vers, force] of combat.coups) {
+    const age = secondes - pas / PAS;
+    if (age < 0) break;
+    const u = unites[vers];
+    if (u.vie > 0 && u.vie <= force) u.tombe = pas / PAS;
+    u.vie = Math.min(UNITES[u.sorte].vie, Math.max(0, u.vie - force));
+    if (age < .8) coups.push({ de: unites[de], vers: u, force, age });
   }
-  cote.append(ajouter(table, faire("caption", "", regle[0].toUpperCase() + regle.slice(1)), ajouter(faire("thead"), tete), corps));
+  return { unites, coups };
 }
-for (const sorte in FORMES) sortes.append(ajouter(faire("span"), forme(sorte), sorte));
 
-const temps = regle => { const s = BILAN.filter(b => b.regle === regle).map(b => b.secondes); return { court: rond(Math.min(...s.map(x => x[1]))), long: rond(Math.max(...s.map(x => x[1]))), bout: rond(Math.max(...s.map(x => x[2]))) }; };
-const t = temps("après"), u = temps("avant");
-duree.textContent = `D'une rencontre à l'autre, un combat dure d'ordinaire de ${t.court} à ${t.long} secondes. Avec l'ancienne règle : de ${u.court} à ${u.long}. Dans la rencontre la plus lente, un combat sur dix dépasse ${t.bout} secondes.`;
+function trace(c, u, r) {
+  const sens = u.bleue ? -1 : 1;
+  c.beginPath();
+  if (u.sorte === 'bouclier') c.rect(-r, -r, 2 * r, 2 * r);
+  else if (u.sorte === 'archer') { c.moveTo(0, -1.2 * r); c.lineTo(r, 0); c.lineTo(0, 1.2 * r); c.lineTo(-r, 0); }
+  else if (u.sorte === 'lame') { c.moveTo(1.25 * r * sens, 0); c.lineTo(-r * sens, -r); c.lineTo(-.45 * r * sens, 0); c.lineTo(-r * sens, r); }
+  else c.arc(0, 0, r, 0, 7);
+  c.closePath();
+}
+
+const scene = Calque.anime($('#plateau'), (c, L, H, t, d) => {
+  const combat = COMBAT.find((x) => x.regle === regle), fin = combat.pas / PAS;
+  ou = ou > fin + 2.6 ? 0 : ou + d;
+  const { unites, coups } = moment(combat, Math.min(ou, fin)), cote = Math.min(L * .86 / 9, H * .62 / 5);
+  c.clearRect(0, 0, L, H);
+  c.save();
+  c.translate((L - 9 * cote) / 2, H * .055);
+
+  // Le plateau, dont les cases se perdent dans le noir quand on en sort.
+  for (let x = -7; x < 16; x++) for (let y = -1; y < 9; y++) {
+    const loin = Math.max(0, -x, x - 8) + Math.max(0, -y, y - 4);
+    c.globalAlpha = loin ? .3 / (loin + .6) : 1;
+    c.fillStyle = (x + y) & 1 ? '#25232d' : '#211f28';
+    c.beginPath(); c.roundRect(x * cote + 1.5, y * cote + 1.5, cote - 3, cote - 3, 3); c.fill();
+  }
+  c.globalAlpha = 1;
+
+  // Une lueur suit chaque équipe.
+  c.globalCompositeOperation = 'lighter';
+  for (const bleue of [false, true]) {
+    const vives = unites.filter((u) => u.bleue === bleue && u.vie > 0);
+    if (!vives.length) continue;
+    const x = vives.reduce((s, u) => s + u.x, 0) / vives.length * cote, y = vives.reduce((s, u) => s + u.y, 0) / vives.length * cote;
+    const lueur = c.createRadialGradient(x, y, 0, x, y, 3.6 * cote);
+    lueur.addColorStop(0, `${bleue ? BLEU : ORANGE}33`); lueur.addColorStop(1, `${bleue ? BLEU : ORANGE}00`);
+    c.fillStyle = lueur; c.fillRect(-8 * cote, -2 * cote, 26 * cote, 12 * cote);
+  }
+  c.globalCompositeOperation = 'source-over';
+
+  // Ceux qui sont tombés.
+  for (const u of unites) if (!u.vie) {
+    const age = Math.min(ou, fin) - u.tombe, r = .12 * cote;
+    c.strokeStyle = u.bleue ? BLEU : ORANGE; c.lineWidth = .4 * r; c.lineCap = 'round'; c.globalAlpha = .42;
+    c.beginPath();
+    for (const s of [-1, 1]) { c.moveTo(u.x * cote - r, u.y * cote - s * r); c.lineTo(u.x * cote + r, u.y * cote + s * r); }
+    c.stroke();
+    if (age < .5) { c.globalAlpha = .7 * (1 - age / .5); c.lineWidth = 2; c.beginPath(); c.arc(u.x * cote, u.y * cote, (.25 + age * 1.3) * cote, 0, 7); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+
+  // Les flèches et les coups, avec leur lumière.
+  c.globalCompositeOperation = 'lighter';
+  for (const { de, vers, force, age } of coups) if (age < .35) {
+    const p = age / .35, a = p * .6, b = Math.min(1, p * 1.8), x = (k) => (de.x + (vers.x - de.x) * k) * cote, y = (k) => (de.y + (vers.y - de.y) * k) * cote;
+    c.strokeStyle = force < 0 ? VIE : de.bleue ? BLEU : ORANGE; c.lineCap = 'round';
+    for (const [large, fort] of [[.2, .1], [.1, .24], [.035, 1]]) { c.globalAlpha = fort * (1 - p); c.lineWidth = large * cote; c.beginPath(); c.moveTo(x(a), y(a)); c.lineTo(x(b), y(b)); c.stroke(); }
+  }
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+
+  for (const u of unites) if (u.vie) {
+    const r = .27 * cote, touche = Math.max(0, ...coups.filter((k) => k.vers === u && k.force > 0).map((k) => 1 - k.age / .18));
+    c.save();
+    c.translate(u.x * cote, u.y * cote);
+    c.fillStyle = 'rgb(0 0 0 / .34)'; c.beginPath(); c.ellipse(0, 1.05 * r, .95 * r, .5 * r, 0, 0, 7); c.fill();
+    trace(c, u, r);
+    c.fillStyle = u.bleue ? BLEU : ORANGE; c.fill();
+    if (touche) { c.globalAlpha = .75 * touche; c.fillStyle = '#fff'; c.fill(); c.globalAlpha = 1; }
+    c.fillStyle = 'rgb(20 16 26 / .42)';
+    if (u.sorte === 'bouclier') c.fillRect(-r / 2, -r / 2, r, r); else if (u.sorte === 'archer') { c.beginPath(); c.arc(0, 0, .32 * r, 0, 7); c.fill(); }
+    c.fillStyle = 'rgb(0 0 0 / .5)'; c.fillRect(-r, -1.75 * r, 2 * r, Math.max(3, .05 * cote));
+    c.fillStyle = VIE; c.fillRect(-r, -1.75 * r, 2 * r * u.vie / UNITES[u.sorte].vie, Math.max(3, .05 * cote));
+    c.restore();
+  }
+
+  c.textAlign = 'center';
+  for (const { vers, force, age } of coups) {
+    const p = age / .8, fort = Math.abs(force) > 1.3 * UNITES.archer.coup;
+    c.globalAlpha = 1 - p * p; c.fillStyle = force < 0 ? VIE : CLAIR;
+    c.font = `600 ${Math.round(cote * (fort ? .27 : .19))}px Geist, sans-serif`;
+    c.fillText(`${force < 0 ? '+' : ''}${rond(Math.abs(force))}`, vers.x * cote, (vers.y - .42 - .35 * p) * cote);
+  }
+  c.restore();
+
+  const mots = ou < fin ? `${combat.gauche} contre ${combat.droite.toLowerCase()}, à ${Math.floor(ou)} s` : combat.gagnant ? `${combat.droite} l'emportent` : `${combat.gauche} l'emporte`;
+  c.globalAlpha = .82; c.fillStyle = '#fff'; c.textAlign = 'left'; c.font = '500 13px Geist, sans-serif';
+  c.fillText(mots, 22, 32);
+  c.globalAlpha = 1;
+});
 </script>
+</body>
 </html>
