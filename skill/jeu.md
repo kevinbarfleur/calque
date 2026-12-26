@@ -70,7 +70,7 @@ Le script ne fait rien quand le jeu est lancé sans Calque : il peut rester dans
 Calque.dire("manche 5, combat 2, graine 7, à 14 s")
 ```
 
-L'avis se termine alors par « Le jeu disait « manche 5, combat 2, graine 7, à 14 s » », et chaque photo porte les mots du moment où elle a été prise. Mets-y ce qu'il te faut pour retrouver la même image : la situation, la graine, le temps, l'équipe.
+Sa note dit alors où la personne en était en l'écrivant, « Le jeu disait « manche 5, combat 2, graine 7, à 14 s » », et chaque photo porte les mots du moment où elle a été prise. Mets-y ce qu'il te faut pour retrouver la même image : la situation, la graine, le temps, l'équipe.
 
 **Un jeu où l'on se promène**, en 2D ou en 3D, n'a rien à écrire. Calque trouve le personnage (le `CharacterBody2D` ou `CharacterBody3D` qui porte la caméra ; sinon, `Calque.suivre(noeud)`), le montre sur la vue `carte`, et l'y emmène quand on choisit un lieu. Il faut que la carte et le jeu comptent pareil : voir `repere` dans [depot.md](depot.md). Vers un lieu qui n'existe pas encore dans le jeu, le personnage reste où il est, et le jeu l'écrit à l'écran.
 
@@ -90,7 +90,7 @@ En C#, le même script s'appelle ainsi : `GetNode("/root/Calque").Call("dire", "
 - Ctrl + Tab, Ctrl + P et Maj + Échap appartiennent à Calque : changer de vue, prendre une photo, rendre le clavier.
 - Si le jeu prend la souris, Échap la rend au lieu de quitter, et un clic la reprend. Il ne la rend pas de lui-même quand la fenêtre perd le clavier : Ctrl + Tab ramène au jeu, qui doit la retrouver sans clic.
 - Une ouverture de plus de deux secondes montre qu'elle avance.
-- Calque affiche les images par seconde à côté du jeu, et les joint à l'avis.
+- Calque affiche les images par seconde à côté du jeu, et les joint à la note.
 
 ## L'essayer sans ouvrir de fenêtre
 

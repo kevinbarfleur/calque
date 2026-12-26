@@ -137,3 +137,5 @@ Pour ce qui ne s'ouvre pas dans Calque : un outil, ou un jeu fait avec un autre 
 `--notes` te donne tout ça en clair : tu n'as pas à le chercher.
 
 `livrables/dossiers.json` retient les dossiers de la liste. Il ne se change que par `--ranger`, ou à la souris dans Calque.
+
+Si les conversations ont une adresse, `livrables/fils.json` peut la donner, `{ "Règles": "https://…" }` : un bouton à côté du nom du fil l'ouvre alors dans le navigateur.

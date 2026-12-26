@@ -1,4 +1,4 @@
-/* Le style des documents de Calque, numéro 1.
+/* Le style des documents de Calque, numéro 2.
 
    Ce fichier appartient à Calque, qui le remet à jour dans chaque document qu'il montre : une correction faite ici,
    dans un dépôt, disparaîtrait. Ce qui est propre à une page va dans sa propre balise <style>.
@@ -158,6 +158,8 @@ svg.i.plein { fill: currentColor; stroke: none; }
 .option .dit { grid-column: 2; margin-top: 3px; font-size: 13px; line-height: 19px; color: var(--second); text-wrap: pretty; }
 .option[aria-pressed=true]::after { box-shadow: inset 0 0 0 2px var(--fort); }
 .option[aria-pressed=true] .rond { box-shadow: inset 0 0 0 5px var(--fort); }
+.options[data-plusieurs] .option[aria-pressed=true] .rond { display: grid; place-items: center; background: var(--fort); box-shadow: none; }
+.options[data-plusieurs] .option[aria-pressed=true] .rond::after { content: ''; width: 12px; height: 12px; background: var(--sur-fort); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E") center / contain no-repeat; }
 .option > .image { grid-column: 1 / -1; position: relative; display: block; width: calc(100% + 30px); max-width: none; height: 132px; margin: -14px -16px 14px -14px; border-radius: 10px 10px 0 0; object-fit: cover; overflow: hidden; background: var(--nuit); }
 .conseil { padding: 1px 7px; border-radius: 99px; background: var(--plaque); font-size: 11px; line-height: 16px; font-weight: 500; color: var(--second); }
 .avec-son { position: relative; display: grid; }              /* une réponse qui s'écoute : son bouton est posé dessus */
@@ -240,6 +242,14 @@ select.champ option { background: var(--carte); color: var(--texte); }
 .a-juger > li > .juge { margin-left: auto; }
 .a-juger b { display: block; font-size: 14px; line-height: 19px; }
 .a-juger i { display: block; font-style: normal; font-size: 13px; line-height: 18px; color: var(--second); text-wrap: pretty; }
+/* des images à juger : les deux boutons se rangent à droite de leurs mots, sans toucher au nom */
+.a-juger :is(.galerie, .portraits) > :has(> .juge) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; }
+.a-juger :is(.galerie, .portraits) > * > :is(.vignette, .portrait) { grid-area: 1 / 1 / auto / -1; }
+.a-juger :is(.galerie, .portraits) > * > .juge { grid-area: 1 / 2; align-self: end; }
+.a-juger :is(.galerie, .portraits) > * > :is(.vignette, .portrait) > :is(i, b:last-child) { min-height: 32px; padding-right: 68px; }
+[data-tout] { justify-self: start; }
+.a-juger + [data-tout] { margin-top: 14px; }
+.partie > .a-juger + [data-tout], .partie > .a-juger ~ .suite { margin-top: -6px; }
 
 /* écouter : le bouton, le temps qui passe, et où on en est */
 .lecteur { display: flex; align-items: center; gap: 14px; }
@@ -458,7 +468,12 @@ dialog.grand .bas b { color: var(--texte); }
 .fiche .dit { margin: 8px 0 20px; font-size: 15px; line-height: 23px; color: var(--second); text-wrap: pretty; }
 .fiche .faits { padding-top: 16px; border-top: 1px solid var(--fil); }
 .fiche .bas { margin-top: auto; padding-top: 20px; }
-.fiche .bas > span:first-child { margin-right: auto; display: flex; gap: 14px; font-size: 13px; line-height: 18px; }
+.fiche .bas > span:first-child { margin-right: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; line-height: 18px; }
+/* juger depuis la fiche : il y a la place de dire les deux mots */
+.fiche .juge { gap: 6px; }
+.fiche .juge button { width: auto; height: 32px; padding: 0 12px 0 9px; border-radius: 7px; display: flex; align-items: center; gap: 6px; background: var(--plaque); font-size: 13px; line-height: 18px; font-weight: 500; color: var(--texte); white-space: nowrap; }
+.fiche .juge button::after { content: attr(title); }
+.fiche .juge button:hover { background: var(--plaque-survol); }
 .fiche .fermer { position: absolute; right: 14px; top: 14px; }
 
 /* ---------- la place : Calque ouvre une page à 852 points de large, et à 1280 environ en plein écran ---------- */
