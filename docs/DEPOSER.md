@@ -48,6 +48,7 @@ Kévin a demandé des dossiers le 26 décembre : la liste devenait « le bordel 
 
 | `dossier` | Ce qu'on y range |
 |---|---|
+| `Jeu` | Le jeu entier : son exécutable, ce qui le présente |
 | `Lieux` | Aubépine, les autres biomes, les scènes repères |
 | `Personnages` | Les gens d'Aubépine, les compagnons, le laboratoire |
 | `Créatures` | Le bestiaire, les ennemis et les boss. Un sujet par biome : « Les créatures du Port » |

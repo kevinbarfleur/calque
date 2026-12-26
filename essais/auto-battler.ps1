@@ -139,7 +139,7 @@ Verifier 'la page dit que sa réponse est notée' ([bool](Dans-La-Page "C’est 
 Verifier "la réponse s'écrit dans la note" ([bool](Trouver "Retirer ta réponse : $question"))
 # Elle se ravise dans la note : la page l'apprend aussi. Puis elle y revient.
 Cliquer "Retirer ta réponse : $question"
-Verifier "retirée de la note, elle s'efface de la page" ([bool](Dans-La-Page "Ta réponse s’enregistrera" 'Text' 10))
+Verifier "retirée de la note, elle s'efface de la page" ([bool](Dans-La-Page 'En attendant' 'Text' 10))
 Cliquer-Dans-La-Page $reponse
 Verifier 'touchée de nouveau, elle revient' ([bool](Trouver "Retirer ta réponse : $question"))
 Cliquer 'Fiche' 'RadioButton'; Start-Sleep 1; Photo 'fiche'
@@ -208,7 +208,7 @@ foreach ($ton in 'clair', 'sombre') {
 
 # --- La suite de l'agent repart sans réponse. Puis le style change : la page déjà livrée le prend à la réouverture
 Cliquer $sujet 'ListItem'; Start-Sleep 1; Cliquer 'Page' 'RadioButton'
-Verifier 'un nouveau dépôt repose la question' ([bool](Dans-La-Page "Ta réponse s’enregistrera" 'Text')); Photo 'suite'
+Verifier 'un nouveau dépôt repose la question' ([bool](Dans-La-Page 'En attendant' 'Text')); Photo 'suite'
 $calque.CloseMainWindow() | Out-Null
 Verifier 'Calque se ferme' ($calque.WaitForExit(8000))
 if (-not $calque.HasExited) { $calque.Kill() }

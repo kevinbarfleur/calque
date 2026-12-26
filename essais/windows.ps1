@@ -123,11 +123,14 @@ Verifier "un sujet s'y glisse à la souris" ([bool](Attendre { (Dedans 'Lieux') 
 Clic-Droit 'La chanson' 'ListItem'; Photo 'menu'
 Cliquer 'Archiver'
 Verifier "un autre s'archive par son menu" ([bool](Attendre { (Rangement).archives.chanson } 3) -and (Trouver 'Archives'))
+# Le menu se suit aussi aux flèches. Sa première ligne renomme.
+Clic-Droit 'Lieux' 'ListItem'; Taper '{DOWN}'; Start-Sleep 1; Photo 'menu-au-clavier'; Taper '{ENTER}'; Start-Sleep 1; Taper 'Les lieux{ENTER}'
+Verifier 'un dossier se renomme au clavier, depuis son menu' ([bool](Attendre { (Rangement).dossiers.nom -contains 'Les lieux' } 3))
 # Puis un agent range à son tour, sans ouvrir de fenêtre : la liste le suit.
 $dit = & $Programme --livrables $livrables --ranger 'La chanson' --dossier 'Musiques' | Out-String
 Verifier 'un agent range par une commande' ([bool](Trouver 'Musiques') -and (Dedans 'Musiques') -contains 'chanson') $dit.Trim()
 $dit = & $Programme --livrables $livrables --rangement | Out-String
-Verifier 'et lit la liste comme la personne la voit' ($dit -match '(?s)« Lieux »\s+- La cabane .*« Musiques »\s+- La chanson ') "`n$dit"
+Verifier 'et lit la liste comme la personne la voit' ($dit -match '(?s)« Les lieux »\s+- La cabane .*« Musiques »\s+- La chanson ') "`n$dit"
 Start-Sleep 1; Photo 'liste-rangee'; Noms 'noms-liste.txt'
 Cliquer 'La cabane' 'ListItem'; Start-Sleep 1
 Verifier 'la page se cache quand on la quitte' (-not (Page))

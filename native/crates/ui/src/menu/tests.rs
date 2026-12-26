@@ -11,8 +11,8 @@ use crate::tokens::space;
 use crate::{Button, Scheme};
 use gpui_kit::{
     AppContext as _, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _, TestAppContext, Window,
-    div, point, px,
+    Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _, TestAppContext,
+    VisualTestContext, Window, div, point, px,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -256,6 +256,41 @@ fn the_menu_hangs_from_its_trigger_and_names_every_entry(cx: &mut TestAppContext
     // A pointer opened it, so the checked entry is highlighted, without a ring.
     assert_eq!(highlighted(&tree), [item("compact")]);
     assert!(!tree.expect(&item("compact")).states.focus_visible);
+}
+
+/// The entries were drawn, but nothing told the platform they were there.
+#[gpui_kit::test]
+fn a_screen_reader_hears_the_menu_and_each_entry(cx: &mut TestAppContext) {
+    let (mut ui, _) = mount(cx);
+    let window = ui.window();
+    VisualTestContext::from_window(window, ui.cx()).simulate_accessibility_activation();
+    open(&mut ui);
+    ui.frame();
+    let json = ui
+        .cx()
+        .update_window(window, |_, window, _| window.debug_a11y_tree_json())
+        .unwrap()
+        .expect("accessibility is active");
+    let tree: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let heard = |role: &str| {
+        let mut names: Vec<&str> = tree["nodes"]
+            .as_object()
+            .unwrap()
+            .values()
+            .map(|node| &node["aria"])
+            .filter(|aria| aria["role"] == role)
+            .filter_map(|aria| aria["label"].as_str())
+            .collect();
+        names.sort_unstable();
+        names
+    };
+    assert_eq!(heard("Menu"), ["Demo"]);
+    assert_eq!(
+        heard("MenuItem"),
+        [
+            "Archive", "Compact", "Delete", "Move to", "Open", "Rename", "Roomy"
+        ]
+    );
 }
 
 #[gpui_kit::test]

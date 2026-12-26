@@ -108,7 +108,7 @@ use gpui_kit::{
     AnyElement, App, ClickEvent, Div, ElementId, Entity, FocusHandle, InteractiveElement as _,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
     Point, RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, actions, div, linear_color_stop, linear_gradient, px,
+    Window, accesskit, actions, div, linear_color_stop, linear_gradient, px,
 };
 use model::{Entry, Row, Step, Typed};
 use std::cell::Cell;
@@ -938,6 +938,9 @@ impl Draw {
         if !self.live {
             return level.into_any_element();
         }
+        let level = level
+            .role(accesskit::Role::Menu)
+            .aria_label(node.label.clone());
         if index > 0 {
             return level.automation(node).into_any_element();
         }
@@ -1326,6 +1329,18 @@ impl Draw {
             .checked(checked)
             .expanded(expanded)
             .disabled(!enabled);
+        // The keyboard stays on the root; a screen reader follows the highlight.
+        let row = row
+            .role(accesskit::Role::MenuItem)
+            .aria_label(entry.title().clone())
+            .when_some(caption.clone(), |row, caption| {
+                row.aria_description(caption)
+            })
+            .when(checked, |row| row.aria_toggled(accesskit::Toggled::True))
+            .when(matches!(entry, Entry::Submenu(_)), |row| {
+                row.aria_expanded(expanded)
+            })
+            .when(highlighted, |row| row.aria_active_descendant());
         node.description = caption;
         node.command = command;
         if !enabled {

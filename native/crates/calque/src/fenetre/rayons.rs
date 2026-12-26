@@ -82,11 +82,18 @@ pub(super) enum Nommage {
     Renomme(String),
 }
 
-/// La ligne dont le menu est ouvert.
+/// La ligne qu'un menu change.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Vise {
     Sujet(String),
     Rayon(String),
+}
+
+/// Le menu ouvert, et ce qui l'a ouvert : la ligne, ou son bouton « … ». Le clavier vient de là, et y retourne.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct MenuDeLigne {
+    vise: Vise,
+    par: SharedString,
 }
 
 /// L'icône d'un dossier, sur sa tuile.
@@ -318,8 +325,9 @@ impl Fenetre {
         vise: Vise,
         cx: &mut Context<Self>,
     ) -> IconButton {
+        let id = SharedString::from(format!("{ligne}.menu"));
         IconButton::new(
-            format!("{ligne}.menu"),
+            id.clone(),
             IconName::Ellipsis,
             match vise {
                 Vise::Sujet(_) => format!("Ranger « {nom} »"),
@@ -328,33 +336,40 @@ impl Fenetre {
         )
         .size(ControlSize::Small)
         .on_click(cx.listener(move |this, clic: &ClickEvent, _, cx| {
-            this.ouvrir_le_menu(vise.clone(), clic.position().y, cx);
+            this.ouvrir_le_menu(vise.clone(), id.clone(), clic.position().y, cx);
         }))
     }
 
     /// La ligne, avec son menu au clic droit.
     pub(super) fn avec_menu(
         &self,
-        id: &str,
+        id: &SharedString,
         vise: Vise,
         ligne: impl IntoElement,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let par = id.clone();
         div()
             .id(SharedString::from(format!("{id}.zone")))
             .on_mouse_down(
                 gpui_kit::MouseButton::Right,
                 cx.listener(move |this, clic: &gpui_kit::MouseDownEvent, _, cx| {
-                    this.ouvrir_le_menu(vise.clone(), clic.position.y, cx);
+                    this.ouvrir_le_menu(vise.clone(), par.clone(), clic.position.y, cx);
                 }),
             )
             .child(ligne)
             .into_any_element()
     }
 
-    fn ouvrir_le_menu(&mut self, vise: Vise, hauteur: Pixels, cx: &mut Context<Self>) {
+    fn ouvrir_le_menu(
+        &mut self,
+        vise: Vise,
+        par: SharedString,
+        hauteur: Pixels,
+        cx: &mut Context<Self>,
+    ) {
         self.ancre_du_menu.point(point(MENU.0, hauteur));
-        self.menu_de_la_liste = Some(vise);
+        self.menu_de_la_liste = Some(MenuDeLigne { vise, par });
         cx.notify();
     }
 
@@ -377,17 +392,19 @@ impl Fenetre {
                     cx.notify();
                 });
             });
-        let contenu = match &self.menu_de_la_liste {
-            Some(Vise::Sujet(cle)) => (biblio.sujet(cle)).map(|sujet| {
+        let Some(MenuDeLigne { vise, par }) = &self.menu_de_la_liste else {
+            return menu;
+        };
+        let contenu = match vise {
+            Vise::Sujet(cle) => (biblio.sujet(cle)).map(|sujet| {
                 let ou = biblio.rayon_de(sujet).map(cle_du_rayon);
                 (sujet.nom.clone(), menu_d_un_sujet(cle, ou, rayons, cx))
             }),
-            Some(Vise::Rayon(cle)) => (rayons.iter().find(|rayon| rayon.cle() == *cle))
+            Vise::Rayon(cle) => (rayons.iter().find(|rayon| rayon.cle() == *cle))
                 .map(|rayon| (rayon.nom.to_string(), menu_d_un_rayon(rayon, cx))),
-            None => None,
         };
         match contenu {
-            Some((nom, entrees)) => menu.content("liste.menu", nom, entrees),
+            Some((nom, entrees)) => (menu.trigger(par.clone())).content("liste.menu", nom, entrees),
             None => menu,
         }
     }

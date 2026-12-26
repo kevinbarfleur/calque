@@ -4,6 +4,8 @@ L'application Windows où l'on essaie ce que ses agents livrent, et où on leur 
 
 Un agent range son travail dans un dossier, et Calque le montre dans sa fenêtre : un niveau s'y joue, un document s'y lit et s'y tranche, un dessin s'y regarde de près, un film et une musique s'y passent. À gauche, les sujets, rangés en dossiers. En haut, un bouton par vue du même sujet : du jeu à sa carte, de la carte aux nombres. À droite, une note, qui s'enregistre pendant qu'on l'écrit et reste accrochée à ce qu'on regarde. Quand on a fini, on dit à son agent de la lire.
 
+![À gauche, les sujets rangés en dossiers. Au centre, un document à lire et à trancher. À droite, ce qui a changé et la note.](docs/calque.png)
+
 C'est une vraie application, en Rust avec GPUI, dans un seul fichier. Elle n'a ni compte ni serveur, et ne demande pas internet.
 
 ## S'en servir

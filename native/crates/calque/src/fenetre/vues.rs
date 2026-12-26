@@ -26,6 +26,10 @@ use ui::{
 /// La plus grande largeur d'une fiche : au-delà, les lignes se lisent mal.
 const LARGEUR_DE_LECTURE: f32 = 800.;
 
+/// La plus grande hauteur des boutons d'une vue : quatre rangées, et le haut de la cinquième, qui dit
+/// que la suite défile.
+const HAUTEUR_DU_CHOIX: f32 = 148.;
+
 impl Fenetre {
     /// La vue choisie du sujet ouvert.
     pub(super) fn vue(
@@ -68,7 +72,7 @@ impl Fenetre {
             .into_any_element()
     }
 
-    /// Les éléments de la vue, quand il y en a plusieurs : une rangée de boutons.
+    /// Les éléments de la vue, quand il y en a plusieurs : un bouton chacun, avec son nom en entier.
     fn choix(&self, vue: VueMontree, rang: usize, cx: &mut Context<Self>) -> AnyElement {
         let couleurs = cx.theme().colors;
         let genre = vue.genre;
@@ -76,13 +80,15 @@ impl Fenetre {
             .id("choix")
             .flex_none()
             .w_full()
+            .max_h(px(HAUTEUR_DU_CHOIX))
             .flex()
+            .flex_wrap()
             .gap(space::XS)
             .px(space::LG)
             .py(space::SM)
             .border_b_1()
             .border_color(couleurs.hairline())
-            .overflow_x_scroll()
+            .overflow_y_scroll()
             .children((0..vue.elements.len()).map(|index| {
                 Pill::new(format!("choix.{index}"), vue.nom_de_l_element(index))
                     .selected(index == rang)

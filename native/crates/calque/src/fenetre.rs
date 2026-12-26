@@ -43,7 +43,7 @@ use live::Hotkey;
 use mode_d_emploi::Chapitre;
 use note::Place;
 use planche::{Glisse, Regard};
-use rayons::{Nommage, Vise};
+use rayons::{MenuDeLigne, Nommage};
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -169,7 +169,7 @@ pub struct Fenetre {
     nom_du_rayon: Entity<InputState>,
     nom_refuse: Option<SharedString>,
     /// La ligne de la liste dont le menu est ouvert, et où il s'ouvre.
-    menu_de_la_liste: Option<Vise>,
+    menu_de_la_liste: Option<MenuDeLigne>,
     ancre_du_menu: Anchor,
     /// Pourquoi le dernier rangement n'a pas été gardé.
     rangement_rate: Option<SharedString>,
