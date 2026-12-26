@@ -138,18 +138,19 @@ $exe = Get-ChildItem "$range\*\jeu\MonJeu.exe" | Select-Object -First 1
 $noms = if ($exe) { @(fsutil hardlink list $exe.FullName).Count }
 Verifier "le même programme livré deux fois n'est gardé qu'une fois" ($noms -eq 2) "$noms noms pour un fichier"
 
-# --- Le jeu sans l'exporter, avec l'éditeur de Godot
+# --- Le jeu sans l'exporter, avec un éditeur de Godot : le plus ancien dont Calque ouvre les jeux
+$ancien = 'Godot_v4.4-stable_win64.exe'
 $chantier = New-Item -ItemType Directory -Force "$env:TEMP\chantier"
 Ecrire "$chantier\depot.json" ('{ "sujet": "Le chantier", "fil": "Tools", "vues": [ { "vue": "jouer", "programme": "EDITEUR", "projet": "PROJET", "arguments": [PILOTE, "--combat", "2"] } ] }'.
-    Replace('EDITEUR', "$Godot\Godot_v4.8-stable_win64.exe".Replace('\', '/')).Replace('PROJET', $projet.Replace('\', '/')).Replace('PILOTE', $pilote))
+    Replace('EDITEUR', "$Godot\$ancien".Replace('\', '/')).Replace('PROJET', $projet.Replace('\', '/')).Replace('PILOTE', $pilote))
 $dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer `"`$TEMP/chantier`""
 Verifier 'un projet se dépose sans export' ($dit -match 'Déposé : ') "`n$dit"
 if (Trouver 'Le chantier' '' 10) {
     Cliquer 'Le chantier'; Start-Sleep 1; Cliquer 'Jouer' 'Button'
-    $jeu = Le-Jeu 'Godot_v4.8-stable_win64.exe'
+    $jeu = Le-Jeu $ancien
     $vue = if ($jeu) { LaisserLaPlace $jeu; Sa-Fenetre $jeu }
     Start-Sleep 5; Photo 'sans-export'
-    Verifier 'et se joue dans la fenêtre' ($vue -and [Win]::GetWindow($vue, 4) -eq $fenetre -and (DansLaFenetre $vue)) $(if ($jeu) { $jeu.CommandLine })
+    Verifier 'et se joue dans la fenêtre, avec Godot 4.4' ($vue -and [Win]::GetWindow($vue, 4) -eq $fenetre -and (DansLaFenetre $vue)) $(if ($jeu) { $jeu.CommandLine })
 }
 
 # --- La photo d'une page, comme depot.md le dit

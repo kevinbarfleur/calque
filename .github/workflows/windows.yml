@@ -95,15 +95,18 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: godot
-          key: godot-4.8-avec-modele
+          key: godot-4.8-avec-modele-et-4.4
       - name: Aller chercher Godot
         shell: pwsh
         run: |
-          $source = "https://github.com/godotengine/godot/releases/download/4.8-stable"
+          $source = "https://github.com/godotengine/godot/releases/download"
           if (-not (Test-Path godot/modele.exe)) {
-            Invoke-WebRequest "$source/$env:GODOT.exe.zip" -OutFile godot.zip
-            Expand-Archive godot.zip godot
-            python essais/modele.py "$source/Godot_v4.8-stable_export_templates.tpz" templates/windows_release_x86_64.exe godot/modele.exe
+            # La version des niveaux, et la plus ancienne dont Calque ouvre les jeux.
+            foreach ($version in '4.8', '4.4') {
+              Invoke-WebRequest "$source/$version-stable/Godot_v$version-stable_win64.exe.zip" -OutFile godot.zip
+              Expand-Archive godot.zip godot
+            }
+            python essais/modele.py "$source/4.8-stable/Godot_v4.8-stable_export_templates.tpz" templates/windows_release_x86_64.exe godot/modele.exe
           }
       # Le niveau d'essai est exporté comme ceux des fils : un programme, et ses données à côté.
       - if: matrix.essai == 'windows'
