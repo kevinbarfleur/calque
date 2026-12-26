@@ -14,7 +14,7 @@
 //!
 //! # Who hears it
 //!
-//! [`Launch::audible`] is Kévin's own launch. Anything a tool or an agent
+//! [`Launch::audible`] is the player's own launch. Anything a tool or an agent
 //! launches is silent (`--audio-driver Dummy`): his rule, kept in
 //! `the-last-guest`'s `CLAUDE.md`.
 //!

@@ -45,6 +45,11 @@ pub fn pour_un_nom(quand: Timestamp) -> String {
         .to_string()
 }
 
+/// Le nom daté d'un dépôt : à la minute, comme ceux que les agents écrivent.
+pub fn pour_un_depot(quand: Timestamp) -> String {
+    quand.strftime("%Y-%m-%d-%H%M").to_string()
+}
+
 /// Depuis combien de temps, en quelques lettres, pour une liste : « 5 min », « 2 h », « 3 j ».
 pub fn court(quand: Timestamp, maintenant: Timestamp) -> String {
     let secondes = maintenant.as_second() - quand.as_second();

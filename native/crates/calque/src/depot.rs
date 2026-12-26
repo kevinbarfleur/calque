@@ -102,7 +102,7 @@ impl Genre {
 pub struct Repere {
     /// Un pixel du plan, compté depuis le coin en haut à gauche.
     pub pixel: [f64; 2],
-    /// Où il est dans le niveau, en mètres : x, z.
+    /// Où il est dans le niveau, en mètres : x, z. Pour un jeu en 2D, dans ses unités : x, y.
     pub metres: [f64; 2],
     /// Les mètres parcourus en allant d'un pixel vers la droite, puis d'un pixel vers le bas.
     pub pas: [f64; 2],
@@ -134,7 +134,8 @@ impl Repere {
     }
 }
 
-/// Un lieu posé sur un plan, en mètres du niveau ou en pixels de l'image.
+/// Un lieu posé sur un plan, en mètres du niveau ou en pixels de l'image. Donné en x et y seulement,
+/// c'est celui d'un jeu en 2D.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Lieu {
@@ -144,7 +145,7 @@ pub struct Lieu {
     /// cachent ensemble.
     pub sorte: String,
     pub x: Option<f64>,
-    /// La hauteur.
+    /// La hauteur. En 2D, ce qui descend sur le plan.
     pub y: Option<f64>,
     pub z: Option<f64>,
     pub pixel: Option<[f64; 2]>,
@@ -153,11 +154,27 @@ pub struct Lieu {
 impl Lieu {
     /// Où il se pose sur l'image.
     pub fn sur_image(&self, repere: Option<&Repere>) -> Option<[f64; 2]> {
-        self.pixel.or_else(|| repere?.vers_pixel(self.x?, self.z?))
+        let [x, bas] = [self.x, self.en_2d().or(self.z)];
+        self.pixel.or_else(|| repere?.vers_pixel(x?, bas?))
     }
 
-    /// Où il est dans le niveau : x, y, z. Sans hauteur, il est au sol de son étage.
+    /// Son `y`, si c'est un lieu d'un jeu en 2D.
+    fn en_2d(&self) -> Option<f64> {
+        self.y
+            .filter(|_| self.x.is_some() && self.z.is_none() && self.pixel.is_none())
+    }
+
+    /// Sa hauteur, s'il en a une.
+    pub fn hauteur(&self) -> Option<f64> {
+        self.y.filter(|_| self.en_2d().is_none())
+    }
+
+    /// Où il est dans le niveau : x, y, z. Sans hauteur, il est au sol de son étage. Un jeu en 2D n'a
+    /// pas de hauteur du tout : son `y` est rangé en z, comme la place du joueur (`lien::Position`).
     pub fn dans_le_niveau(&self, etage: &Element) -> Option<[f64; 3]> {
+        if let Some(y) = self.en_2d() {
+            return Some([self.x?, 0., y]);
+        }
         let [x, z] = match (self.x, self.z) {
             (Some(x), Some(z)) => [x, z],
             _ => etage.repere.as_ref()?.vers_metres(self.pixel?),
@@ -411,6 +428,29 @@ mod tests {
         assert_eq!(ou(0), Some([1., 25., 2.]));
         assert_eq!(ou(1), Some([12., 24.3, -4.]));
         assert_eq!(ou(2), None);
+        assert_eq!(etage.lieux[0].hauteur(), Some(25.));
+    }
+
+    #[test]
+    fn un_lieu_d_un_jeu_en_2d_n_a_pas_de_hauteur() {
+        let plan: Element = serde_json::from_str(
+            r#"{ "repere": { "pixel": [0, 0], "metres": [-100, 0], "pas": [2, 2] },
+                 "lieux": [ { "nom": "Le marchand", "x": 300, "y": 80 },
+                            { "nom": "Le camp", "x": 1, "y": 25, "pixel": [40, 50] } ] }"#,
+        )
+        .unwrap();
+        let [marchand, camp] = [&plan.lieux[0], &plan.lieux[1]];
+        assert_eq!(
+            marchand.sur_image(plan.repere.as_ref()),
+            Some([200., 40.]),
+            "y descend sur le plan"
+        );
+        assert_eq!(marchand.dans_le_niveau(&plan), Some([300., 0., 80.]));
+        assert_eq!(marchand.hauteur(), None);
+        // Un pixel et un y : c'est un lieu d'un niveau en 3D, avec sa hauteur.
+        assert_eq!(camp.sur_image(plan.repere.as_ref()), Some([40., 50.]));
+        assert_eq!(camp.hauteur(), Some(25.));
+        assert_eq!(camp.dans_le_niveau(&plan), Some([-20., 25., 100.]));
     }
 
     #[test]

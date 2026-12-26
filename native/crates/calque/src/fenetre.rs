@@ -1,4 +1,4 @@
-//! La fenêtre : la liste des sujets, le sujet ouvert, et l'avis de Kévin.
+//! La fenêtre : la liste des sujets, le sujet ouvert, et l'avis.
 //!
 //! Au centre, un bouton passe d'une vue à l'autre du même sujet : le niveau jouable, sa carte, ses
 //! dessins, sa fiche. Chaque vue vient du dernier dépôt qui l'apporte, et la colonne de droite parle
@@ -277,34 +277,6 @@ fn place(cadre: Option<Cadre>, cx: &App) -> WindowBounds {
     WindowBounds::Windowed(Bounds::centered(None, taille, cx))
 }
 
-/// Le dossier des livrables : celui qu'on demande, celui qu'on a choisi, celui à côté du programme,
-/// ou celui du dépôt Calque sur l'ordinateur de Kévin.
-fn trouver_livrables(demande: Option<PathBuf>, choisi: Option<&PathBuf>) -> PathBuf {
-    if let Some(dossier) = demande.or_else(|| std::env::var_os("CALQUE_LIVRABLES").map(Into::into))
-    {
-        return dossier;
-    }
-    if let Some(dossier) = choisi.filter(|dossier| dossier.is_dir()) {
-        return dossier.clone();
-    }
-    if let Some(voisin) = std::env::current_exe()
-        .ok()
-        .and_then(|programme| Some(programme.parent()?.join("livrables")))
-        .filter(|dossier| dossier.is_dir())
-    {
-        return voisin;
-    }
-    let maison = std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    maison
-        .join("Documents")
-        .join("GitHub")
-        .join("calque")
-        .join("livrables")
-}
-
 impl Focusable for Fenetre {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
@@ -359,7 +331,7 @@ impl Fenetre {
         let this = Self {
             focus,
             muet: demandes.muet,
-            racine: trouver_livrables(demandes.livrables, reglages.livrables.as_ref()),
+            racine: reglages::livrables(demandes.livrables),
             biblio: Arc::default(),
             empreinte: 0,
             ouvert,
@@ -480,6 +452,7 @@ impl Fenetre {
                 .iter()
                 .min_by_key(|sujet| sujet.etat())
                 .map(|sujet| sujet.cle.clone());
+            self.message = None;
         }
         self.deplier(cx);
         if std::mem::take(&mut self.a_jouer) {
@@ -523,7 +496,7 @@ impl Fenetre {
         }
     }
 
-    /// Kévin est en train de faire quelque chose avec cette vue : y jouer, ou en dire son avis.
+    /// On est en train de faire quelque chose avec cette vue : y jouer, ou en dire son avis.
     fn occupe(&self, sujet: &Sujet, vue: &VueMontree) -> bool {
         let joue = vue.genre == Genre::Jouer
             && self.jeu.as_ref().is_some_and(|jeu| {
@@ -677,6 +650,18 @@ impl Fenetre {
                 == Some(jeu.cible.clone())
         {
             jeu.donner_la_main();
+        }
+    }
+
+    /// Le bouton d'un élément. Quand on joue déjà, un autre départ s'ouvre aussitôt à la place : passer
+    /// d'un combat à l'autre ne demande qu'un clic.
+    fn cliquer_sur_un_element(&mut self, genre: Genre, rang: usize, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let cible = |this: &Self| this.montre(&biblio).and_then(|montre| this.cible(&montre));
+        let avant = cible(self);
+        self.choisir_element(genre, rang, cx);
+        if avant.is_some() && avant.as_ref() == self.en_jeu() && avant != cible(self) {
+            self.jouer(cx);
         }
     }
 
@@ -881,7 +866,7 @@ impl Fenetre {
         let element = &vue.elements[montre.rang];
         let raccourcis = self.raccourcis.clone();
         let lance = systeme::trouver_programme(&vue.depot.dossier, &element.programme)
-            .ok_or_else(|| "Le programme de ce niveau n'est pas sur cet ordinateur.".to_string())
+            .ok_or_else(|| "Le programme de ce jeu n'est pas sur cet ordinateur.".to_string())
             .and_then(|programme| {
                 let (fenetre, zone) = systeme::poignee(window)
                     .zip(systeme::sur_ecran(
@@ -922,10 +907,10 @@ impl Fenetre {
                 self.surveiller_le_jeu(window, cx);
             }
             Err(erreur) => {
-                log::error!("le niveau ne s'est pas lancé : {erreur}");
+                log::error!("le jeu ne s'est pas lancé : {erreur}");
                 self.erreur_du_jeu = Some((
                     cible,
-                    format!("Le niveau ne s'est pas lancé : {erreur}").into(),
+                    format!("Le jeu ne s'est pas lancé : {erreur}").into(),
                 ));
             }
         }
@@ -950,10 +935,10 @@ impl Fenetre {
                             this.jeu = None;
                             if let Some(code) = code.filter(|code| *code != 0) {
                                 log::error!(
-                                    "le niveau s'est arrêté tout seul (code {code}) : {}",
+                                    "le jeu s'est arrêté tout seul (code {code}) : {}",
                                     crate::jeu::journal().display()
                                 );
-                                let erreur = "Le niveau s'est arrêté tout seul. Dis-le dans ton \
+                                let erreur = "Le jeu s'est arrêté tout seul. Dis-le dans ton \
                                               avis : ce qu'il a écrit partira avec.";
                                 this.erreur_du_jeu = Some((cible, erreur.into()));
                             }

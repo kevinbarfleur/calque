@@ -1,8 +1,9 @@
-//! Calque : un seul endroit pour essayer ce que les fils livrent, et leur répondre.
+//! Calque : un seul endroit pour essayer ce que les agents livrent, et leur répondre.
 //!
-//! Les fils déposent leur travail dans un dossier (`bibliotheque`, `depot`). Calque le montre : la
-//! liste des sujets à gauche, le sujet ouvert au centre, avec un bouton pour passer du niveau jouable
-//! à sa carte, ses dessins et sa fiche, et l'avis de Kévin à droite (`fenetre`).
+//! Les agents déposent leur travail dans un dossier (`bibliotheque`, `depot`). Calque le montre : la
+//! liste des sujets à gauche, le sujet ouvert au centre, avec un bouton pour passer du jeu à sa carte,
+//! ses dessins et sa fiche, et l'avis à droite (`fenetre`). Un agent qui travaille sur le même
+//! ordinateur demande le reste au programme, sans fenêtre (`commandes`).
 
 // Une application à fenêtre : sans cette ligne, Windows ouvrirait aussi une console.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
@@ -10,6 +11,7 @@
 mod apparence;
 mod bibliotheque;
 mod brouillons;
+mod commandes;
 mod depot;
 mod fenetre;
 mod images;
@@ -25,10 +27,12 @@ mod systeme;
 mod temps;
 mod web;
 
+use commandes::Commande;
 use depot::Genre;
+use std::io::Write as _;
 use std::path::PathBuf;
 
-/// Ce qu'on peut demander au lancement. Sert surtout aux essais.
+/// Ce qu'on peut demander au lancement.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Demandes {
     /// `--livrables <dossier>` : le dossier à ouvrir.
@@ -43,12 +47,14 @@ pub struct Demandes {
     pub muet: bool,
     /// `--releve` : une ancienne version se ferme, et celle-ci prend sa place.
     pub releve: bool,
+    /// Ce qui se fait sans ouvrir de fenêtre.
+    pub commande: Option<Commande>,
 }
 
 impl Demandes {
     fn lire(arguments: impl IntoIterator<Item = String>) -> Self {
         let mut demandes = Self::default();
-        let mut arguments = arguments.into_iter();
+        let mut arguments = arguments.into_iter().peekable();
         while let Some(argument) = arguments.next() {
             match argument.as_str() {
                 "--livrables" => demandes.livrables = arguments.next().map(PathBuf::from),
@@ -57,6 +63,21 @@ impl Demandes {
                 "--jouer" => demandes.jouer = true,
                 "--muet" => demandes.muet = true,
                 programme::RELEVE => demandes.releve = true,
+                "--verifier" => {
+                    demandes.commande = Some(avec(&mut arguments, Commande::Verifier));
+                }
+                "--deposer" => {
+                    demandes.commande = Some(avec(&mut arguments, Commande::Deposer));
+                }
+                "--skill" => demandes.commande = Some(avec(&mut arguments, Commande::Skill)),
+                "--avis" => {
+                    let sujet = arguments.next_if(|suivant| !suivant.starts_with('-'));
+                    demandes.commande = Some(Commande::Avis(sujet));
+                }
+                // Un agent qui se trompe lit l'aide : la fenêtre de quelqu'un ne s'ouvre pas pour ça.
+                inconnu if inconnu.starts_with('-') || inconnu == "/?" => {
+                    demandes.commande = Some(Commande::Aide);
+                }
                 _ => {}
             }
         }
@@ -64,8 +85,25 @@ impl Demandes {
     }
 }
 
+/// Une commande et son dossier. Sans dossier, l'aide.
+fn avec(
+    arguments: &mut impl Iterator<Item = String>,
+    commande: impl FnOnce(PathBuf) -> Commande,
+) -> Commande {
+    arguments
+        .next()
+        .map_or(Commande::Aide, |dossier| commande(dossier.into()))
+}
+
 fn main() {
     let demandes = Demandes::lire(std::env::args().skip(1));
+    if let Some(commande) = &demandes.commande {
+        systeme::rejoindre_le_terminal();
+        let fait = commandes::faire(commande, &reglages::livrables(demandes.livrables.clone()));
+        let (Ok(dit) | Err(dit)) = &fait;
+        let _ = writeln!(std::io::stdout(), "{dit}");
+        std::process::exit(i32::from(fait.is_err()));
+    }
     let dossier = reglages::dossier();
     // Gardé jusqu'à la fin : c'est lui qui dit qu'un Calque est ouvert.
     let programme::Place::Libre(_verrou) = programme::prendre_la_place(&dossier, demandes.releve)
@@ -76,6 +114,7 @@ fn main() {
         return;
     };
     journal::commencer(&dossier);
+    programme::dire_ou_il_est(&dossier);
     log::info!("Calque {}", env!("CARGO_PKG_VERSION"));
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
@@ -101,6 +140,34 @@ mod tests {
         assert_eq!(demandes.sujet.as_deref(), Some("aubepine"));
         assert_eq!(demandes.livrables, Some(PathBuf::from("/tmp/l")));
         assert!(demandes.muet && !demandes.jouer);
-        assert_eq!(lire("--vue plan --inconnu"), Demandes::default());
+        assert_eq!(lire("--vue plan fichier.txt"), Demandes::default());
+    }
+
+    #[test]
+    fn une_commande_se_lit_avec_son_dossier() {
+        let lire = |ligne: &str| {
+            let demandes = Demandes::lire(ligne.split(' ').map(String::from));
+            (demandes.commande, demandes.livrables)
+        };
+        assert_eq!(
+            lire("--livrables /tmp/l --deposer combats"),
+            (
+                Some(Commande::Deposer("combats".into())),
+                Some("/tmp/l".into())
+            )
+        );
+        assert_eq!(lire("--avis").0, Some(Commande::Avis(None)));
+        assert_eq!(
+            lire("--avis combats").0,
+            Some(Commande::Avis(Some("combats".into())))
+        );
+        assert_eq!(
+            lire("--avis --livrables /tmp/l"),
+            (Some(Commande::Avis(None)), Some("/tmp/l".into()))
+        );
+        for aide in ["--deposer", "--help", "-h", "/?", "--inconnu"] {
+            assert_eq!(lire(aide).0, Some(Commande::Aide), "{aide}");
+        }
+        assert_eq!(lire("--releve").0, None);
     }
 }

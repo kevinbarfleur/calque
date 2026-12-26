@@ -1,4 +1,4 @@
-//! La colonne de droite : ce que le dépôt montré apporte, et l'avis de Kévin.
+//! La colonne de droite : ce que le dépôt montré apporte, et l'avis qu'on en donne.
 //!
 //! L'avis s'écrit ici, avec des photos collées ou prises dans la vue. Il est gardé au fur et à mesure
 //! (`brouillons`). L'envoyer l'enregistre à côté du sujet, le met dans le presse-papiers et ouvre le fil
@@ -320,12 +320,12 @@ impl Fenetre {
         }
     }
 
-    /// Où est le joueur, si c'est le niveau qu'on regarde ; sinon ce qui est montré, et où en est le film
+    /// Où on en est, si c'est le jeu qu'on regarde ; sinon ce qui est montré, et où en est le film
     /// ou le morceau. Seul dans sa vue, un dessin ou un morceau n'a pas besoin d'être nommé.
     fn ici(&self, montre: &Montre) -> Option<Ou> {
         let vue = montre.vue?;
         if vue.genre == Genre::Jouer {
-            return self.endroit(montre).map(Ou::Niveau);
+            return self.endroit(montre);
         }
         let plusieurs = vue.elements.len() > 1;
         let devant = Devant {
@@ -400,7 +400,7 @@ impl Fenetre {
                 ))
             }
             None => Message::fait(format!(
-                "Enregistré et copié. Il n'y a plus qu'à le coller dans le fil {fil}."
+                "Enregistré et copié. Colle-le à {fil}, ou demande-lui de lire tes avis."
             )),
         });
         if let Some(cle) = &self.brouillon_montre {
@@ -632,15 +632,13 @@ impl Fenetre {
                             .placeholder("Ce qui va, ce qui ne va pas…"),
                     ),
             )
-            .when(matches!(self.ici(montre), Some(Ou::Niveau(_))), |bloc| {
-                bloc.child(
-                    div()
-                        .text_size(text::SMALL.0)
-                        .line_height(text::SMALL.1)
-                        .text_color(couleurs.text_tertiary)
-                        .child("L'endroit où tu es part avec ton avis."),
-                )
-            })
+            .children(part_avec_l_avis(self.ici(montre)).map(|phrase| {
+                div()
+                    .text_size(text::SMALL.0)
+                    .line_height(text::SMALL.1)
+                    .text_color(couleurs.text_tertiary)
+                    .child(phrase)
+            }))
             .when(!photos.is_empty(), |bloc| {
                 bloc.child(
                     div().flex().flex_wrap().gap(space::MD).children(
@@ -946,6 +944,15 @@ fn paragraphe(
         .child(intitule(titre, cx))
         .child(div().child(texte.into()))
         .into_any_element()
+}
+
+/// Ce que l'avis dira du jeu sans qu'on ait à l'écrire.
+fn part_avec_l_avis(ici: Option<Ou>) -> Option<SharedString> {
+    match ici? {
+        Ou::Niveau(_) => Some("L'endroit où tu es part avec ton avis.".into()),
+        Ou::Jeu(etape) => Some(format!("{etape} part avec ton avis.").into()),
+        Ou::Devant(_) => None,
+    }
 }
 
 /// Met une image au format PNG, avec une petite version à montrer dans la colonne.

@@ -1,4 +1,4 @@
-//! Clair ou sombre : le choix de Kévin, ou celui de Windows.
+//! Clair ou sombre : le choix fait dans Calque, ou celui de Windows.
 
 use crate::reglages::{self, Couleurs};
 use crate::systeme;

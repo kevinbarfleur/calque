@@ -132,6 +132,11 @@ impl Jeu {
         self.lien.as_ref()?.position()
     }
 
+    /// Où on en est, dans les mots du jeu. Vide s'il n'en dit rien.
+    pub fn mots(&self) -> String {
+        self.lien.as_ref().map(Lien::mots).unwrap_or_default()
+    }
+
     /// Le niveau sait emmener le joueur quelque part.
     pub fn sait_aller(&self) -> bool {
         self.lien.as_ref().is_some_and(Lien::est_branche)

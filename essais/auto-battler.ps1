@@ -1,0 +1,159 @@
+﻿<#
+Suit la personne qui reçoit Calque, et l'agent qui travaille sur son jeu, du dossier reçu à la réponse à un
+avis. Le jeu est un auto-battler en 2D (essais/combat). L'agent ne connaît que la skill : ses commandes sont
+prises dans le texte, mot pour mot.
+
+Fait pour la machine de GitHub (.github/workflows/windows.yml) : il prend la souris et le clavier.
+#>
+param(
+    [Parameter(Mandatory)] [string] $Programme,
+    [string] $Sortie = 'sortie',
+    [string] $Godot = 'godot'
+)
+$ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS) { throw "Cet essai prend la souris et le clavier : il ne tourne que sur la machine de GitHub." }
+
+New-Item -ItemType Directory -Force $Sortie | Out-Null
+$Sortie = (Resolve-Path $Sortie).Path
+$Godot = (Resolve-Path $Godot).Path
+# Un nom avec un accent et des espaces, comme il y en a partout.
+$chez = Join-Path $env:TEMP 'Chez Zoé'
+$projet = Join-Path $chez 'mon jeu'
+Copy-Item -Recurse (Split-Path (Resolve-Path $Programme).Path) (New-Item -ItemType Directory $chez).FullName
+Rename-Item (Join-Path $chez (Split-Path -Leaf (Split-Path (Resolve-Path $Programme).Path))) 'Calque'
+Copy-Item -Recurse "$PSScriptRoot\combat" $projet
+# Les modèles d'export de Godot, là où il les cherche.
+$modeles = New-Item -ItemType Directory -Force "$env:APPDATA\Godot\export_templates\4.8.stable"
+Copy-Item "$Godot\modele.exe" "$modeles\windows_release_x86_64.exe"
+
+. "$PSScriptRoot\gestes.ps1"
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$sans_marque = New-Object Text.UTF8Encoding $false
+
+# Ce que fait l'agent : une commande dans Git Bash ou dans PowerShell, depuis le dossier du jeu.
+function En-Bash($texte, $ici = $projet) {
+    $fichier = Join-Path $env:TEMP 'commande.sh'
+    [IO.File]::WriteAllText($fichier, $texte.Replace("`r", ''), $sans_marque)
+    Push-Location $ici
+    try { (& 'C:\Program Files\Git\bin\bash.exe' -l $fichier.Replace('\', '/') | Out-String).Trim() } finally { Pop-Location }
+}
+function En-PowerShell($texte, $lequel = 'powershell') {
+    $fichier = Join-Path $env:TEMP 'commande.ps1'
+    [IO.File]::WriteAllText($fichier, $texte, (New-Object Text.UTF8Encoding $true))
+    Push-Location $projet
+    try { (& $lequel -NoProfile -ExecutionPolicy Bypass -File $fichier | Out-String).Trim() } finally { Pop-Location }
+}
+# Un exemple de la skill, comme il y est écrit.
+function Exemple($fichier, $langue) {
+    $texte = [IO.File]::ReadAllText("$projet\.claude\skills\calque\$fichier").Replace("`r", '')
+    [regex]::Match($texte, '(?s)```' + $langue + '\n(.*?)```').Groups[1].Value
+}
+function Preparer($dossier, $json) {
+    New-Item -ItemType Directory -Force "$projet\$dossier" | Out-Null
+    [IO.File]::WriteAllText("$projet\$dossier\depot.json", $json, $sans_marque)
+}
+function Le-Jeu($nom, $secondes = 30) { Attendre { Get-CimInstance Win32_Process -Filter "ParentProcessId = $($calque.Id)" | Where-Object Name -eq $nom | Select-Object -First 1 } $secondes }
+function Sa-Fenetre($jeu, $secondes = 60) { Attendre { [Win]::Fenetres($jeu.ProcessId) | Where-Object { [Win]::Classe($_) -eq 'Engine' -and [Win]::IsWindowVisible($_) } | Select-Object -First 1 } $secondes }
+
+# --- La personne ouvre Calque pour la première fois, et copie la consigne
+$calque = Start-Process "$chez\Calque\Calque.exe" -PassThru
+$fenetre = Attendre { LaFenetre $calque.Id } 30
+Verifier "la fenêtre s'ouvre" ([bool]$fenetre)
+if (-not $fenetre) { Photo 'rien'; exit 1 }
+[Win]::SetForegroundWindow($fenetre) | Out-Null; Start-Sleep 1; Photo 'accueil'; Noms 'noms-accueil.txt'
+Cliquer 'Copier la consigne'; Photo 'consigne'
+$consigne = [System.Windows.Forms.Clipboard]::GetText()
+$commande = ($consigne -split "`n")[-1].Trim()
+Verifier 'la consigne donne la commande' ($commande -eq "`"$chez\Calque\Calque.exe`" --skill .") "`n$consigne"
+
+# --- L'agent pose la skill, puis suit ses commandes
+$dit = En-Bash $commande
+Verifier 'la skill se pose dans le projet' ((Test-Path "$projet\.claude\skills\calque\SKILL.md") -and $dit -match 'écris la fiche du projet, CALQUE.md') "`n$dit"
+foreach ($essai in @(, @('Git Bash', (En-Bash (Exemple 'SKILL.md' 'bash')))) + @('powershell', 'pwsh' | ForEach-Object { , @($_, (En-PowerShell (Exemple 'SKILL.md' 'powershell') $_)) })) {
+    Verifier "$($essai[0]) : les commandes de la skill marchent" ($essai[1] -eq "Aucun avis n'attend de suite.") "« $($essai[1]) »"
+}
+$calque_sh = (Exemple 'SKILL.md' 'bash').Split("`n")[0]
+
+# --- Il exporte le jeu, comme jeu.md le dit
+Copy-Item -Force "$projet\.claude\skills\calque\calque.gd" $projet
+$debut = Get-Date
+$dit = En-Bash ("godot() { '$Godot/Godot_v4.8-stable_win64_console.exe' `"`$@`" 2>&1; }`n".Replace('\', '/') + (Exemple 'jeu.md' 'bash').Replace('Windows Desktop', 'Windows'))
+Verifier "l'export de la skill marche" ((Test-Path "$projet\livraison\jeu\MonJeu.exe") -and (Test-Path "$projet\livraison\jeu\MonJeu.pck")) ("en {0:0} s" -f ((Get-Date) - $debut).TotalSeconds)
+if (-not (Test-Path "$projet\livraison\jeu\MonJeu.pck")) { Dire $dit }
+
+# --- Il dépose. Un dossier incomplet est refusé ; corrigé, il arrive dans la fenêtre
+$json = @'
+{ "sujet": "Les combats", "fil": "Règles", "titre": "Trois combats à regarder",
+  "change": "Chaque combat part tout de suite et se rejoue à l'identique.",
+  "a_regarder": ["Est-ce qu'on comprend pourquoi une équipe gagne ?"],
+  "vues": [ { "vue": "jouer", "elements": [
+    { "titre": "Le mur et les archers", "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "1", "--graine", "7"] },
+    { "titre": "Deux soigneurs", "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "2", "--graine", "7"] },
+    { "titre": "Quatre lames", "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "3", "--graine", "7"] } ] } ] }
+'@
+Preparer 'livraison' $json.Replace('jeu/MonJeu.exe', 'jeu/Oubli.exe')
+$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer livraison; echo `"code `$?`""
+Verifier 'un dossier incomplet est refusé' ($dit -match "À corriger" -and $dit -match "« jeu/Oubli.exe » n'existe pas" -and $dit -match 'code 1$' -and -not (Test-Path "$chez\Calque\livrables")) "`n$dit"
+Preparer 'livraison' $json
+$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer livraison; echo `"code `$?`""
+Verifier 'un dossier complet est déposé' ($dit -match '^Déposé : .*\\les-combats\\.*-regles' -and $dit -match 'code 0$') "`n$dit"
+Verifier 'il arrive dans la fenêtre' ([bool](Trouver 'Les combats' '' 10)); Start-Sleep 1; Photo 'les-combats'
+
+# --- La personne joue, passe d'un combat à l'autre, et répond
+Cliquer 'Jouer' 'Button'
+$jeu = Le-Jeu 'MonJeu.exe'
+Verifier "le premier combat s'ouvre" ($jeu -and $jeu.CommandLine -match '--combat 1 ')
+$vue = if ($jeu) { Sa-Fenetre $jeu }
+Start-Sleep 5; Photo 'combat-1'
+Verifier 'il se joue dans la fenêtre' ($vue -and [Win]::GetWindow($vue, 4) -eq $fenetre -and (DansLaFenetre $vue))
+Cliquer 'Quatre lames'
+$autre = Attendre { Le-Jeu 'MonJeu.exe' 1 | Where-Object { $_.CommandLine -match '--combat 3 ' } } 20
+Verifier "un clic sur un autre combat l'ouvre à sa place" ([bool]$autre)
+$vue = if ($autre) { Sa-Fenetre $autre }
+Start-Sleep 6; Photo 'combat-3'
+Cliquer 'Ton avis' 'Edit'
+[System.Windows.Forms.SendKeys]::SendWait('Les lames tombent trop vite.'); Start-Sleep 1
+Cliquer 'Envoyer à Règles'; Start-Sleep 1; Photo 'avis'
+$retour = Get-ChildItem "$chez\Calque\livrables\les-combats\retours\*\retour.json" -ErrorAction SilentlyContinue | Select-Object -First 1
+$ici = if ($retour) { (Get-Content $retour.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).ou.ici }
+Verifier "l'avis dit où en était le combat" ($ici -match '^combat 3, graine 7, à \d+ s') "« $ici »"
+
+# --- L'agent lit l'avis, puis y répond par un nouveau dépôt
+$dit = En-PowerShell (Exemple 'SKILL.md' 'powershell')
+Verifier "l'agent lit l'avis" ($dit -match 'Les lames tombent trop vite\.' -and $dit -match 'Le jeu disait « combat 3, graine 7') "`n$dit"
+Preparer 'livraison' $json.Replace('Trois combats à regarder', 'Des lames plus solides')
+$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer livraison && `"`$CALQUE`" --avis"
+Verifier "une suite déposée, l'avis n'attend plus" ($dit -match "Aucun avis n'attend de suite") "`n$dit"
+$exe = Get-ChildItem "$chez\Calque\livrables\les-combats\*\jeu\MonJeu.exe" | Select-Object -First 1
+$noms = @(fsutil hardlink list $exe.FullName).Count
+Verifier "le même programme livré deux fois n'est gardé qu'une fois" ($noms -eq 2) "$noms noms pour un fichier"
+
+# --- Le jeu sans l'exporter, avec l'éditeur de Godot
+$editeur = "$Godot\Godot_v4.8-stable_win64.exe".Replace('\', '/')
+Preparer 'chantier' ('{ "sujet": "Le chantier", "fil": "Règles", "vues": [ { "vue": "jouer", "programme": "EDITEUR", "projet": "PROJET", "arguments": ["--", "--combat", "2"] } ] }'.Replace('EDITEUR', $editeur).Replace('PROJET', $projet.Replace('\', '/')))
+$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer chantier"
+Verifier 'un projet se dépose sans export' ($dit -match 'Déposé : ') "`n$dit"
+if (Trouver 'Le chantier' '' 10) {
+    Cliquer 'Le chantier'; Start-Sleep 1; Cliquer 'Jouer' 'Button'
+    $jeu = Le-Jeu 'Godot_v4.8-stable_win64.exe'
+    $vue = if ($jeu) { Sa-Fenetre $jeu }
+    Start-Sleep 5; Photo 'sans-export'
+    Verifier 'et se joue dans la fenêtre' ($vue -and [Win]::GetWindow($vue, 4) -eq $fenetre -and (DansLaFenetre $vue)) $(if ($jeu) { $jeu.CommandLine })
+}
+
+# --- La photo d'une page, comme depot.md le dit
+$page = New-Item -ItemType Directory -Force "$projet\une page"
+[IO.File]::WriteAllText("$page\index.html", '<!doctype html><meta charset="utf-8"><body style="background:#c04;margin:0"><h1>Équilibrage</h1><script>document.body.append(innerWidth)</script>', $sans_marque)
+$dit = En-Bash ((Exemple 'depot.md' 'bash') + "echo fini") $page.FullName
+$image = if (Test-Path "$page\page.png") { [System.Drawing.Image]::FromFile("$page\page.png") }
+Verifier 'Edge photographie une page sans fenêtre' ($image -and $image.Width -eq 852 -and $image.GetPixel(700, 500).R -gt 180) $(if ($image) { "$($image.Width) x $($image.Height)" } else { "`n$dit" })
+if ($image) { $image.Dispose(); Copy-Item "$page\page.png" (Join-Path $Sortie 'page-par-edge.png') }
+
+# --- La fin
+$calque.CloseMainWindow() | Out-Null
+Verifier 'Calque se ferme' ($calque.WaitForExit(8000))
+if (-not $calque.HasExited) { $calque.Kill() }
+Copy-Item "$env:LOCALAPPDATA\Calque\journal.txt" $Sortie -ErrorAction SilentlyContinue
+Copy-Item -Recurse "$chez\Calque\livrables\les-combats\retours" $Sortie -ErrorAction SilentlyContinue
+Dire "$rates essai(s) raté(s)"
+exit $rates

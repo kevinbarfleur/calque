@@ -1,10 +1,10 @@
-//! Le lien avec le niveau qui tourne : où est le joueur, et où l'emmener.
+//! Le lien avec le jeu qui tourne : où est le joueur ou ce que le jeu dit de lui-même, et où l'emmener.
 //!
 //! Calque ouvre une porte sur l'ordinateur lui-même, jamais sur le réseau, et donne son numéro au
-//! niveau (`--calque <port>`). De l'autre côté, `godot/calque.gd` s'y connecte. Chaque message est
-//! une ligne : le niveau dit où est le joueur, Calque demande de l'emmener quelque part, ou prévient
-//! qu'il montre autre chose. Un niveau qui n'a pas ce script marche quand même, sans ces deux
-//! choses.
+//! jeu (`--calque <port>`). De l'autre côté, `godot/calque.gd` s'y connecte. Chaque message est une
+//! ligne : le jeu dit où est le joueur, ou où il en est dans ses propres mots ; Calque demande
+//! d'emmener le joueur quelque part, ou prévient qu'il montre autre chose. Un jeu qui n'a pas ce
+//! script marche quand même, sans ces choses.
 
 use serde::Deserialize;
 use std::io::{BufRead as _, BufReader, Write as _};
@@ -13,20 +13,60 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+/// Ce que le jeu dit de lui-même ne doit pas remplir l'avis.
+const MOTS_MAX: usize = 200;
+
 /// Où est le joueur : ses pieds, en mètres du niveau, et la direction de son regard, en degrés comme
 /// sur une boussole.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+///
+/// Un jeu en 2D n'a ni hauteur ni regard, et son `y` descend, comme `z` sur un plan vu de haut : c'est
+/// là qu'il est rangé.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Position {
     pub x: f64,
     pub y: f64,
     pub z: f64,
-    #[serde(default)]
     pub cap: f64,
+    /// Le jeu est en 2D.
+    pub plat: bool,
+}
+
+/// Une ligne du jeu. Tout y est facultatif : un jeu sans joueur à suivre ne donne que ses mots.
+#[derive(Deserialize)]
+struct Message {
+    x: Option<f64>,
+    y: Option<f64>,
+    z: Option<f64>,
+    cap: Option<f64>,
+    /// Où on en est, dans les mots du jeu : « combat 2, graine 42 ».
+    ici: Option<String>,
+}
+
+impl Message {
+    fn position(&self) -> Option<Position> {
+        let (x, y) = (self.x?, self.y?);
+        Some(match self.z {
+            Some(z) => Position {
+                x,
+                y,
+                z,
+                cap: self.cap.unwrap_or_default(),
+                plat: false,
+            },
+            None => Position {
+                x,
+                z: y,
+                plat: true,
+                ..Position::default()
+            },
+        })
+    }
 }
 
 #[derive(Default)]
 struct Partage {
     position: Mutex<Option<Position>>,
+    mots: Mutex<String>,
     /// Le niveau, une fois connecté, et ce qu'on voulait lui dire avant.
     sortie: Mutex<(Option<TcpStream>, Vec<String>)>,
     fini: AtomicBool,
@@ -67,6 +107,11 @@ impl Lien {
 
     pub fn position(&self) -> Option<Position> {
         *prendre(&self.partage.position)
+    }
+
+    /// Où on en est, dans les mots du jeu. Vide s'il n'en dit rien.
+    pub fn mots(&self) -> String {
+        prendre(&self.partage.mots).clone()
     }
 
     /// Emmène le joueur à cet endroit, dès que le niveau peut.
@@ -129,8 +174,15 @@ fn suivre(mut flux: TcpStream, partage: &Partage) -> std::io::Result<()> {
     }
     log::info!("le niveau est relié à la carte");
     for ligne in lecture.lines() {
-        if let Ok(position) = serde_json::from_str(&ligne?) {
+        let Ok(message) = serde_json::from_str::<Message>(&ligne?) else {
+            continue;
+        };
+        if let Some(position) = message.position() {
             *prendre(&partage.position) = Some(position);
+        }
+        if let Some(ici) = message.ici {
+            let mots = ici.split_whitespace().collect::<Vec<_>>().join(" ");
+            *prendre(&partage.mots) = mots.chars().take(MOTS_MAX).collect();
         }
     }
     Ok(())
@@ -175,6 +227,25 @@ mod tests {
             (position.x, position.y, position.z, position.cap),
             (4.5, 25., -30., 90.)
         );
+
+        // Un jeu en 2D n'a que deux nombres, et le sien descend.
+        niveau.write_all(b"{\"x\":640,\"y\":-12.5}\n").unwrap();
+        assert!(attendre(|| lien.position().is_some_and(|ou| ou.plat)));
+        let position = lien.position().unwrap();
+        assert_eq!((position.x, position.y, position.z), (640., 0., -12.5));
+
+        // Ou seulement ses mots, sur une ligne, jamais trop longs.
+        assert_eq!(lien.mots(), "");
+        let mots = |ici: &str| format!("{}\n", serde_json::json!({ "ici": ici }));
+        niveau
+            .write_all(mots(" combat 2,\n graine 42 ").as_bytes())
+            .unwrap();
+        assert!(attendre(|| lien.mots() == "combat 2, graine 42"));
+        assert_eq!(lien.position(), Some(position), "la place ne change pas");
+        niveau.write_all(mots(&"é".repeat(900)).as_bytes()).unwrap();
+        assert!(attendre(|| lien.mots() == "é".repeat(MOTS_MAX)));
+        niveau.write_all(mots("").as_bytes()).unwrap();
+        assert!(attendre(|| lien.mots().is_empty()));
 
         lien.montrer(false);
         ligne.clear();

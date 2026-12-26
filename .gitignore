@@ -4,8 +4,9 @@
 /livraisons/
 /Calque.exe
 /sortie/
-# Les images que Godot prépare en ouvrant le niveau d'essai.
+# Les images que Godot prépare en ouvrant les jeux d'essai.
 /essais/niveau/.godot/
+/essais/combat/.godot/
 *.uid
 # Le niveau d’essai, exporté par la machine de GitHub.
 /essais/livrables/**/*.exe

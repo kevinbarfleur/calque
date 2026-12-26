@@ -12,7 +12,7 @@ pub struct Launch {
     pub project: Option<PathBuf>,
     /// Where the viewport stands on the screen: the game opens right there.
     pub zone: ScreenRect,
-    /// Kévin's own launch is heard. Anything a tool launches is silent.
+    /// The player's own launch is heard. Anything a tool launches is silent.
     pub audible: bool,
     /// Where the game's output goes; its frame rate is read from it.
     pub log: PathBuf,

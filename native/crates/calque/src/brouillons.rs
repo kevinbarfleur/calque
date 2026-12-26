@@ -149,9 +149,10 @@ mod tests {
         let ou = Ou::Niveau(Endroit {
             x: 63.2,
             y: 25.,
-            z: -44.,
-            cap: 90.,
+            z: Some(-44.),
+            cap: Some(90.),
             pres_de: "Le phare".into(),
+            ici: String::new(),
         });
         let premiere = ajouter_une_photo(&racine, CLE, b"un", Some(&ou)).unwrap();
         let seconde = ajouter_une_photo(&racine, CLE, b"deux", None).unwrap();
