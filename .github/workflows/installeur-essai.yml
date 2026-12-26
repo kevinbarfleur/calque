@@ -1,0 +1,28 @@
+# Provisoire : la machine de GitHub a-t-elle de quoi fabriquer un installeur, et lequel ?
+name: Installeur (essai)
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/installeur-essai.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  regarder:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ce qui est déjà là
+        shell: pwsh
+        run: |
+          "ISCC sur le chemin : $((Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source)"
+          Get-ChildItem 'C:\Program Files (x86)', 'C:\Program Files' -Directory | Where-Object Name -match 'Inno|NSIS|WiX' | ForEach-Object FullName
+          foreach ($iscc in Get-ChildItem 'C:\Program Files (x86)\Inno Setup*\ISCC.exe', 'C:\Program Files\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue) {
+            "$($iscc.FullName) : $($iscc.VersionInfo.ProductVersion)"
+            Get-ChildItem (Split-Path $iscc.FullName) | Select-Object -ExpandProperty Name | Join-String -Separator ', '
+            Test-Path (Join-Path (Split-Path $iscc.FullName) 'Languages\French.isl')
+            & $iscc.FullName /? | Select-Object -First 4
+          }
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -match 'Inno|NSIS|WiX' | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" }
