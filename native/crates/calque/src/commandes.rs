@@ -137,7 +137,7 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
             examen.dire(|depot, json| {
                 let cible = ranger(dossier, depot, json, livrables, Timestamp::now())
                     .map_err(|erreur| format!("Rien n'est déposé : {erreur}"))?;
-                let ou = rangement::ou_est(&bibliotheque::lire(livrables), &cle(&depot.sujet));
+                let ou = rangement::ou_est(&bibliotheque::lire(livrables), &depot.sujet);
                 Ok(format!(
                     "Déposé : {}\nCalque le montre dans les secondes qui suivent{ou}.",
                     cible.display()
@@ -510,7 +510,7 @@ impl Examen {
     fn deja_la(&mut self, depot: &Depot, livrables: &Path) {
         let biblio = bibliotheque::lire(livrables);
         let rayons = biblio.rayons();
-        let range = (biblio.sujet(&cle(&depot.sujet)))
+        let range = (biblio.nomme(&depot.sujet))
             .and_then(|sujet| biblio.rayon_de(sujet))
             .is_some_and(|nom| !est_les_archives(nom));
         if depot.dossier.is_empty() && !range && !rayons.is_empty() {
@@ -519,7 +519,7 @@ impl Examen {
                 enumerer(rayons.iter().map(|rayon| rayon.nom))
             ));
         }
-        let Some(sujet) = biblio.sujet(&cle(&depot.sujet)) else {
+        let Some(sujet) = biblio.nomme(&depot.sujet) else {
             let autres: Vec<String> = biblio
                 .sujets
                 .iter()
@@ -609,11 +609,15 @@ fn ranger(
         .as_deref()
         .and_then(temps::lire)
         .unwrap_or(maintenant);
-    let sujet = livrables.join(cle(&depot.sujet));
-    let avant: Vec<PathBuf> = bibliotheque::lire(livrables)
-        .sujet(&cle(&depot.sujet))
-        .map(|sujet| sujet.depots.iter().map(|d| d.dossier.clone()).collect())
-        .unwrap_or_default();
+    let biblio = bibliotheque::lire(livrables);
+    let deja = biblio.nomme(&depot.sujet);
+    let sujet = deja.map_or_else(
+        || livrables.join(cle(&depot.sujet)),
+        |sujet| sujet.dossier.clone(),
+    );
+    let avant: Vec<PathBuf> = (deja.iter())
+        .flat_map(|sujet| sujet.depots.iter().map(|depot| depot.dossier.clone()))
+        .collect();
     let nom = format!("{}-{}", temps::pour_un_depot(date), cle(&depot.fil));
     let cible = (1..)
         .map(|rang| match rang {
@@ -713,14 +717,11 @@ fn notes(
     quoi: Option<&str>,
     maintenant: Timestamp,
 ) -> Result<String, String> {
-    let voulu = quoi.map(cle);
-    let est_un_sujet = voulu
-        .as_deref()
-        .is_some_and(|cle| biblio.sujet(cle).is_some());
+    let voulu = quoi.map(|quoi| (biblio.nomme(quoi), cle(quoi)));
     let compte = |sujet: &Sujet, fil: &str| match &voulu {
         None => true,
-        Some(voulu) if est_un_sujet => *voulu == sujet.cle,
-        Some(voulu) => *voulu == cle(fil),
+        Some((Some(voulu), _)) => voulu.cle == sujet.cle,
+        Some((None, voulu)) => *voulu == cle(fil),
     };
     if let Some(quoi) = quoi
         && !(biblio.sujets.iter())
@@ -835,7 +836,7 @@ fn trouver(
     nom: &str,
     voulu: &AMontrer,
 ) -> Result<(Demande, String), String> {
-    let sujet = biblio.sujet(&cle(nom)).ok_or_else(|| {
+    let sujet = biblio.nomme(nom).ok_or_else(|| {
         let sujets = biblio.sujets.iter().map(|sujet| sujet.nom.as_str());
         format!(
             "Aucun sujet ne s'appelle « {nom} ». Il y a {}.",
@@ -1245,6 +1246,31 @@ mod tests {
             ["sauf la fin"],
             "« C'est bon », et quelque chose à lire"
         );
+    }
+
+    #[test]
+    fn un_sujet_se_trouve_par_le_nom_qu_on_lit() {
+        // Son dossier sur le disque s'appelle autrement.
+        let racine = tempfile::tempdir().unwrap();
+        let ici = racine.path();
+        let depot = ici.join("cabane/2026-12-24-1000-world");
+        std::fs::create_dir_all(&depot).unwrap();
+        let fiche = r#"{ "sujet": "La cabane", "fil": "World", "vues": [ { "vue": "fiche", "texte": "Ici." } ] }"#;
+        std::fs::write(depot.join("depot.json"), fiche).unwrap();
+        let a_ranger = ARanger {
+            quoi: vec!["La cabane".into()],
+            dossier: Some("Lieux".into()),
+        };
+        let dit = faire(&Commande::Ranger(a_ranger), ici);
+        assert_eq!(dit, Ok("Dans le dossier « Lieux » : « La cabane ».".into()));
+        assert!(faire(&Commande::Notes(Some("la cabane".into())), ici).is_ok());
+        // La suite va avec le reste, pas dans un second sujet du même nom.
+        let suite = preparer(fiche, &[]);
+        let dit = faire(&Commande::Deposer(suite.path().into()), ici).unwrap();
+        assert!(dit.ends_with(", dans le dossier « Lieux »."), "{dit}");
+        let biblio = bibliotheque::lire(ici);
+        assert_eq!(biblio.sujets.len(), 1);
+        assert_eq!(biblio.sujets[0].depots.len(), 2);
     }
 
     #[test]

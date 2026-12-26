@@ -88,7 +88,7 @@ pub(super) fn ranger(livrables: &Path, voulu: &ARanger) -> Result<String, String
     let mut entiers: Vec<(&str, &[&Sujet])> = Vec::new();
     let mut dits: Vec<&str> = Vec::new();
     for quoi in &voulu.quoi {
-        if let Some(sujet) = biblio.sujet(&cle(quoi)) {
+        if let Some(sujet) = biblio.nomme(quoi) {
             seuls.push(sujet);
             dits.push(&sujet.nom);
         } else if let Some(rayon) = (rayons.iter()).find(|rayon| rayon.cle() == cle_du_rayon(quoi))
@@ -127,7 +127,7 @@ pub(super) fn ranger(livrables: &Path, voulu: &ARanger) -> Result<String, String
 
 /// Où se pose un sujet dans la liste, une fois déposé.
 pub(super) fn ou_est(biblio: &Bibliotheque, sujet: &str) -> String {
-    let rayon = biblio.sujet(sujet).and_then(|sujet| biblio.rayon_de(sujet));
+    let rayon = biblio.nomme(sujet).and_then(|sujet| biblio.rayon_de(sujet));
     match rayon {
         Some(nom) => format!(", dans le dossier « {nom} »"),
         None if biblio.rayons().is_empty() => String::new(),

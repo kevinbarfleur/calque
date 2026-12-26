@@ -229,6 +229,13 @@ impl Bibliotheque {
         self.sujets.iter().find(|sujet| sujet.cle == cle)
     }
 
+    /// Le sujet qu'un agent nomme. Son dossier porte d'ordinaire le même nom ; sinon, celui qu'on lit dans
+    /// la liste suffit.
+    pub fn nomme(&self, nom: &str) -> Option<&Sujet> {
+        let voulu = cle(nom);
+        (self.sujet(&voulu)).or_else(|| (self.sujets.iter()).find(|sujet| cle(&sujet.nom) == voulu))
+    }
+
     pub fn sujet_a_changer(&mut self, cle: &str) -> Option<&mut Sujet> {
         self.sujets.iter_mut().find(|sujet| sujet.cle == cle)
     }
