@@ -31,6 +31,8 @@ Un seul, « Un auto-battler d'essai », tant que le jeu tient dans un combat. Le
 
 ## Le style
 
+Une page : le résultat en une phrase, puis les tableaux, et ce que j'en pense à la fin.
+
 Fond `#17161c`, cases `#211f28`, texte `#f1ece4`, discret `#a9a3b1`. L'équipe de gauche est orange, `#e58a5c` ; celle de droite est bleue, `#62a9d8`. Un carré est un bouclier, une flèche une lame, un losange un archer, un rond avec une croix un soigneur : une page montre ces formes, pas seulement les noms.
 
 ## Ce que la personne veut

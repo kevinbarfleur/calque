@@ -15,7 +15,7 @@ Ne pose pas une question dont la réponse est dans le projet. Ce que tu as dû d
 3. **Les sujets** : la liste, avec les noms exacts. Un sujet est une chose du jeu qu'on suit de version en version, pas une tâche ni une date. Entre trois et huit.
 4. **Quand je travaille sur… je montre…** : pour chaque sorte de travail, le sujet, la vue, et ce qu'elle doit contenir pour qu'on puisse décider.
 5. **Comment le jeu s'ouvre** : la commande d'export, les arguments qui mènent droit à une situation, ce que `Calque.dire` écrit. S'il manque de quoi partir d'une situation précise, c'est la première chose à ajouter au jeu : [jeu.md](jeu.md) explique comment.
-6. **Le style** : les couleurs, la police et les mots du jeu, pour que tes pages aient l'air du jeu.
+6. **Le style** : une seule façon de présenter tes pages, dite en une ligne ou deux, pour que la personne n'ait pas à réapprendre à les lire ; puis les couleurs, la police et les mots du jeu, pour ce qui le montre.
 7. **Ce que la personne veut**, dans ses mots, avec la date. Rien que tu aies déduit.
 8. **À trancher**.
 
@@ -61,6 +61,7 @@ unités sur trente se battent, la boutique marche, il n'y a pas encore de son.
 - `Calque.dire` écrit : « manche 6, combat 2, graine 7, à 14 s, l'équipe bleue gagne ».
 
 ## Le style
+Une page : le résultat en une phrase, ce qu'il y a à trancher, puis un tableau ou un graphique à la fois.
 Fond `#17161c`, texte `#f1ece4`, équipe orange `#e58a5c`, équipe bleue `#62a9d8`. Police : `interface/polices/`.
 On dit « manche », « unité », « graine ». Pas de rouge et vert pour comparer : ce sont déjà les dégâts et les soins.
 

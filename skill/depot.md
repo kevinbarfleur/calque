@@ -83,7 +83,7 @@ PNG, JPG ou WebP. On s'y rapproche à la molette.
 Mets dans le dossier tout ce qu'elle charge : scripts, polices, images, données. Elle s'ouvre dans la fenêtre, sans internet. Une page en ligne se donne avec `"adresse": "https://…"`, et s'ouvre alors dans le navigateur de la personne.
 
 - **La largeur.** 852 pixels quand Calque s'ouvre, environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux. Ce qui glisse du doigt ne glisse pas à la souris : mets-le sur plusieurs rangées.
-- **Le style** est celui de la fiche du projet : la page doit avoir l'air du jeu, pas d'un rapport.
+- **Le style** est celui de la fiche du projet, le même d'une page à l'autre : la personne ne doit pas réapprendre à lire à chaque livraison. Ce qui montre le jeu garde l'air du jeu.
 - **Le son** ne part qu'après un premier clic : c'est la règle du moteur. Calque le coupe quand on passe à une autre vue, et le rend au retour.
 - **Un film dans la page** part tout seul s'il a `muted`.
 - **La souris et le clavier.** `requestPointerLock()` marche au moment d'un clic ; Échap la rend, et la page doit accepter de la perdre. Ctrl + Tab, Ctrl + P et Ctrl + un chiffre restent à Calque.
