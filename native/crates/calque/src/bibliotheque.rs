@@ -130,7 +130,7 @@ impl Sujet {
             .any(|autre| autre.genre == vue.genre && autre.depot.cle == vue.depot.cle)
     }
 
-    /// La note d'une vue : la dernière écrite sur elle. Avant la version 0.9, il pouvait y en avoir plusieurs.
+    /// La note d'une vue : la dernière écrite sur elle. Avant la version 1.0, il pouvait y en avoir plusieurs.
     pub fn note(&self, depot: &str, vue: Genre) -> Option<&Retour> {
         (self.retours.iter()).find(|note| note.depot == depot && note.vue == Some(vue))
     }

@@ -94,7 +94,7 @@ impl Demandes {
                     demandes.commande = Some(avec(&mut arguments, Commande::Deposer));
                 }
                 "--skill" => demandes.commande = Some(avec(&mut arguments, Commande::Skill)),
-                // Avant la version 0.9, les notes étaient des avis.
+                // Avant la version 1.0, les notes étaient des avis.
                 "--notes" | "--avis" => {
                     let quoi = arguments.next_if(|suivant| !suivant.starts_with('-'));
                     demandes.commande = Some(Commande::Notes(quoi));

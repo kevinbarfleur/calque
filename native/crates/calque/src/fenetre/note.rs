@@ -218,7 +218,7 @@ impl Fenetre {
         note.enregistrer(&sujet.dossier, maintenant)
     }
 
-    /// Les avis commencés avant la version 0.9 deviennent des notes, là où on les avait laissés.
+    /// Les avis commencés avant la version 1.0 deviennent des notes, là où on les avait laissés.
     pub(super) fn reprendre_les_brouillons(&mut self) {
         let racine = brouillons::racine();
         for garde in brouillons::relire(&racine) {

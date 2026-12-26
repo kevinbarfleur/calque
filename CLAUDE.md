@@ -1,6 +1,6 @@
 # Travailler sur Calque
 
-L'application Windows où Kévin essaie ce que les fils livrent, et leur répond. Commencer par [README.md](README.md). Tout s'écrit en français simple, les commentaires du code aussi ; seuls `native/crates/ui` et `native/crates/live`, venus de Hideout, restent en anglais.
+L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse ses notes. Commencer par [README.md](README.md). Tout s'écrit en français simple, les commentaires du code aussi ; seuls `native/crates/ui` et `native/crates/live`, venus de Hideout, restent en anglais.
 
 ## Ce que Kévin en veut, dans ses mots (24 décembre 2026)
 
@@ -12,11 +12,15 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur répond
 - Pour un ami dont le jeu Godot est un auto-battler en 2D (25 décembre) : « il faut que l'outil puisse s'adapter, il faut que les agents puissent comprendre comment l'outil fonctionne avec un système de skills et s'adapter à comment rendre les informations » ; « c'est par rapport aux instructions et au contexte du projet que l'agent sait comment rendre les informations et les rendus. »
 - Un même style pour tous les documents (26 décembre) : « l'agent qui travaille n'a pas de questions à se demander, n'a pas de questions à se poser sur comment est-ce qu'il va mettre en forme le document pour me le présenter. Il va simplement utiliser le design system qui est proposé par Calc, qui est cohérent avec le style de Calc, pour me permettre de facilement voir et comprendre. » Le jeu, lui, garde son style : « tout ce qui est scène de jeu et éléments artistiques, c'est normal ».
 - Ce style doit être beau : « il a le droit quand même de faire pas mal d'illustrations » ; « un système de hero section avec une image » ; « J'aime quand mes applications sont magnifiques. »
+- Des notes, plus d'envoi (26 décembre) : « Je pense pas que ça devrait envoyer quoi que ce soit. Je pense juste que ça devrait laisser la note […] associée simplement à cette vue. Et ensuite, on n'a qu'à aller voir manuellement notre agent et dire qu'on a fait les reviews ». C'est ce qui « rend le truc compatible vraiment avec n'importe quel type d'agent ».
+- Un mode d'emploi « inclus dans le logiciel, une documentation sur la manière dont le logiciel est conçu et les commandes qui lui sont fournies » ; un installeur ; et un message à coller à n'importe quel agent, « marqué dans le GitHub » aussi : « ça peut être installé n'importe où, donc l'application se débrouillera ».
+- Des dossiers dans la liste, « pour une belle organisation bien simple » : « l'utilisateur pourra le faire lui s'il veut, mais l'agent pourra le faire lui » ; « il faut qu'il y ait une CLI pour contrôler la sidebar » ; Calque « gère les icônes lui-même des dossiers pour que ce soit cohérent » ; l'agent « a la responsabilité de garder l'espace de travail cohérent et bien rangé ».
+- Avec tout ça, « on sera bon pour la 1.0 ». Ensuite, « à part peut-être des fixes de bugs, je sais pas ce qu'on pourra rajouter avant que je lui envoie pour qu'il teste de son côté » : corriger d'abord, ajouter seulement ce qu'il demande.
 
 ## Sur son ordinateur
 
 - Ne jamais ouvrir une fenêtre depuis un outil, ni celle de Calque, ni celle d'un niveau : elle passerait devant les siennes. On essaie sous Linux (`essais/wine/`), ou sur le Windows de GitHub.
-- `essais/windows.ps1` et `essais/auto-battler.ps1` prennent la souris et le clavier. Ils refusent de tourner ailleurs que chez GitHub.
+- `essais/windows.ps1`, `essais/auto-battler.ps1` et `essais/installeur.ps1` prennent la souris et le clavier. Ils refusent de tourner ailleurs que chez GitHub.
 - Ses icônes ouvrent le Calque installé dans `%LOCALAPPDATA%\Programs\Calque`. Une nouvelle version se pose à côté du dossier `livrables` : le Calque installé la propose, et se remplace lui-même.
 - Fabriquer passe par `native/build.ps1`, qui laisse de la place aux autres agents.
 
@@ -25,8 +29,11 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur répond
 - `depot.rs` et `bibliotheque.rs` lisent les dossiers des fils ; `fenetre.rs` tient l'état ; `fenetre/` le dessine, un fichier par endroit de la fenêtre.
 - Un niveau (`jeu.rs`, `crates/live`) et une page (`web.rs`) sont de vraies fenêtres de Windows, posées sur leur zone. Rien de ce que Calque dessine ne peut les couvrir : les commandes se rangent autour, jamais dessus.
 - `lien.rs` parle avec `godot/calque.gd`, dans le niveau. Une ligne de JSON par message.
-- `document.rs` met le style de `skill/document/` à côté d'une page qui le demande. La page dit ce qu'on y répond par messages (`web.rs`) ; `fenetre/reponses.rs` le garde avec l'avis commencé, et le lui redit quand elle se rouvre.
-- `commandes.rs` répond aux agents sans ouvrir de fenêtre : `--deposer`, `--verifier`, `--avis`, `--skill`. `outils/deposer.py` fait la même vérification pour les fils de The Last Guest, qui n'ont pas Calque sous la main.
+- `document.rs` met le style de `skill/document/` à côté d'une page qui le demande. La page dit ce qu'on y répond par messages (`web.rs`) ; `fenetre/reponses.rs` le garde dans la note, et le lui redit quand elle se rouvre.
+- Une note par vue et par dépôt : `retours.rs` la lit et l'écrit, `fenetre/note.rs` la dessine. Elle est récrite au même endroit une demi-seconde après la dernière lettre. `note` est le mot de l'application ; sur le disque, le dossier s'appelle toujours `retours`, comme dans les livraisons d'avant.
+- Les dossiers de la liste s'appellent `rayons` dans le code, parce que « dossier » y veut déjà dire un dossier du disque. `rayons.rs` tient `livrables/dossiers.json`, `signes.rs` donne l'icône et la couleur d'après le nom, `fenetre/rayons.rs` dessine et range à la souris.
+- `commandes.rs` répond aux agents sans ouvrir de fenêtre. La liste est dans `COMMANDES`, d'où viennent `--aide` et la page « Mode d'emploi » ; `cargo test` vérifie que la skill les nomme toutes, et que le README donne le même message que l'application. `outils/deposer.py` fait la même vérification pour les fils de The Last Guest, qui n'ont pas Calque sous la main.
+- `installeur/calque.iss` écrit `%LOCALAPPDATA%\Calque\programme.txt`, et Calque le récrit à chaque ouverture : c'est par là qu'un agent le trouve. Le numéro `AppId` ne change jamais.
 - Le format des dépôts est dans [skill/depot.md](skill/depot.md), et nulle part ailleurs. Un champ ajouté doit rester facultatif : les anciens dépôts se relisent toujours. `cargo test` relit chaque exemple de la skill.
 - Un seul Calque pour tous. Rien de propre à un jeu dans l'application, dans `skill/` ni dans `docs/LISEZ-MOI.txt` : ni nom, ni lieu, ni règle. Ce qui est propre à The Last Guest va dans [docs/DEPOSER.md](docs/DEPOSER.md).
 
@@ -39,3 +46,4 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur répond
 - Un grand plan montré en petit scintille et perd ses traits fins : passer par `images.rs`, qui prépare chaque image en plusieurs tailles.
 - Le programme se fabrique sous Linux grâce aux programmes graphiques de `native/shaders`. Changer de version de `gpui-kit` oblige à les refaire sous Windows.
 - Chaque bouton doit avoir un nom (`accessibility_label`, `aria_label`) : l'essai sur Windows les trouve par leur nom.
+- `calque.iss` et les `.ps1` s'enregistrent en UTF-8 avec BOM, sinon leurs accents se cassent sous Windows.

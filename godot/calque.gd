@@ -11,7 +11,7 @@ extends Node
 ## - On s'y promène, en 3D ou en 2D : rien à écrire. Calque montre le joueur sur la carte. Quand on
 ##   choisit un endroit de la carte, le script y emmène le joueur.
 ## - Il n'y a pas de joueur à suivre (un auto-battler, des cartes, un menu) : dire où on en est, chaque
-##   fois que ça change, avec « Calque.dire("combat 2, graine 42, vague 3") ». L'avis donné dans Calque
+##   fois que ça change, avec « Calque.dire("combat 2, graine 42, vague 3") ». La note laissée dans Calque
 ##   répète ces mots : de quoi retrouver ce qui était à l'écran. Un jeu où l'on se promène peut le faire
 ##   aussi.
 ##

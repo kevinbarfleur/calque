@@ -1,4 +1,4 @@
-//! Les avis commencés avant la version 0.9, à reprendre.
+//! Les avis commencés avant la version 1.0, à reprendre.
 //!
 //! Un avis pas encore envoyé attendait à côté des réglages, dans `brouillons/<sujet>/<dépôt>/` : son texte,
 //! ses photos, et ce qu'on avait répondu dans les pages. Une note, elle, s'écrit tout de suite à sa place.

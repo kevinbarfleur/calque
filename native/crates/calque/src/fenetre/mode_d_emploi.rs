@@ -221,7 +221,8 @@ impl Fenetre {
                     .child(paragraphe(
                         "Ton agent range aussi : il nomme un dossier à chaque livraison, et met dans \
                          « Archives » ce qui a fini de servir. Une livraison ne déplace jamais ce que tu as \
-                         rangé toi-même.",
+                         rangé toi-même ; elle fait seulement ressortir des archives le sujet qu'elle \
+                         reprend.",
                     )),
             )
             .child(

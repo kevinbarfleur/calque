@@ -4,7 +4,7 @@
 //! part nulle part : une note reste accrochée à la vue qu'on regardait, et un agent vient la lire quand
 //! on le lui demande. Elle retient toute seule d'où chaque ligne et chaque photo ont été prises.
 //!
-//! Avant la version 0.9, c'étaient des avis, envoyés un par un. Leur fichier est le même : ils se
+//! Avant la version 1.0, c'étaient des avis, envoyés un par un. Leur fichier est le même : ils se
 //! relisent, et le dernier donné sur une vue devient sa note.
 
 use crate::depot::Genre;

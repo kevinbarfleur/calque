@@ -1193,7 +1193,7 @@ mod tests {
         };
         let (fiche, reprendre) = (Genre::Fiche, Avis::AReprendre);
         let un = deposer("Règles", "2026-12-24T10:00:00Z", "fiche");
-        // Avant la version 0.9, une vue pouvait recevoir deux avis de suite : les deux comptent.
+        // Avant la version 1.0, une vue pouvait recevoir deux avis de suite : les deux comptent.
         ecrire(&un, fiche, reprendre, "trop long", "2026-12-24T11:00:00Z");
         ecrire(&un, fiche, reprendre, "et trop dur", "2026-12-24T11:05:00Z");
         assert_eq!(attendent(), ["trop long", "et trop dur"]);
@@ -1376,6 +1376,20 @@ mod tests {
             let mut examen = Examen::default();
             examen.champs_inconnus(&json);
             assert_eq!(examen.remarques, Vec::<String>::new(), "{exemple}");
+        }
+    }
+
+    #[test]
+    fn le_message_du_readme_est_celui_de_calque() {
+        let mots = |texte: &str| texte.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(mots(include_str!("../../../../README.md")).contains(&mots(MESSAGE)));
+    }
+
+    #[test]
+    fn chaque_commande_est_dans_la_skill() {
+        for (commande, _) in COMMANDES {
+            let mot = commande.split(' ').next().unwrap();
+            assert!(SKILL[0].1.contains(&format!("`{mot}")), "{mot}");
         }
     }
 
