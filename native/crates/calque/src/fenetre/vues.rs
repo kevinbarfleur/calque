@@ -41,10 +41,10 @@ impl Fenetre {
                 .map(|depot| depot.problemes.join("\n"))
                 .filter(|problemes| !problemes.is_empty())
                 .map(SharedString::from);
-            return self.note("Ce dépôt ne contient rien à montrer.", problemes, cx);
+            return self.dire("Ce dépôt ne contient rien à montrer.", problemes, cx);
         };
         if let Some((titre, detail)) = self.en_route(vue) {
-            return self.note(titre, Some(detail), cx);
+            return self.dire(titre, Some(detail), cx);
         }
         if vue.genre.est_une_image() {
             return self.vue_planche(montre, vue, window, cx);
@@ -347,7 +347,7 @@ impl Fenetre {
                         )
                     })
                     .child(
-                        Button::new("niveau.photo", "Photo pour ton avis")
+                        Button::new("niveau.photo", "Photo pour ta note")
                             .icon(IconName::Camera)
                             .disabled(demarre)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -413,7 +413,7 @@ impl Fenetre {
             .clone();
         match lue {
             Ok(texte) => self.texte_a_lire(chemin.display().to_string().into(), texte, cx),
-            Err(erreur) => self.note(
+            Err(erreur) => self.dire(
                 format!("« {fichier} » ne peut pas être lu."),
                 Some(erreur),
                 cx,
@@ -568,7 +568,7 @@ impl Fenetre {
     }
 
     /// Une phrase au milieu du centre, et ce qui l'explique.
-    pub(super) fn note(
+    pub(super) fn dire(
         &self,
         texte: impl Into<SharedString>,
         detail: Option<SharedString>,
@@ -605,8 +605,8 @@ impl Fenetre {
     /// Le centre sans sujet : pas encore lu, ou rien dedans. C'est là qu'on apprend à un agent à s'en
     /// servir.
     pub(super) fn accueil(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> AnyElement {
-        if self.empreinte == 0 {
-            return self.note("Lecture des livrables…", None, cx);
+        if self.empreinte.is_none() {
+            return self.dire("Lecture des livrables…", None, cx);
         }
         let couleurs = cx.theme().colors;
         let petit = |texte: SharedString, teinte| {

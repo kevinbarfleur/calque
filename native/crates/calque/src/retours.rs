@@ -1,8 +1,11 @@
-//! Les avis : un dossier par avis, avec son texte et ses photos.
+//! Les notes : un dossier par note, avec son texte et ses photos.
 //!
-//! Calque les écrit à côté du sujet, dans `retours/<date>/retour.json`. Le texte à envoyer au fil dit
-//! ce qu'on a répondu dans ses pages, de quel dépôt il parle, où on était dans le jeu ou ce qu'on
-//! regardait, et où sont les photos : le fil sait les lire sur l'ordinateur.
+//! Calque les écrit à côté du sujet, dans `retours/<date>/retour.json`, pendant qu'on les tape. Rien ne
+//! part nulle part : une note reste accrochée à la vue qu'on regardait, et un agent vient la lire quand
+//! on le lui demande. Elle retient toute seule d'où chaque ligne et chaque photo ont été prises.
+//!
+//! Avant la version 0.9, c'étaient des avis, envoyés un par un. Leur fichier est le même : ils se
+//! relisent, et le dernier donné sur une vue devient sa note.
 
 use crate::depot::Genre;
 use crate::temps;
@@ -11,17 +14,21 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs::File;
-use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
+use std::io::{ErrorKind, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 const FICHIER: &str = "retour.json";
+/// Son nom, le temps de s'écrire.
+const PROVISOIRE: &str = "retour.tmp";
 /// Ce que le jeu a écrit pendant qu'on y jouait.
 const JOURNAL: &str = "niveau.txt";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Ce que la note dit de ce qu'elle regarde.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Avis {
     /// Il y a quelque chose à reprendre, ou une question.
+    #[default]
     AReprendre,
     Bon,
 }
@@ -110,7 +117,7 @@ impl fmt::Display for Devant {
     }
 }
 
-/// D'où un avis est donné, ou une photo prise. Rien ne les distingue dans le fichier que leurs champs :
+/// D'où une ligne est écrite, ou une photo prise. Rien ne les distingue dans le fichier que leurs champs :
 /// un endroit a toujours ses x et y, une étape toujours ses mots.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -131,6 +138,36 @@ impl Ou {
                 }))
             }
             jeu => Some(jeu),
+        }
+    }
+
+    /// Le même endroit, à un pas et un coup d'œil près : ce qu'on y écrit se lit d'un bloc.
+    fn est_le_meme(&self, autre: &Self) -> bool {
+        let (Self::Niveau(un), Self::Niveau(deux)) = (self, autre) else {
+            return self == autre;
+        };
+        // En mètres dans un niveau, en pixels dans un jeu en 2D.
+        let (ecart, pas) = match (un.z, deux.z) {
+            (Some(z), Some(autre)) => (z - autre, 2.),
+            (None, None) => (0., 48.),
+            _ => return false,
+        };
+        let regard = match (un.cap, deux.cap) {
+            (Some(cap), Some(autre)) => (cap - autre + 180.).rem_euclid(360.) - 180.,
+            _ => 0.,
+        };
+        (un.x - deux.x).hypot(un.y - deux.y).hypot(ecart) < pas
+            && regard.abs() < 45.
+            && (&un.pres_de, &un.ici) == (&deux.pres_de, &deux.ici)
+    }
+
+    /// Ce qui annonce les lignes écrites là.
+    fn en_tete(&self) -> String {
+        match self {
+            Self::Niveau(endroit) if endroit.pres_de.is_empty() => format!("En {endroit} :"),
+            Self::Niveau(endroit) => format!("P{} :", &endroit.to_string()[1..]),
+            Self::Jeu(etape) => format!("Le jeu disait {etape} :"),
+            Self::Devant(devant) => format!("{devant} :"),
         }
     }
 }
@@ -170,32 +207,36 @@ impl Reponse {
     }
 }
 
-/// Un avis, comme il est écrit sur le disque.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Une note, comme elle est écrite sur le disque.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Retour {
-    /// Le nom de son dossier.
+    /// Le nom de son dossier. Vide tant qu'elle n'en a pas.
     #[serde(skip)]
     pub cle: String,
     #[serde(skip)]
     pub dossier: PathBuf,
-    /// Le dépôt dont il parle.
+    /// Le dépôt dont elle parle.
     pub depot: String,
     pub fil: String,
     pub avis: Avis,
+    /// Mot pour mot ce qui a été tapé.
     #[serde(default)]
     pub texte: String,
     /// Ce qu'on a répondu dans les pages du dépôt.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reponses: Vec<Reponse>,
-    /// La vue ouverte quand il a été écrit.
+    /// La vue à laquelle elle est accrochée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vue: Option<Genre>,
     #[serde(default)]
     pub photos: Vec<String>,
-    /// Où il était en l'envoyant.
+    /// D'où toutes ses lignes ont été écrites, si c'est du même endroit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ou: Option<Ou>,
-    /// Où il était en prenant chaque photo.
+    /// Sinon, d'où chacune l'a été. La première ligne a le numéro 1.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ou_des_lignes: BTreeMap<usize, Ou>,
+    /// D'où chaque photo a été prise.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub ou_des_photos: BTreeMap<String, Ou>,
     /// Combien d'images par seconde le jeu montrait alors.
@@ -204,34 +245,252 @@ pub struct Retour {
     /// Le nom du fichier où est ce que le jeu a écrit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journal: Option<String>,
+    /// Son dernier changement.
     #[serde(default)]
     pub date: String,
 }
 
 impl Retour {
+    /// Une note vide, sur la vue d'un dépôt. Elle n'est pas encore sur le disque.
+    pub fn nouveau(depot: &str, fil: &str, vue: Genre) -> Self {
+        Self {
+            depot: depot.into(),
+            fil: fil.into(),
+            vue: Some(vue),
+            ..Self::default()
+        }
+    }
+
     pub fn quand(&self) -> Option<Timestamp> {
         temps::lire(&self.date)
     }
+
+    /// Il y a quelque chose à y lire, à part « C'est bon ».
+    pub fn dit_quelque_chose(&self) -> bool {
+        !self.texte.trim().is_empty() || !self.photos.is_empty() || !self.reponses.is_empty()
+    }
+
+    /// Elle ne dit rien : elle ne compte pour personne.
+    pub fn est_vide(&self) -> bool {
+        self.avis != Avis::Bon && !self.dit_quelque_chose()
+    }
+
+    /// Ses lignes, et d'où chacune a été écrite.
+    fn lignes(&self) -> Vec<(&str, Option<&Ou>)> {
+        let partout = self.ou.as_ref().filter(|_| self.ou_des_lignes.is_empty());
+        self.texte
+            .split('\n')
+            .enumerate()
+            .map(|(rang, ligne)| (ligne, self.ou_des_lignes.get(&(rang + 1)).or(partout)))
+            .collect()
+    }
+
+    /// Change son texte. Une ligne commencée maintenant retient qu'on était `ici` ; une ligne qu'on
+    /// corrige garde l'endroit où elle a été écrite.
+    pub fn ecrire_le_texte(&mut self, texte: &str, ici: Option<&Ou>) {
+        let avant = self.lignes();
+        let apres: Vec<&str> = texte.split('\n').collect();
+        let pareilles =
+            |(ancienne, nouvelle): &(&(&str, Option<&Ou>), &&str)| ancienne.0 == **nouvelle;
+        let debut = avant.iter().zip(&apres).take_while(pareilles).count();
+        let fin = (avant[debut..].iter().rev().zip(apres[debut..].iter().rev()))
+            .take_while(pareilles)
+            .count();
+        let changees = &avant[debut..avant.len() - fin];
+        let mut ou: Vec<Option<Ou>> = Vec::with_capacity(apres.len());
+        for (rang, ligne) in apres.iter().enumerate() {
+            let endroit = if ligne.trim().is_empty() {
+                None
+            } else if rang < debut {
+                avant[rang].1.cloned()
+            } else if rang >= apres.len() - fin {
+                avant[avant.len() - (apres.len() - rang)].1.cloned()
+            } else if let Some((_, endroit)) = changees
+                .iter()
+                .find(|(ancienne, _)| vient_de(ligne, ancienne))
+            {
+                endroit.cloned()
+            } else {
+                // À un pas de la ligne du dessus, c'est encore là.
+                let dessus = ou.iter().rev().flatten().next();
+                match (dessus, ici) {
+                    (Some(dessus), Some(ici)) if dessus.est_le_meme(ici) => Some(dessus.clone()),
+                    _ => ici.cloned(),
+                }
+            };
+            ou.push(endroit);
+        }
+        let ecrites: Vec<(usize, Option<Ou>)> = (ou.into_iter().enumerate())
+            .filter(|(rang, _)| !apres[*rang].trim().is_empty())
+            .collect();
+        let un_seul = ecrites.windows(2).all(|deux| deux[0].1 == deux[1].1);
+        (self.ou, self.ou_des_lignes) = if un_seul {
+            let premier = ecrites.into_iter().next();
+            (premier.and_then(|(_, ou)| ou), BTreeMap::new())
+        } else {
+            let lignes = ecrites
+                .into_iter()
+                .filter_map(|(rang, ou)| Some((rang + 1, ou?)));
+            (None, lignes.collect())
+        };
+        self.texte = texte.to_string();
+    }
+
+    /// Lui donne son dossier, à côté du sujet, si elle n'en a pas.
+    pub fn poser(&mut self, sujet: &Path, maintenant: Timestamp) -> std::io::Result<()> {
+        if !self.cle.is_empty() && self.dossier.is_dir() {
+            return Ok(());
+        }
+        let racine = sujet.join(crate::bibliotheque::RETOURS);
+        std::fs::create_dir_all(&racine)?;
+        let base = temps::pour_un_nom(maintenant);
+        (self.cle, self.dossier) = (0..100)
+            .map(|essai| match essai {
+                0 => base.clone(),
+                n => format!("{base}-{n:02}"),
+            })
+            .find_map(|cle| {
+                let dossier = racine.join(&cle);
+                std::fs::create_dir(&dossier).ok().map(|()| (cle, dossier))
+            })
+            .ok_or_else(|| std::io::Error::other("impossible de créer le dossier de la note"))?;
+        Ok(())
+    }
+
+    /// L'écrit sur le disque. `retour.json` arrive d'un coup : personne n'en lit la moitié.
+    pub fn enregistrer(&mut self, sujet: &Path, maintenant: Timestamp) -> std::io::Result<()> {
+        self.poser(sujet, maintenant)?;
+        self.date = maintenant.to_string();
+        let provisoire = self.dossier.join(PROVISOIRE);
+        std::fs::write(&provisoire, serde_json::to_string_pretty(self)?)?;
+        std::fs::rename(provisoire, self.dossier.join(FICHIER))
+    }
+
+    /// Enlève son dossier du disque. Un fichier que Calque n'y a pas mis reste, et le dossier avec lui.
+    pub fn effacer(&self) -> std::io::Result<()> {
+        if self.cle.is_empty() {
+            return Ok(());
+        }
+        let ici = |nom: &str| self.dossier.join(nom);
+        for nom in [FICHIER, JOURNAL, PROVISOIRE] {
+            match std::fs::remove_file(ici(nom)) {
+                Err(erreur) if erreur.kind() != ErrorKind::NotFound => return Err(erreur),
+                _ => {}
+            }
+        }
+        let _ = std::fs::remove_dir(&self.dossier);
+        Ok(())
+    }
+
+    /// Ajoute une photo déjà rangée dans son dossier.
+    pub fn joindre(&mut self, photo: String, ou: Option<Ou>) {
+        if let Some(ou) = ou {
+            self.ou_des_photos.insert(photo.clone(), ou);
+        }
+        self.photos.push(photo);
+    }
+
+    pub fn retirer_la_photo(&mut self, photo: &str) {
+        self.photos.retain(|autre| autre != photo);
+        self.ou_des_photos.remove(photo);
+        if let Err(erreur) = std::fs::remove_file(self.dossier.join(photo)) {
+            log::warn!("{photo} reste dans {} : {erreur}", self.dossier.display());
+        }
+    }
+
+    /// Joint ce que le jeu a écrit. Sans lui, la note vaut quand même.
+    pub fn joindre_le_journal(&mut self, journal: &Path) {
+        match copier_le_journal(journal, &self.dossier.join(JOURNAL)) {
+            Ok(()) => self.journal = Some(JOURNAL.into()),
+            Err(erreur) => log::warn!("journal du jeu non joint : {erreur}"),
+        }
+    }
+
+    /// Ce qu'un agent en lit : « C'est bon », les réponses données dans les pages, ce qui est écrit et
+    /// d'où, puis les fichiers.
+    pub fn en_clair(&self) -> String {
+        let bon = (self.avis == Avis::Bon).then(|| "C'est bon pour moi.".to_string());
+        let reponses = self.reponses.iter().map(|dite| {
+            let reponse = dite.reponse.replace('\n', "\n→ ");
+            format!("{}\n→ {reponse}", dite.intitule())
+        });
+        let cadence = (self.images_par_seconde)
+            .map(|images| format!("Le jeu montrait {images} images par seconde."));
+        let parts: Vec<String> = bon
+            .into_iter()
+            .chain(reponses)
+            .chain(self.paragraphes())
+            .chain(cadence)
+            .chain(self.fichiers())
+            .collect();
+        parts.join("\n\n")
+    }
+
+    /// Le texte, un paragraphe par endroit.
+    fn paragraphes(&self) -> Vec<String> {
+        let mut parts: Vec<(Option<&Ou>, Vec<&str>)> = Vec::new();
+        for (ligne, ou) in self.lignes() {
+            match parts.last_mut() {
+                // Une ligne vide ne change pas d'endroit.
+                Some((dernier, lignes)) if *dernier == ou || ligne.trim().is_empty() => {
+                    lignes.push(ligne);
+                }
+                _ => parts.push((ou, vec![ligne])),
+            }
+        }
+        let mut dans_le_jeu = false;
+        (parts.into_iter())
+            .filter_map(|(ou, lignes)| {
+                let texte = lignes.join("\n").trim().to_string();
+                if texte.is_empty() {
+                    return None;
+                }
+                let en_tete = match ou {
+                    Some(ou) => ou.en_tete(),
+                    // Après un endroit du jeu, il faut dire qu'on n'y est plus.
+                    None if dans_le_jeu => "Hors du jeu :".into(),
+                    None => return Some(texte),
+                };
+                dans_le_jeu = true;
+                Some(format!("{en_tete}\n{texte}"))
+            })
+            .collect()
+    }
+
+    fn fichiers(&self) -> Option<String> {
+        let photos = self
+            .photos
+            .iter()
+            .map(|photo| match self.ou_des_photos.get(photo) {
+                Some(ou) => format!("- {photo}, {ou}"),
+                None => format!("- {photo}"),
+            });
+        let journal = (self.journal.iter()).map(|nom| format!("- {nom}, ce que le jeu a écrit"));
+        let fichiers: Vec<String> = photos.chain(journal).collect();
+        (!fichiers.is_empty())
+            .then(|| format!("Dans {} :\n{}", self.dossier.display(), fichiers.join("\n")))
+    }
 }
 
-/// Un avis à écrire. Les photos sont des images PNG déjà prêtes, chacune avec l'endroit où elle a été
-/// prise.
-#[derive(Clone, Debug)]
-pub struct Nouveau {
-    pub depot: String,
-    pub fil: String,
-    pub avis: Avis,
-    pub texte: String,
-    pub reponses: Vec<Reponse>,
-    pub vue: Option<Genre>,
-    pub photos: Vec<(Vec<u8>, Option<Ou>)>,
-    pub ou: Option<Ou>,
-    pub images_par_seconde: Option<u32>,
-    /// Le journal du jeu dont il parle.
-    pub journal: Option<PathBuf>,
+/// La ligne vient d'une ancienne, corrigée ou coupée : au moins la moitié de ses lettres y étaient déjà,
+/// au début ou à la fin.
+fn vient_de(ligne: &str, ancienne: &str) -> bool {
+    let [ligne, ancienne] = [ligne, ancienne].map(|texte| texte.chars().collect::<Vec<char>>());
+    let debut = ligne
+        .iter()
+        .zip(&ancienne)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let fin = (ligne[debut..]
+        .iter()
+        .rev()
+        .zip(ancienne[debut..].iter().rev()))
+    .take_while(|(a, b)| a == b)
+    .count();
+    2 * (debut + fin) >= ligne.len()
 }
 
-/// Lit un avis. `None` : le dossier n'en contient pas, ou il est en train de s'écrire.
+/// Lit une note. `None` : le dossier n'en contient pas, ou elle est en train de s'écrire.
 pub fn lire(dossier: &Path) -> Result<Option<Retour>, String> {
     let Ok(texte) = std::fs::read_to_string(dossier.join(FICHIER)) else {
         return Ok(None);
@@ -243,64 +502,17 @@ pub fn lire(dossier: &Path) -> Result<Option<Retour>, String> {
     Ok(Some(retour))
 }
 
-/// Écrit un avis dans le dossier du sujet. Le `retour.json` vient en dernier : tant qu'il n'est pas
-/// là, l'avis n'existe pas.
-pub fn enregistrer(
-    sujet: &Path,
-    nouveau: &Nouveau,
-    maintenant: Timestamp,
-) -> std::io::Result<Retour> {
-    let racine = sujet.join(crate::bibliotheque::RETOURS);
-    std::fs::create_dir_all(&racine)?;
-    let base = temps::pour_un_nom(maintenant);
-    let (cle, dossier) = (0..100)
-        .map(|essai| match essai {
-            0 => base.clone(),
-            n => format!("{base}-{n:02}"),
-        })
-        .find_map(|cle| {
-            let dossier = racine.join(&cle);
-            std::fs::create_dir(&dossier).ok().map(|()| (cle, dossier))
-        })
-        .ok_or_else(|| std::io::Error::other("impossible de créer le dossier de l'avis"))?;
-    let mut photos = Vec::new();
-    let mut ou_des_photos = BTreeMap::new();
-    for (index, (image, ou)) in nouveau.photos.iter().enumerate() {
-        let nom = format!("photo-{}.png", index + 1);
-        std::fs::write(dossier.join(&nom), image)?;
-        if let Some(ou) = ou {
-            ou_des_photos.insert(nom.clone(), ou.clone());
+/// Range une photo PNG dans le dossier d'une note, sous le premier nom libre, et rend ce nom.
+pub fn ranger_une_photo(dossier: &Path, image: &[u8]) -> std::io::Result<String> {
+    for rang in 1.. {
+        let nom = format!("photo-{rang}.png");
+        match File::create_new(dossier.join(&nom)) {
+            Ok(mut fichier) => return fichier.write_all(image).map(|()| nom),
+            Err(erreur) if erreur.kind() == ErrorKind::AlreadyExists => {}
+            Err(erreur) => return Err(erreur),
         }
-        photos.push(nom);
     }
-    // Sans son journal, l'avis part quand même.
-    let journal = nouveau.journal.as_ref().and_then(|journal| {
-        copier_le_journal(journal, &dossier.join(JOURNAL))
-            .inspect_err(|erreur| log::warn!("journal du jeu non joint : {erreur}"))
-            .ok()?;
-        Some(JOURNAL.to_string())
-    });
-    let retour = Retour {
-        cle,
-        dossier: dossier.clone(),
-        depot: nouveau.depot.clone(),
-        fil: nouveau.fil.clone(),
-        avis: nouveau.avis,
-        texte: nouveau.texte.trim().to_string(),
-        reponses: nouveau.reponses.clone(),
-        vue: nouveau.vue,
-        photos,
-        ou: nouveau.ou.clone(),
-        ou_des_photos,
-        images_par_seconde: nouveau.images_par_seconde,
-        journal,
-        date: maintenant.to_string(),
-    };
-    let json = serde_json::to_string_pretty(&retour)?;
-    let provisoire = dossier.join("retour.tmp");
-    std::fs::write(&provisoire, json)?;
-    std::fs::rename(provisoire, dossier.join(FICHIER))?;
-    Ok(retour)
+    unreachable!("il y a toujours un nom libre")
 }
 
 /// Copie ce que le jeu a écrit. D'un journal énorme, seulement le début, qui nomme la carte
@@ -318,103 +530,39 @@ fn copier_le_journal(de: &Path, vers: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Le message à coller dans le fil : l'avis et les réponses, puis de quoi il parle et où sont les
-/// photos.
-pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String {
-    let mut message = ce_qu_il_dit(retour);
-    message.push_str("\n\n(Depuis Calque : ");
-    message.push_str(sujet);
-    if let Some(vue) = retour.vue {
-        message.push_str(", ");
-        message.push_str(vue.nom());
-    }
-    if !titre_du_depot.is_empty() {
-        message.push_str(&format!(", « {titre_du_depot} »"));
-    }
-    message.push_str(&format!(", dépôt {}.", retour.depot));
-    if let Some(ou) = &retour.ou {
-        let verbe = match (ou, retour.vue) {
-            (Ou::Niveau(_), _) => "J'étais",
-            (Ou::Jeu(_), _) => "Le jeu disait",
-            (_, Some(Genre::Musique)) => "J'écoutais",
-            _ => "Je regardais",
-        };
-        message.push_str(&format!("\n{verbe} {ou}."));
-    }
-    if let Some(images) = retour.images_par_seconde {
-        message.push_str(&format!("\n{images} images par seconde."));
-    }
-    let fichiers: Vec<String> = retour
-        .photos
-        .iter()
-        .map(|photo| match retour.ou_des_photos.get(photo) {
-            Some(ou) => format!("{photo}, {ou}"),
-            None => photo.clone(),
-        })
-        .chain(
-            retour
-                .journal
-                .iter()
-                .map(|journal| format!("{journal}, ce que le jeu a écrit")),
-        )
-        .collect();
-    if !fichiers.is_empty() {
-        message.push_str(&format!(
-            "\nDans {} :\n- {}",
-            retour.dossier.display(),
-            fichiers.join("\n- ")
-        ));
-    }
-    message.push(')');
-    message
-}
-
-/// Ce que dit un avis : « C'est bon », les réponses données dans les pages, et ce qui est écrit.
-fn ce_qu_il_dit(retour: &Retour) -> String {
-    let texte = retour.texte.trim();
-    let bon = match retour.avis {
-        Avis::Bon => "C'est bon pour moi.",
-        Avis::AReprendre => "",
-    };
-    if retour.reponses.is_empty() {
-        return [bon, texte].join(" ").trim().to_string();
-    }
-    let reponses: Vec<String> = retour
-        .reponses
-        .iter()
-        .map(|dite| {
-            format!(
-                "{}\n→ {}",
-                dite.intitule(),
-                dite.reponse.replace('\n', "\n→ ")
-            )
-        })
-        .collect();
-    std::iter::once(bon)
-        .chain(reponses.iter().map(String::as_str))
-        .chain([texte])
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n")
+/// Une note déjà écrite, pour les essais.
+#[cfg(test)]
+pub fn d_essai(
+    sujet: &Path,
+    depot: &str,
+    vue: Genre,
+    avis: Avis,
+    texte: &str,
+    quand: &str,
+) -> Retour {
+    let mut note = Retour::nouveau(depot, "World", vue);
+    note.avis = avis;
+    note.ecrire_le_texte(texte, None);
+    note.enregistrer(sujet, temps::lire(quand).unwrap())
+        .unwrap();
+    note
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn nouveau(texte: &str, avis: Avis, photos: usize) -> Nouveau {
-        Nouveau {
-            depot: "2026-12-24-2000-world".into(),
-            fil: "World".into(),
-            avis,
-            texte: texte.into(),
-            reponses: Vec::new(),
-            vue: Some(Genre::Carte),
-            photos: vec![(b"png".to_vec(), None); photos],
-            ou: None,
-            images_par_seconde: None,
-            journal: None,
-        }
+    const DEPOT: &str = "2026-12-24-2000-world";
+    const QUAND: &str = "2026-12-24T22:30:15Z";
+
+    fn quand(texte: &str) -> Timestamp {
+        temps::lire(texte).unwrap()
+    }
+
+    fn note(vue: Genre, texte: &str) -> Retour {
+        let mut note = Retour::nouveau(DEPOT, "World", vue);
+        note.ecrire_le_texte(texte, None);
+        note
     }
 
     fn endroit(cap: f64, pres_de: &str) -> Ou {
@@ -436,32 +584,45 @@ mod tests {
     }
 
     #[test]
-    fn un_avis_s_ecrit_puis_se_relit() {
+    fn une_note_se_recrit_au_meme_endroit() {
         let dossier = tempfile::tempdir().unwrap();
-        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
-        let ecrit = enregistrer(
-            dossier.path(),
-            &nouveau(" Trop bas. ", Avis::AReprendre, 2),
-            quand,
-        )
-        .unwrap();
-        assert_eq!(ecrit.cle, "2026-12-24-223015");
-        assert_eq!(ecrit.photos, ["photo-1.png", "photo-2.png"]);
-        assert!(ecrit.dossier.join("photo-2.png").is_file());
-        let relu = lire(&ecrit.dossier).unwrap().unwrap();
-        assert_eq!(relu, ecrit);
-        assert_eq!(relu.texte, "Trop bas.");
-        // Un second avis dans la même seconde garde sa place.
-        let second = enregistrer(
-            dossier.path(),
-            &nouveau("Et trop loin.", Avis::Bon, 0),
-            quand,
+        let mut ecrite = note(Genre::Carte, "Trop bas. ");
+        ecrite.enregistrer(dossier.path(), quand(QUAND)).unwrap();
+        assert_eq!(ecrite.cle, "2026-12-24-223015");
+        for image in ["un", "deux"] {
+            let nom = ranger_une_photo(&ecrite.dossier, image.as_bytes()).unwrap();
+            ecrite.joindre(nom, None);
+        }
+        assert_eq!(ecrite.photos, ["photo-1.png", "photo-2.png"]);
+        ecrite.ecrire_le_texte("Trop bas. Et loin.", None);
+        ecrite
+            .enregistrer(dossier.path(), quand("2026-12-24T23:00:00Z"))
+            .unwrap();
+        let relue = lire(&ecrite.dossier).unwrap().unwrap();
+        assert_eq!(relue, ecrite);
+        assert_eq!(relue.cle, "2026-12-24-223015", "son dossier garde son nom");
+        assert_eq!(relue.quand(), Some(quand("2026-12-24T23:00:00Z")));
+        // Ce qu'on tape se garde tel quel : l'espace de la fin est peut-être celui de la suite.
+        let espace = note(Genre::Carte, "Trop bas. ");
+        assert_eq!(espace.texte, "Trop bas. ");
+
+        // Une photo retirée libère son nom, sans déranger l'autre.
+        ecrite.retirer_la_photo("photo-1.png");
+        assert_eq!(ecrite.photos, ["photo-2.png"]);
+        assert!(!ecrite.dossier.join("photo-1.png").exists());
+        assert_eq!(
+            ranger_une_photo(&ecrite.dossier, b"trois").unwrap(),
+            "photo-1.png"
         );
-        assert_eq!(second.unwrap().cle, "2026-12-24-223015-01");
+
+        // Une seconde note, dans la même seconde, a son dossier à elle.
+        let mut seconde = note(Genre::Fiche, "Et trop long.");
+        seconde.enregistrer(dossier.path(), quand(QUAND)).unwrap();
+        assert_eq!(seconde.cle, "2026-12-24-223015-01");
     }
 
     #[test]
-    fn un_dossier_sans_avis_ne_dit_rien() {
+    fn un_dossier_sans_note_ne_dit_rien() {
         let dossier = tempfile::tempdir().unwrap();
         assert_eq!(lire(dossier.path()).unwrap(), None);
         std::fs::write(dossier.path().join(FICHIER), "{").unwrap();
@@ -469,36 +630,128 @@ mod tests {
     }
 
     #[test]
-    fn le_message_dit_de_quoi_il_parle() {
-        let dossier = tempfile::tempdir().unwrap();
-        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
-        let retour = enregistrer(
-            dossier.path(),
-            &nouveau("Trop bas.", Avis::AReprendre, 1),
-            quand,
-        )
-        .unwrap();
-        let message = en_message("Aubépine", "Le plan", &retour);
-        assert!(message.starts_with("Trop bas.\n\n(Depuis Calque : Aubépine, Carte, « Le plan »"));
-        assert!(message.contains("dépôt 2026-12-24-2000-world."));
-        assert!(message.ends_with("\n- photo-1.png)"));
-        let bon = enregistrer(dossier.path(), &nouveau("", Avis::Bon, 0), quand).unwrap();
-        assert!(en_message("Aubépine", "", &bon).starts_with("C'est bon pour moi.\n\n"));
+    fn une_note_vide_ne_compte_pas() {
+        let mut note = note(Genre::Carte, " \n ");
+        assert!(note.est_vide());
+        note.avis = Avis::Bon;
+        assert!(!note.est_vide() && !note.dit_quelque_chose());
+        note.avis = Avis::AReprendre;
+        note.joindre("photo-1.png".into(), None);
+        assert!(!note.est_vide() && note.dit_quelque_chose());
     }
 
     #[test]
-    fn les_reponses_partent_mot_pour_mot() {
+    fn un_avis_d_avant_se_relit_comme_une_note() {
         let dossier = tempfile::tempdir().unwrap();
-        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
+        let ecrit = r#"{ "depot": "2026-12-24-2000-world", "fil": "World", "avis": "a-reprendre",
+            "texte": "Trop rond.\nEt trop petit.", "vue": "dessins", "photos": ["photo-1.png"],
+            "ou": { "titre": "Le crabe" }, "date": "2026-12-24T22:30:15Z" }"#;
+        std::fs::write(dossier.path().join(FICHIER), ecrit).unwrap();
+        let mut note = lire(dossier.path()).unwrap().unwrap();
+        assert!(
+            note.en_clair()
+                .starts_with("« Le crabe » :\nTrop rond.\nEt trop petit.\n\nDans ")
+        );
+        // On la continue devant un autre dessin : ce qui était écrit garde le sien.
+        note.ecrire_le_texte(
+            "Trop rond.\nEt trop petit.\nMieux.",
+            Some(&devant("La taupe", None)),
+        );
+        assert_eq!(note.ou, None);
+        let lignes: Vec<(usize, String)> = (note.ou_des_lignes.iter())
+            .map(|(ligne, ou)| (*ligne, ou.to_string()))
+            .collect();
+        let crabe = "« Le crabe »".to_string();
+        assert_eq!(
+            lignes,
+            [(1, crabe.clone()), (2, crabe), (3, "« La taupe »".into())]
+        );
+    }
+
+    #[test]
+    fn chaque_ligne_garde_l_endroit_ou_elle_a_ete_ecrite() {
+        let [crabe, taupe] = ["Le crabe", "La taupe"].map(|titre| devant(titre, None));
+        let mut note = note(Genre::Dessins, "");
+        let ou = |note: &Retour| -> Vec<String> {
+            (note.lignes().iter())
+                .map(|(ligne, ou)| match ou {
+                    Some(Ou::Devant(devant)) => format!("{ligne}|{}", devant.titre),
+                    _ => format!("{ligne}|"),
+                })
+                .collect()
+        };
+        // Tapée lettre à lettre, la première ligne reste celle du crabe.
+        for texte in ["T", "Tr", "Trop", "Trop rond"] {
+            note.ecrire_le_texte(texte, Some(&crabe));
+        }
+        assert_eq!(
+            (note.ou.as_ref(), note.ou_des_lignes.len()),
+            (Some(&crabe), 0)
+        );
+        for texte in ["Trop rond\n", "Trop rond\nO", "Trop rond\nOn la garde"] {
+            note.ecrire_le_texte(texte, Some(&taupe));
+        }
+        assert_eq!(ou(&note), ["Trop rond|Le crabe", "On la garde|La taupe"]);
+        // Corriger la première depuis la taupe ne la déplace pas, la couper en deux non plus.
+        note.ecrire_le_texte("Bien trop rond\nOn la garde", Some(&taupe));
+        note.ecrire_le_texte("Bien trop\n rond\nOn la garde", Some(&taupe));
+        assert_eq!(
+            ou(&note),
+            [
+                "Bien trop|Le crabe",
+                " rond|Le crabe",
+                "On la garde|La taupe"
+            ]
+        );
+        // Une ligne glissée entre deux autres est d'ici.
+        note.ecrire_le_texte("Bien trop\n rond\nEt vert\nOn la garde", Some(&taupe));
+        assert_eq!(ou(&note)[2], "Et vert|La taupe");
+        // Tout effacer puis récrire repart de zéro.
+        note.ecrire_le_texte("", Some(&taupe));
+        assert_eq!((note.ou.clone(), note.ou_des_lignes.len()), (None, 0));
+        note.ecrire_le_texte("Rien à dire", Some(&taupe));
+        assert_eq!(note.ou, Some(taupe));
+    }
+
+    #[test]
+    fn a_un_pas_pres_c_est_le_meme_endroit() {
+        let ici = |x: f64, cap: f64| {
+            Ou::Niveau(Endroit {
+                x,
+                y: 25.,
+                z: Some(3.),
+                cap: Some(cap),
+                ..Endroit::default()
+            })
+        };
+        let mut note = note(Genre::Jouer, "");
+        note.ecrire_le_texte("Un", Some(&ici(10., 350.)));
+        note.ecrire_le_texte("Un\nDeux", Some(&ici(11.2, 10.)));
+        assert_eq!(
+            note.ou,
+            Some(ici(10., 350.)),
+            "un pas et un coup d'œil plus loin"
+        );
+        note.ecrire_le_texte("Un\nDeux\nTrois", Some(&ici(11.2, 120.)));
+        assert_eq!(note.ou_des_lignes.len(), 3, "il regarde ailleurs");
+        note.ecrire_le_texte("Un\nDeux\nTrois\nQuatre", None);
+        let clair = note.en_clair();
+        let attendu = "En x 10.0, y 25.0, z 3.0, face au nord :\nUn\nDeux\n\n\
+                       En x 11.2, y 25.0, z 3.0, face au sud-est :\nTrois\n\n\
+                       Hors du jeu :\nQuatre";
+        assert_eq!(clair, attendu);
+    }
+
+    #[test]
+    fn un_agent_lit_les_reponses_mot_pour_mot() {
         let dite = |question: &str, reponse: &str, titre: &str| Reponse {
             question: question.into(),
             reponse: reponse.into(),
             page: "bilan.html".into(),
             titre: titre.into(),
         };
-        let mut nouveau = nouveau("", Avis::AReprendre, 0);
-        nouveau.vue = Some(Genre::Page);
-        nouveau.reponses = vec![
+        let mut note = note(Genre::Page, "");
+        note.reponses = vec![
             dite("Comment calmer les archers ?", "Renforcer le bouclier", ""),
             dite(
                 "Le bruit de chaque unité",
@@ -506,77 +759,68 @@ mod tests {
                 "Les sons",
             ),
         ];
-        let mut dit = |texte: &str, avis| {
-            nouveau.texte = texte.into();
-            nouveau.avis = avis;
-            let retour = enregistrer(dossier.path(), &nouveau, quand).unwrap();
-            assert_eq!(lire(&retour.dossier).unwrap().unwrap(), retour);
-            let message = en_message("Les combats", "", &retour);
-            message.split_once("\n\n(Depuis").unwrap().0.to_string()
-        };
         let reponses = "Comment calmer les archers ?\n\
                         → Renforcer le bouclier\n\n\
                         Le bruit de chaque unité (Les sons)\n\
                         → Ça va : L'archer\n\
                         → À changer : Le géant";
-        assert_eq!(dit("", Avis::AReprendre), reponses);
+        assert_eq!(note.en_clair(), reponses);
+        note.ecrire_le_texte("Et vite.\n", None);
+        assert_eq!(note.en_clair(), format!("{reponses}\n\nEt vite."));
+        note.avis = Avis::Bon;
         assert_eq!(
-            dit("Et vite.", Avis::AReprendre),
-            format!("{reponses}\n\nEt vite.")
+            note.en_clair(),
+            format!("C'est bon pour moi.\n\n{reponses}\n\nEt vite.")
         );
-        let bon = format!("C'est bon pour moi.\n\n{reponses}\n\nEt vite.");
-        assert_eq!(dit("Et vite.", Avis::Bon), bon);
-        nouveau.reponses.clear();
-        let sans = enregistrer(dossier.path(), &nouveau, quand).unwrap();
-        assert!(
-            en_message("Les combats", "", &sans).starts_with("C'est bon pour moi. Et vite.\n\n(")
-        );
-        let ecrit = std::fs::read_to_string(sans.dossier.join(FICHIER)).unwrap();
-        assert!(
-            !ecrit.contains("reponses"),
-            "un avis sans réponse s'écrit comme avant"
-        );
+        note.reponses.clear();
+        let ecrit = serde_json::to_string(&note).unwrap();
+        for absent in ["reponses", "ou_des", "journal"] {
+            assert!(
+                !ecrit.contains(absent),
+                "{absent} ne s'écrit que s'il y en a"
+            );
+        }
     }
 
     #[test]
-    fn un_avis_sur_un_niveau_dit_ou_l_on_etait() {
+    fn une_note_sur_un_niveau_dit_ou_l_on_etait() {
         let dossier = tempfile::tempdir().unwrap();
         let journal = dossier.path().join("niveau-qui-tourne.txt");
         std::fs::write(&journal, "Vulkan 1.3\nUne erreur.").unwrap();
-        let mut nouveau = nouveau("Trop vide.", Avis::AReprendre, 0);
-        nouveau.vue = Some(Genre::Jouer);
-        nouveau.photos = vec![
-            (b"un".to_vec(), Some(endroit(181., "Le phare"))),
-            (b"deux".to_vec(), None),
-        ];
-        nouveau.ou = Some(endroit(-50., ""));
-        nouveau.images_par_seconde = Some(58);
-        nouveau.journal = Some(journal);
-        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
-        let retour = enregistrer(dossier.path(), &nouveau, quand).unwrap();
-        assert_eq!(lire(&retour.dossier).unwrap().unwrap(), retour);
-        let garde = std::fs::read_to_string(retour.dossier.join("niveau.txt")).unwrap();
+        let mut note = note(Genre::Jouer, "");
+        note.ecrire_le_texte("Trop vide.", Some(&endroit(-50., "Le phare")));
+        note.poser(dossier.path(), quand(QUAND)).unwrap();
+        for ou in [Some(endroit(181., "Le phare")), None] {
+            let nom = ranger_une_photo(&note.dossier, b"png").unwrap();
+            note.joindre(nom, ou);
+        }
+        note.images_par_seconde = Some(58);
+        note.joindre_le_journal(&journal);
+        note.enregistrer(dossier.path(), quand(QUAND)).unwrap();
+        assert_eq!(lire(&note.dossier).unwrap().unwrap(), note);
+        let garde = std::fs::read_to_string(note.dossier.join("niveau.txt")).unwrap();
         assert_eq!(garde, "Vulkan 1.3\nUne erreur.");
-        let message = en_message("Aubépine", "", &retour);
-        let (_, details) = message.split_once("-world.\n").unwrap();
         let attendu = format!(
-            "J'étais x 63.2, y 25.0, z -44.0, face au nord-ouest.\n\
-             58 images par seconde.\n\
+            "Près de « Le phare », x 63.2, y 25.0, z -44.0, face au nord-ouest :\n\
+             Trop vide.\n\n\
+             Le jeu montrait 58 images par seconde.\n\n\
              Dans {} :\n\
              - photo-1.png, près de « Le phare », x 63.2, y 25.0, z -44.0, face au sud\n\
              - photo-2.png\n\
-             - niveau.txt, ce que le jeu a écrit)",
-            retour.dossier.display()
+             - niveau.txt, ce que le jeu a écrit",
+            note.dossier.display()
         );
-        assert_eq!(details, attendu);
+        assert_eq!(note.en_clair(), attendu);
     }
 
     #[test]
-    fn un_avis_sur_un_jeu_sans_joueur_reprend_ses_mots() {
-        let dossier = tempfile::tempdir().unwrap();
+    fn une_note_sur_un_jeu_sans_joueur_reprend_ses_mots() {
         let etape = |ici: &str| Ou::Jeu(Etape { ici: ici.into() });
-        let mut nouveau = nouveau("Trop court.", Avis::AReprendre, 0);
-        nouveau.vue = Some(Genre::Jouer);
+        let mut note = note(Genre::Jouer, "");
+        note.ecrire_le_texte(
+            "Trop court.",
+            etape("combat 2, à 9 s").sans_moment().as_ref(),
+        );
         // En 2D, une place n'a que deux nombres.
         let place = Ou::Niveau(Endroit {
             x: 640.,
@@ -585,53 +829,39 @@ mod tests {
             ici: "jour 3".into(),
             ..Endroit::default()
         });
-        nouveau.photos = vec![
-            (b"un".to_vec(), Some(etape("combat 2, à 4 s"))),
-            (b"deux".to_vec(), Some(place)),
-        ];
-        nouveau.ou = etape("combat 2, à 9 s").sans_moment();
-        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
-        let retour = enregistrer(dossier.path(), &nouveau, quand).unwrap();
-        assert_eq!(lire(&retour.dossier).unwrap().unwrap(), retour);
-        let message = en_message("Les combats", "", &retour);
-        let (_, details) = message.split_once("-world.\n").unwrap();
-        let attendu = format!(
-            "Le jeu disait « combat 2, à 9 s ».\n\
-             Dans {} :\n\
-             - photo-1.png, « combat 2, à 4 s »\n\
-             - photo-2.png, près de « Le marchand », x 640.0, y 88.5, « jour 3 »)",
-            retour.dossier.display()
-        );
-        assert_eq!(details, attendu);
-        let ecrit = serde_json::to_string(&retour.ou).unwrap();
+        note.joindre("photo-1.png".into(), Some(etape("combat 2, à 4 s")));
+        note.joindre("photo-2.png".into(), Some(place));
+        let attendu = "Le jeu disait « combat 2, à 9 s » :\n\
+                       Trop court.\n\n\
+                       Dans  :\n\
+                       - photo-1.png, « combat 2, à 4 s »\n\
+                       - photo-2.png, près de « Le marchand », x 640.0, y 88.5, « jour 3 »";
+        assert_eq!(note.en_clair(), attendu);
+        let ecrit = serde_json::to_string(&note.ou).unwrap();
         assert_eq!(ecrit, r#"{"ici":"combat 2, à 9 s"}"#);
     }
 
     #[test]
-    fn un_avis_sur_un_morceau_dit_lequel_et_a_quel_moment() {
-        let dossier = tempfile::tempdir().unwrap();
-        let mut nouveau = nouveau("Trop fort.", Avis::AReprendre, 0);
-        nouveau.vue = Some(Genre::Musique);
-        nouveau.photos = vec![
-            (b"un".to_vec(), Some(devant("Le combat", Some(47.9)))),
-            (b"deux".to_vec(), Some(devant("", Some(65.)))),
-            (b"trois".to_vec(), Some(devant("Le village", None))),
-        ];
-        nouveau.ou = devant("Le combat", Some(90.)).sans_moment();
-        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
-        let retour = enregistrer(dossier.path(), &nouveau, quand).unwrap();
-        assert_eq!(lire(&retour.dossier).unwrap().unwrap(), retour);
-        let message = en_message("Le son", "", &retour);
-        let (_, details) = message.split_once("-world.\n").unwrap();
-        let attendu = format!(
-            "J'écoutais « Le combat ».\n\
-             Dans {} :\n\
-             - photo-1.png, à 0 min 47 de « Le combat »\n\
-             - photo-2.png, à 1 min 05\n\
-             - photo-3.png, « Le village »)",
-            retour.dossier.display()
+    fn une_photo_d_un_morceau_dit_lequel_et_a_quel_moment() {
+        let mut note = note(Genre::Musique, "");
+        note.ecrire_le_texte(
+            "Trop fort.",
+            devant("Le combat", Some(90.)).sans_moment().as_ref(),
         );
-        assert_eq!(details, attendu);
+        for (nom, ou) in [
+            ("photo-1.png", devant("Le combat", Some(47.9))),
+            ("photo-2.png", devant("", Some(65.))),
+            ("photo-3.png", devant("Le village", None)),
+        ] {
+            note.joindre(nom.into(), Some(ou));
+        }
+        let attendu = "« Le combat » :\n\
+                       Trop fort.\n\n\
+                       Dans  :\n\
+                       - photo-1.png, à 0 min 47 de « Le combat »\n\
+                       - photo-2.png, à 1 min 05\n\
+                       - photo-3.png, « Le village »";
+        assert_eq!(note.en_clair(), attendu);
         // Seul dans sa vue, un morceau est déjà nommé par le dépôt.
         assert_eq!(devant("", Some(90.)).sans_moment(), None);
     }

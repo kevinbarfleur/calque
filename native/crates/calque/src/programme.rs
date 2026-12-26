@@ -1,10 +1,12 @@
-//! Le programme lui-même : un seul Calque ouvert à la fois, et la relève quand une nouvelle version
-//! arrive.
+//! Le programme lui-même : un seul Calque ouvert à la fois, ce qu'un agent lui demande, et la relève
+//! quand une nouvelle version arrive.
 //!
 //! Calque est installé dans `%LOCALAPPDATA%\Programs\Calque`. Une nouvelle version se pose à côté du
 //! dossier des livrables, que les fils peuvent atteindre : Calque la voit, la propose, puis la met à sa
 //! propre place. Il se voit aussi remplacé sur place.
 
+use crate::depot::Genre;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -19,6 +21,10 @@ const VERROU: &str = "ouvert";
 const FENETRE: &str = "fenetre.txt";
 /// Le chemin du dernier Calque ouvert. La skill des agents le lit.
 const OU: &str = "programme.txt";
+/// La vue qu'un agent demande de montrer.
+const MONTRER: &str = "montrer.json";
+/// Le temps qu'un Calque ouvert met au plus à prendre la demande.
+pub const REPONSE: Duration = Duration::from_secs(5);
 /// Une nouvelle version, à côté du dossier des livrables.
 const LIVRE: &str = "Calque.exe";
 /// L'ancienne version, le temps qu'elle se ferme.
@@ -74,6 +80,44 @@ pub fn fenetre_ouverte(dossier: &Path) -> Option<isize> {
         .ok()?
         .trim()
         .parse()
+        .ok()
+}
+
+/// Une vue à montrer, demandée par un agent.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Demande {
+    pub sujet: String,
+    pub vue: Genre,
+    /// L'élément de la vue. Absent : celui que Calque montrerait.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rang: Option<usize>,
+}
+
+/// Demande au Calque ouvert de montrer une vue. Vrai s'il a pris la demande. Sinon elle attend : il la
+/// prendra en s'ouvrant.
+pub fn demander(dossier: &Path, demande: &Demande, patience: Duration) -> std::io::Result<bool> {
+    std::fs::create_dir_all(dossier)?;
+    let chemin = dossier.join(MONTRER);
+    let provisoire = chemin.with_extension("tmp");
+    std::fs::write(&provisoire, serde_json::to_string(demande)?)?;
+    std::fs::rename(provisoire, &chemin)?;
+    let debut = Instant::now();
+    while chemin.exists() {
+        if debut.elapsed() >= patience {
+            return Ok(false);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(true)
+}
+
+/// La demande qui attend, s'il y en a une. Elle ne se prend qu'une fois.
+pub fn prendre_la_demande(dossier: &Path) -> Option<Demande> {
+    let chemin = dossier.join(MONTRER);
+    let texte = std::fs::read(&chemin).ok()?;
+    std::fs::remove_file(&chemin).ok()?;
+    serde_json::from_slice(&texte)
+        .inspect_err(|erreur| log::warn!("demande illisible : {erreur}"))
         .ok()
 }
 
@@ -232,6 +276,39 @@ mod tests {
             Place::Libre(Some(_))
         ));
         ancien.join().unwrap();
+    }
+
+    #[test]
+    fn une_demande_attend_que_calque_la_prenne() {
+        let dossier = tempfile::tempdir().unwrap();
+        let profil = dossier.path().join("profil");
+        assert_eq!(prendre_la_demande(&profil), None);
+        let demande = Demande {
+            sujet: "aubepine".into(),
+            vue: Genre::Carte,
+            rang: Some(1),
+        };
+        // Calque est fermé : elle attend, et la suivante la remplace.
+        assert!(!demander(&profil, &demande, Duration::ZERO).unwrap());
+        let demande = Demande {
+            rang: None,
+            ..demande
+        };
+        assert!(!demander(&profil, &demande, Duration::ZERO).unwrap());
+        assert_eq!(prendre_la_demande(&profil), Some(demande.clone()));
+        assert_eq!(prendre_la_demande(&profil), None, "une seule fois");
+        // Calque est ouvert : il la prend.
+        let ouvert = std::thread::spawn({
+            let profil = profil.clone();
+            move || {
+                (0..200).find_map(|_| {
+                    std::thread::sleep(Duration::from_millis(10));
+                    prendre_la_demande(&profil)
+                })
+            }
+        });
+        assert!(demander(&profil, &demande, Duration::from_secs(5)).unwrap());
+        assert_eq!(ouvert.join().unwrap(), Some(demande));
     }
 
     #[test]

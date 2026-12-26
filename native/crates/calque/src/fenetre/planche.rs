@@ -284,12 +284,12 @@ impl Fenetre {
     ) -> AnyElement {
         let element = &vue.elements[montre.rang];
         let planche = match &element.fichier {
-            None => self.note("Ce dépôt ne dit pas quelle image montrer.", None, cx),
+            None => self.dire("Ce dépôt ne dit pas quelle image montrer.", None, cx),
             Some(fichier) => {
                 let chemin = vue.depot.chemin(fichier);
                 match self.image(&chemin, cx) {
-                    Lecture::EnCours => self.note("Lecture de l'image…", None, cx),
-                    Lecture::Ratee(erreur) => self.note(
+                    Lecture::EnCours => self.dire("Lecture de l'image…", None, cx),
+                    Lecture::Ratee(erreur) => self.dire(
                         format!("« {fichier} » ne peut pas être montré."),
                         Some(erreur),
                         cx,
@@ -566,7 +566,7 @@ impl Fenetre {
     }
 
     /// Où est le joueur, avec le lieu de la carte à côté de lui, ou ce que le jeu en dit : de quoi le
-    /// répéter dans un avis.
+    /// retenir avec une note.
     pub(super) fn endroit(&self, montre: &Montre) -> Option<Ou> {
         let jeu = self.jeu_de(&montre.sujet.cle)?;
         let ici = jeu.mots();
@@ -898,10 +898,10 @@ impl Fenetre {
                     .pt(space::XS)
                     .children(y_aller)
                     .child(
-                        Button::new("lieu.en-parler", "En parler dans ton avis")
+                        Button::new("lieu.en-parler", "En parler dans ta note")
                             .icon(IconName::MessageSquare)
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.ajouter_au_brouillon(&format!("{nom} : "), window, cx);
+                                this.ajouter_a_la_note(&format!("{nom} : "), window, cx);
                             })),
                     ),
             )
@@ -1308,7 +1308,7 @@ mod tests {
     }
 
     #[test]
-    fn un_avis_nomme_le_lieu_a_cote() {
+    fn une_note_nomme_le_lieu_a_cote() {
         let etages: Vec<Element> = serde_json::from_str(
             r#"[
                 { "lieux": [ { "nom": "la table", "x": 10, "y": 25, "z": 5 }, { "x": 11, "y": 25, "z": 5 },

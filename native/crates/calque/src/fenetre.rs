@@ -1,16 +1,16 @@
-//! La fenêtre : la liste des sujets, le sujet ouvert, et l'avis.
+//! La fenêtre : la liste des sujets, le sujet ouvert, et la note qu'on y laisse.
 //!
 //! Au centre, un bouton passe d'une vue à l'autre du même sujet : le niveau jouable, sa carte, ses
-//! dessins, sa fiche. Chaque vue vient du dernier dépôt qui l'apporte, et la colonne de droite parle
-//! toujours du dépôt de la vue montrée : l'avis part au fil qui l'a faite.
+//! dessins, sa fiche. Chaque vue vient du dernier dépôt qui l'apporte, et la colonne de droite montre la
+//! note de cette vue-là.
 //!
-//! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `avis`, `reponses`
-//! (celles données dans les pages), `planche` (les images), `pages` (les pages, les films, la musique),
-//! `vues` (le reste), `entete` (le haut de la fenêtre).
+//! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `note`, `reponses` (celles
+//! données dans les pages), `planche` (les images), `pages` (les pages, les films, la musique), `vues` (le
+//! reste), `entete` (le haut de la fenêtre).
 
-mod avis;
 mod entete;
 mod liste;
+mod note;
 mod pages;
 mod planche;
 mod reponses;
@@ -18,15 +18,14 @@ mod vues;
 
 use crate::Demandes;
 use crate::apparence;
-use crate::bibliotheque::{self, Bibliotheque, Sujet, VueMontree};
+use crate::bibliotheque::{self, Bibliotheque, Empreinte, Etat, Sujet, VueMontree};
 use crate::depot::Genre;
 use crate::images::{self, Images, Lecture};
 use crate::jeu::{Cible, Jeu};
 use crate::paquet;
-use crate::programme::{self, Programme, Veille};
+use crate::programme::{self, Demande, Programme, Veille};
 use crate::raccourcis::Raccourci;
 use crate::reglages::{self, Cadre};
-use crate::retours::{Ou, Reponse};
 use crate::systeme;
 use crate::web::{Parole, Web};
 use gpui_kit::component::TitleBar;
@@ -39,6 +38,7 @@ use gpui_kit::{
     WindowBounds, WindowOptions, div, point, px, size,
 };
 use live::Hotkey;
+use note::Place;
 use planche::{Glisse, Regard};
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -46,9 +46,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use ui::tokens::{space, text};
-use ui::{ActiveTheme as _, IconButton, IconName, Segment, Segmented};
+use ui::{ActiveTheme as _, Button, ControlSize, IconButton, IconName, Segment, Segmented, Status};
 
 use entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, vide};
 use futures::StreamExt as _;
@@ -61,13 +61,15 @@ const TAILLE_MINIMALE: (f32, f32) = (900., 560.);
 const RELECTURE: Duration = Duration::from_secs(2);
 /// À quel rythme le niveau est surveillé.
 const RYTHME_DU_JEU: Duration = Duration::from_millis(100);
+/// Après ce temps sans rien écrire ni toucher dans une note, on est passé à autre chose.
+const REPIT: Duration = Duration::from_secs(120);
 /// Tous les combien de tours on regarde à quel étage est le joueur.
 const TOURS_PAR_ETAGE: u32 = 10;
 
 /// Une zone de la fenêtre, mesurée quand elle se dessine.
 type Zone = Rc<Cell<Option<Bounds<Pixels>>>>;
 
-/// Ce que dit la ligne sous les boutons de l'avis.
+/// Ce que dit la dernière ligne sous les boutons de la note.
 #[derive(Clone, Debug, PartialEq)]
 struct Message {
     texte: SharedString,
@@ -90,17 +92,6 @@ impl Message {
     }
 }
 
-/// Une photo jointe à un avis pas encore envoyé.
-#[derive(Clone)]
-struct Photo {
-    png: Arc<Vec<u8>>,
-    vignette: Arc<gpui_kit::RenderImage>,
-    /// L'endroit où elle a été prise.
-    ou: Option<Ou>,
-    /// Où elle attend que l'avis parte. `None` si elle n'a pas pu s'écrire.
-    fichier: Option<PathBuf>,
-}
-
 /// Une version qu'on regarde à la place de la dernière.
 struct Ancienne {
     depot: String,
@@ -120,8 +111,8 @@ pub struct Fenetre {
     muet: bool,
     racine: PathBuf,
     biblio: Arc<Bibliotheque>,
-    /// L'empreinte de ce qui est montré ; zéro tant que rien n'a été lu.
-    empreinte: u64,
+    /// L'empreinte de ce qui est montré. `None` tant que rien n'a été lu.
+    empreinte: Option<Empreinte>,
     ouvert: Option<String>,
     /// L'ancienne version regardée, par sujet.
     versions: HashMap<String, Ancienne>,
@@ -144,12 +135,24 @@ pub struct Fenetre {
     zone: Zone,
 
     champ: Entity<TextareaState>,
-    /// Les avis en cours d'écriture, par dépôt.
-    brouillons: HashMap<String, Brouillon>,
-    /// Le dépôt dont le brouillon est dans le champ.
-    brouillon_montre: Option<String>,
-    /// Le brouillon dont le texte a changé depuis sa dernière écriture sur le disque.
-    a_ecrire: Option<String>,
+    /// La note qui est dans le champ, et son texte.
+    dans_le_champ: Option<(Place, String)>,
+    /// Les notes qui ont changé depuis leur dernière écriture sur le disque.
+    a_ecrire: Vec<Place>,
+    /// Pourquoi la dernière écriture n'a pas marché.
+    ecriture_ratee: Option<SharedString>,
+    /// Compte les changements faits ici : une lecture du dossier commencée avant le dernier est dépassée.
+    ecritures: u64,
+    /// Les photos qu'on est en train de ranger, chacune avec la note qui l'attend.
+    photos_en_route: Vec<Place>,
+    /// Le dossier où le journal du jeu a été copié, et sa taille à ce moment-là.
+    journal_joint: Option<(PathBuf, u64)>,
+    /// Le sujet et le dépôt dont on a changé une note depuis qu'on regarde ce sujet.
+    note_en_cours: Option<(String, String)>,
+    /// Quand on a changé une note pour la dernière fois.
+    derniere_ecriture: Option<Instant>,
+    /// La place du sujet ouvert dans la liste, tant qu'on y écrit.
+    groupe_garde: Option<(String, Etat)>,
     message: Option<Message>,
     /// Ce que devient la photo prise en jouant, dit au-dessus du niveau le temps de le lire.
     annonce: Option<Message>,
@@ -178,6 +181,8 @@ pub struct Fenetre {
     programme: Option<Programme>,
     /// Une nouvelle version de Calque attend ici.
     nouvelle_version: Option<PathBuf>,
+    /// Une vue qu'un agent voudrait montrer, demandée pendant qu'on se servait de Calque.
+    proposee: Option<Demande>,
 }
 
 /// Un niveau demandé : il part dès qu'on sait où il s'ouvre, donc tout de suite à sa place.
@@ -187,27 +192,10 @@ struct ALancer {
     vers: Option<[f64; 3]>,
 }
 
-/// Un avis pas encore envoyé.
-#[derive(Clone, Default)]
-struct Brouillon {
-    texte: String,
-    photos: Vec<Photo>,
-    /// Ce qu'on a répondu dans les pages du dépôt, dans leur ordre.
-    reponses: Vec<Reponse>,
-    /// Les pages où l'on a répondu depuis le dernier avis, même si on a tout effacé ensuite.
-    touchees: HashSet<String>,
-}
-
-impl Brouillon {
-    fn est_vide(&self) -> bool {
-        self.texte.trim().is_empty() && self.photos.is_empty() && self.reponses.is_empty()
-    }
-}
-
 impl Drop for Fenetre {
     fn drop(&mut self) {
         // La fenêtre fermée au milieu d'un mot : `on_app_quit` arrive trop tard pour elle.
-        self.ecrire_le_brouillon();
+        self.ecrire_les_notes();
     }
 }
 
@@ -336,7 +324,7 @@ impl Fenetre {
         .detach();
         cx.subscribe(&champ, |this, _, evenement: &InputEvent, cx| {
             if matches!(evenement, InputEvent::Change) {
-                this.retenir_le_brouillon(cx);
+                this.suivre_le_champ(cx);
             }
         })
         .detach();
@@ -346,7 +334,7 @@ impl Fenetre {
             .detach();
         // Le niveau ne survit pas à Calque.
         cx.on_app_quit(|this, _| {
-            this.ecrire_le_brouillon();
+            this.ecrire_les_notes();
             if let Some(jeu) = this.jeu.take() {
                 jeu.arreter_et_attendre();
             }
@@ -360,7 +348,7 @@ impl Fenetre {
             muet: demandes.muet,
             racine: reglages::livrables(demandes.livrables),
             biblio: Arc::default(),
-            empreinte: 0,
+            empreinte: None,
             ouvert,
             versions: HashMap::new(),
             genres,
@@ -374,9 +362,15 @@ impl Fenetre {
             fiches: HashMap::new(),
             zone: Rc::default(),
             champ,
-            brouillons: HashMap::new(),
-            brouillon_montre: None,
-            a_ecrire: None,
+            dans_le_champ: None,
+            a_ecrire: Vec::new(),
+            ecriture_ratee: None,
+            ecritures: 0,
+            photos_en_route: Vec::new(),
+            journal_joint: None,
+            note_en_cours: None,
+            derniere_ecriture: None,
+            groupe_garde: None,
             message: None,
             annonce: None,
             raccourcis: Self::ecouter(Self::suivre, window, cx),
@@ -392,10 +386,10 @@ impl Fenetre {
             depliages: HashMap::new(),
             programme: Programme::en_marche(),
             nouvelle_version: None,
+            proposee: None,
         };
         log::info!("livrables : {}", this.racine.display());
         this.relire(window, cx);
-        this.retrouver_les_brouillons(window, cx);
         this
     }
 
@@ -404,25 +398,35 @@ impl Fenetre {
         let mut veille = self.programme.clone().map(Veille::de);
         cx.spawn_in(window, async move |this, cx| {
             loop {
-                let Ok((racine, connue)) =
-                    this.read_with(cx, |this, _| (this.racine.clone(), this.empreinte))
-                else {
+                let Ok((racine, connue, ecritures)) = this.update(cx, |this, cx| {
+                    if this.ecriture_ratee.is_some() {
+                        this.ecrire_les_notes();
+                        cx.notify();
+                    }
+                    (this.racine.clone(), this.empreinte, this.ecritures)
+                }) else {
                     break;
                 };
-                let (lue, nouvelle);
-                (lue, nouvelle, veille) = cx
+                let (demande, lue, nouvelle);
+                (demande, lue, nouvelle, veille) = cx
                     .background_executor()
                     .spawn(async move {
+                        // Avant le dossier : le livrable qu'un agent demande de montrer y est déjà.
+                        let demande = programme::prendre_la_demande(&reglages::dossier());
                         let empreinte = bibliotheque::empreinte(&racine);
-                        let lue = (empreinte != connue)
-                            .then(|| (empreinte, Arc::new(bibliotheque::lire(&racine))));
+                        let lue = (Some(empreinte) != connue)
+                            .then(|| (empreinte, bibliotheque::lire(&racine)));
                         let nouvelle = veille.as_mut().and_then(|v| v.chercher(&racine));
-                        (lue, nouvelle, veille)
+                        (demande, lue, nouvelle, veille)
                     })
                     .await;
                 let _ = this.update_in(cx, |this, window, cx| {
+                    let en_ouvrant = this.empreinte.is_none();
                     if let Some((empreinte, biblio)) = lue {
-                        this.recevoir(empreinte, biblio, window, cx);
+                        this.recevoir(empreinte, biblio, ecritures, window, cx);
+                    }
+                    if let Some(demande) = demande {
+                        this.repondre_a_l_agent(demande, en_ouvrant, window, cx);
                     }
                     if nouvelle != this.nouvelle_version {
                         this.nouvelle_version = nouvelle;
@@ -433,6 +437,54 @@ impl Fenetre {
             }
         })
         .detach();
+    }
+
+    /// Un agent demande de montrer une vue. Si on est en train de se servir de Calque, il ne fait que le
+    /// proposer : rien ne bouge sous les yeux de quelqu'un qui joue, qui lit ou qui écrit.
+    fn repondre_a_l_agent(
+        &mut self,
+        demande: Demande,
+        en_ouvrant: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let biblio = self.biblio.clone();
+        let existe = (biblio.sujet(&demande.sujet))
+            .is_some_and(|sujet| (sujet.vues(None).iter()).any(|vue| vue.genre == demande.vue));
+        if !existe {
+            log::warn!("un agent demande une vue qui n'existe pas : {demande:?}");
+            return;
+        }
+        let deja_la = self.montre(&biblio).is_some_and(|montre| {
+            montre.sujet.cle == demande.sujet
+                && montre.vue.map(|vue| vue.genre) == Some(demande.vue)
+                && demande.rang.is_none_or(|rang| rang == montre.rang)
+                && !self.versions.contains_key(&demande.sujet)
+        });
+        if deja_la {
+            self.proposee = None;
+            cx.notify();
+            return;
+        }
+        let ecrit = (self.derniere_ecriture).is_some_and(|quand| quand.elapsed() < REPIT);
+        let on_s_en_sert = ecrit || self.en_jeu().is_some() || systeme::est_devant(window);
+        if on_s_en_sert && !en_ouvrant {
+            self.proposee = Some(demande);
+            cx.notify();
+        } else {
+            self.montrer_la_demande(&demande, cx);
+        }
+    }
+
+    fn montrer_la_demande(&mut self, demande: &Demande, cx: &mut Context<Self>) {
+        self.proposee = None;
+        // L'agent parle de la dernière version.
+        self.versions.remove(&demande.sujet);
+        self.ouvrir_sujet(&demande.sujet, cx);
+        self.choisir_vue(demande.vue, cx);
+        if let Some(rang) = demande.rang {
+            self.choisir_element(demande.vue, rang, cx);
+        }
     }
 
     /// Ferme cette version de Calque et ouvre la nouvelle.
@@ -452,10 +504,12 @@ impl Fenetre {
         }
     }
 
+    /// Prend ce qui vient d'être lu. `ecritures` : le compte des changements quand la lecture a commencé.
     fn recevoir(
         &mut self,
-        empreinte: u64,
-        biblio: Arc<Bibliotheque>,
+        empreinte: Empreinte,
+        mut biblio: Bibliotheque,
+        ecritures: u64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -463,12 +517,42 @@ impl Fenetre {
         if biblio.racine != self.racine {
             return;
         }
-        for probleme in &biblio.problemes {
-            log::warn!("livrables : {probleme}");
+        if biblio.problemes != self.biblio.problemes {
+            for probleme in &biblio.problemes {
+                log::warn!("livrables : {probleme}");
+            }
         }
-        self.empreinte = empreinte;
+        let connue = self.empreinte;
+        let mut lue = empreinte;
+        // Ce qu'on a écrit entre-temps est plus frais que ce qui vient d'être lu.
+        if self.biblio.racine == self.racine
+            && (ecritures != self.ecritures
+                || !self.a_ecrire.is_empty()
+                || !self.photos_en_route.is_empty())
+        {
+            for sujet in &mut biblio.sujets {
+                if let Some(ici) = self.biblio.sujet(&sujet.cle) {
+                    sujet.retours.clone_from(&ici.retours);
+                }
+            }
+            lue.notes = connue.map_or(0, |connue| connue.notes);
+        }
+        self.empreinte = Some(lue);
+        // Une note de plus ne fait pas relire les images, et n'interrompt rien.
+        if connue.is_some_and(|connue| connue.depots == lue.depots) {
+            if *self.biblio != biblio {
+                self.biblio = Arc::new(biblio);
+                self.rappeler_a_la_page();
+                cx.notify();
+            }
+            return;
+        }
         self.garder_ce_qu_on_fait(&biblio);
-        self.biblio = biblio;
+        self.biblio = Arc::new(biblio);
+        self.groupe_garde = None;
+        if connue.is_none() {
+            self.reprendre_les_brouillons();
+        }
         self.fiches.clear();
         self.images.vider(Some(window), cx);
         if self
@@ -491,8 +575,8 @@ impl Fenetre {
         cx.notify();
     }
 
-    /// Un dépôt qui arrive ne dérange pas : la vue ouverte reste la même, et un niveau qui tourne ou un
-    /// avis commencé garde sa version tant qu'on n'a pas demandé la nouvelle, ou quitté le sujet
+    /// Un dépôt qui arrive ne dérange pas : la vue ouverte reste la même, et un niveau qui tourne ou une note
+    /// qu'on écrit garde sa version tant qu'on n'a pas demandé la nouvelle, ou quitté le sujet
     /// (`rattraper`). Ailleurs, la nouveauté passe devant.
     fn garder_ce_qu_on_fait(&mut self, nouvelle: &Bibliotheque) {
         let connue = self.biblio.clone();
@@ -532,13 +616,15 @@ impl Fenetre {
         }
     }
 
-    /// On est en train de faire quelque chose avec cette vue : y jouer, ou en dire son avis.
+    /// On est en train de faire quelque chose avec cette vue : y jouer, ou écrire sur son dépôt.
     fn occupe(&self, sujet: &Sujet, vue: &VueMontree) -> bool {
+        let est_ici =
+            |autre: &String, depot: &String| *autre == sujet.cle && *depot == vue.depot.cle;
         let joue = vue.genre == Genre::Jouer
-            && self.jeu.as_ref().is_some_and(|jeu| {
-                jeu.cible.sujet == sujet.cle && jeu.cible.depot == vue.depot.cle
-            });
-        joue || self.a_un_brouillon(sujet, vue.depot)
+            && (self.jeu.as_ref()).is_some_and(|jeu| est_ici(&jeu.cible.sujet, &jeu.cible.depot));
+        let ecrit =
+            (self.note_en_cours.as_ref()).is_some_and(|(sujet, depot)| est_ici(sujet, depot));
+        joue || ecrit
     }
 
     /// Déplie les paquets arrivés en entier.
@@ -641,6 +727,10 @@ impl Fenetre {
     }
 
     fn ouvrir_sujet(&mut self, cle: &str, cx: &mut Context<Self>) {
+        self.groupe_garde = None;
+        if self.ouvert.as_deref() != Some(cle) {
+            self.note_en_cours = None;
+        }
         self.rattraper(cle);
         self.ouvert = Some(cle.to_string());
         self.message = None;
@@ -651,7 +741,7 @@ impl Fenetre {
     }
 
     /// En revenant à un sujet, on trouve sa dernière version, même si Calque en gardait une ancienne le
-    /// temps d'une partie ou d'un avis.
+    /// temps d'une partie ou d'une note.
     fn rattraper(&mut self, cle: &str) {
         let gardee = self
             .versions
@@ -820,7 +910,7 @@ impl Fenetre {
         cx.notify();
     }
 
-    fn basculer_l_avis(&mut self, cx: &mut Context<Self>) {
+    fn basculer_la_note(&mut self, cx: &mut Context<Self>) {
         reglages::changer(cx, |reglages| reglages.avis = !reglages.avis);
         cx.notify();
     }
@@ -842,9 +932,10 @@ impl Fenetre {
             };
             let _ = this.update(cx, |this, cx| {
                 log::info!("livrables : {}", chemin.display());
+                this.ecrire_les_notes();
                 reglages::changer(cx, |reglages| reglages.livrables = Some(chemin.clone()));
                 this.racine = chemin;
-                this.empreinte = 0;
+                this.empreinte = None;
                 cx.notify();
             });
         })
@@ -1006,8 +1097,8 @@ impl Fenetre {
                                     "le jeu s'est arrêté tout seul (code {code}) : {}",
                                     crate::jeu::journal().display()
                                 );
-                                let erreur = "Le jeu s'est arrêté tout seul. Dis-le dans ton \
-                                              avis : ce qu'il a écrit partira avec.";
+                                let erreur = "Le jeu s'est arrêté tout seul. Dis-le dans ta \
+                                              note : ce qu'il a écrit y sera joint.";
                                 this.erreur_du_jeu = Some((cible, erreur.into()));
                             }
                             cx.notify();
@@ -1123,7 +1214,7 @@ impl Render for Fenetre {
         self.images.nouveau_dessin();
         let biblio = self.biblio.clone();
         let montre = self.montre(&biblio);
-        self.preparer_le_brouillon(montre.as_ref(), window, cx);
+        self.preparer_la_note(montre.as_ref(), window, cx);
         // Un niveau qui n'est pas la vue montrée se cache, sans s'arrêter.
         let cible = montre.as_ref().and_then(|montre| self.cible(montre));
         if let Some(jeu) = &mut self.jeu
@@ -1140,11 +1231,11 @@ impl Render for Fenetre {
             web.cacher();
         }
         let couleurs = cx.theme().colors;
-        let (liste, avis) = {
+        let (liste, note) = {
             let reglages = reglages::lus(cx);
             (reglages.liste, reglages.avis)
         };
-        let avis = avis && montre.as_ref().is_some_and(|montre| montre.vue.is_some());
+        let note = note && montre.as_ref().is_some_and(|montre| montre.vue.is_some());
         div()
             .id("calque")
             .track_focus(&self.focus)
@@ -1158,12 +1249,12 @@ impl Render for Fenetre {
             .when(liste, |fenetre| {
                 fenetre.child(self.colonne_liste(&biblio, cx))
             })
-            .child(self.centre(&biblio, montre.as_ref(), liste, avis, window, cx))
-            .when(avis, |fenetre| {
+            .child(self.centre(&biblio, montre.as_ref(), liste, note, window, cx))
+            .when(note, |fenetre| {
                 fenetre.children(
                     montre
                         .as_ref()
-                        .map(|montre| self.colonne_avis(&biblio, montre, window, cx)),
+                        .map(|montre| self.colonne_note(&biblio, montre, cx)),
                 )
             })
     }
@@ -1176,7 +1267,7 @@ impl Fenetre {
         biblio: &Bibliotheque,
         montre: Option<&Montre>,
         liste: bool,
-        avis: bool,
+        note: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -1192,16 +1283,54 @@ impl Fenetre {
             .flex()
             .flex_col()
             .bg(couleurs.surface)
-            .child(self.entete(montre, liste, avis, cx))
+            .child(self.entete(montre, liste, note, cx))
+            .children(self.proposition(biblio, cx))
             .child(contenu)
             .into_any_element()
+    }
+
+    /// Ce qu'un agent voudrait montrer, sous l'en-tête : on y va, ou on le laisse.
+    fn proposition(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let demande = self.proposee.clone()?;
+        let couleurs = cx.theme().colors;
+        let nom = &biblio.sujet(&demande.sujet)?.nom;
+        let phrase = format!("Un agent te montre « {nom} », vue {}.", demande.vue.nom());
+        Some(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(space::MD)
+                .px(space::LG)
+                .py(space::SM)
+                .bg(couleurs.hue(Status::Progress).tint)
+                .border_b_1()
+                .border_color(couleurs.hairline())
+                .child(div().flex_1().min_w_0().truncate().child(phrase))
+                .child(
+                    Button::new("proposition.aller", "Y aller")
+                        .size(ControlSize::Small)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.montrer_la_demande(&demande, cx);
+                        })),
+                )
+                .child(
+                    IconButton::new("proposition.laisser", IconName::X, "Pas maintenant")
+                        .size(ControlSize::Small)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.proposee = None;
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
+        )
     }
 
     fn entete(
         &self,
         montre: Option<&Montre>,
         liste: bool,
-        avis: bool,
+        note: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
@@ -1246,19 +1375,19 @@ impl Fenetre {
         .on_click(cx.listener(|this, _, _, cx| this.basculer_la_liste(cx)));
         let volet_droit = montre.map(|_| {
             IconButton::new(
-                "volet.avis",
-                if avis {
+                "volet.note",
+                if note {
                     IconName::PanelRightClose
                 } else {
                     IconName::PanelRight
                 },
-                if avis {
-                    "Cacher ton avis"
+                if note {
+                    "Cacher ta note"
                 } else {
-                    "Montrer ton avis"
+                    "Montrer ta note"
                 },
             )
-            .on_click(cx.listener(|this, _, _, cx| this.basculer_l_avis(cx)))
+            .on_click(cx.listener(|this, _, _, cx| this.basculer_la_note(cx)))
         });
         div()
             .h(entete::HAUTEUR)
@@ -1309,7 +1438,7 @@ impl Fenetre {
                     .child(div().flex_1().h_full().deplace())
                     .children(volet_droit.map(|volet| volet.dans_l_entete()))
                     .child(vide(space::MD))
-                    .when(!avis, |bout| bout.child(BoutonsDeFenetre)),
+                    .when(!note, |bout| bout.child(BoutonsDeFenetre)),
             )
             .into_any_element()
     }

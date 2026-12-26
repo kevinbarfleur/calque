@@ -5,7 +5,7 @@
 pub enum Raccourci {
     /// Ctrl + Tab : le niveau, ou ce qu'on regardait avant lui.
     Basculer,
-    /// Ctrl + P : une photo de la vue, jointe à l'avis.
+    /// Ctrl + P : une photo de la vue, jointe à la note.
     Photo,
     /// Ctrl + un chiffre : la vue à cette place du bouton, à partir de zéro.
     Vue(usize),

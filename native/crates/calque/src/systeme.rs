@@ -56,6 +56,23 @@ pub fn ramener_devant(fenetre: isize) {
 #[cfg(not(windows))]
 pub fn ramener_devant(_: isize) {}
 
+/// On se sert de Calque en ce moment : la fenêtre de devant est la sienne, ou celle d'une page qu'il
+/// montre.
+#[cfg(windows)]
+pub fn est_devant(_: &Window) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId,
+    };
+    let mut programme = 0;
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut programme) };
+    programme == std::process::id()
+}
+
+#[cfg(not(windows))]
+pub fn est_devant(window: &Window) -> bool {
+    window.is_window_active()
+}
+
 /// Une zone de la fenêtre, en pixels de l'écran.
 #[cfg(windows)]
 pub fn sur_ecran(window: &Window, zone: Bounds<Pixels>) -> Option<ScreenRect> {

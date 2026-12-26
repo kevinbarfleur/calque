@@ -1,11 +1,13 @@
-//! Les avis commencés, gardés d'une fois sur l'autre.
+//! Les avis commencés avant la version 0.9, à reprendre.
 //!
-//! Un dossier par avis, à côté des réglages : `brouillons/<sujet>/<dépôt>/`, avec son texte, ses photos,
-//! et ce qu'on a répondu dans les pages. Fermer Calque, ou une panne, ne fait donc rien perdre. L'envoyer
-//! efface le dossier.
+//! Un avis pas encore envoyé attendait à côté des réglages, dans `brouillons/<sujet>/<dépôt>/` : son texte,
+//! ses photos, et ce qu'on avait répondu dans les pages. Une note, elle, s'écrit tout de suite à sa place.
+//! Le premier Calque qui le sait en fait donc une note, et efface le dossier.
 
-use crate::retours::{Ou, Reponse};
-use std::io::Write as _;
+use crate::bibliotheque::{Bibliotheque, nom_de};
+use crate::depot::Genre;
+use crate::retours::{self, Ou, Reponse, Retour};
+use jiff::Timestamp;
 use std::path::{Path, PathBuf};
 
 const TEXTE: &str = "avis.txt";
@@ -22,85 +24,44 @@ pub struct Garde {
     pub photos: Vec<(PathBuf, Option<Ou>)>,
 }
 
+impl Garde {
+    /// En fait une note : sur la page du dépôt si on y avait répondu, sinon sur sa première vue. `None` : ce
+    /// dépôt n'est plus là.
+    pub fn en_note(&self, biblio: &mut Bibliotheque) -> Option<std::io::Result<()>> {
+        let (sujet, depot) = self.cle.split_once('/')?;
+        let sujet = biblio.sujet_a_changer(sujet)?;
+        let lu = sujet.depots.iter().find(|autre| autre.cle == depot)?;
+        let vue = if self.reponses.is_empty() {
+            lu.depot.premiere?
+        } else {
+            Genre::Page
+        };
+        let mut note = Retour::nouveau(depot, &lu.depot.fil, vue);
+        note.ecrire_le_texte(&self.texte, None);
+        note.reponses.clone_from(&self.reponses);
+        let maintenant = Timestamp::now();
+        let photos = |note: &mut Retour| -> std::io::Result<()> {
+            for (chemin, ou) in &self.photos {
+                let photo = retours::ranger_une_photo(&note.dossier, &std::fs::read(chemin)?)?;
+                note.joindre(photo, ou.clone());
+            }
+            Ok(())
+        };
+        let faite = (note.poser(&sujet.dossier, maintenant))
+            .and_then(|()| photos(&mut note))
+            .and_then(|()| note.enregistrer(&sujet.dossier, maintenant));
+        if faite.is_ok() {
+            // Devant un avis déjà donné sur cette vue, qui reste tel quel dessous.
+            sujet.retours.insert(0, note);
+        } else if !note.cle.is_empty() {
+            let _ = std::fs::remove_dir_all(&note.dossier);
+        }
+        Some(faite)
+    }
+}
+
 pub fn racine() -> PathBuf {
     crate::reglages::dossier().join("brouillons")
-}
-
-/// Écrit le texte. Un texte vide s'efface, et le dossier avec lui s'il n'y reste rien.
-pub fn ecrire(racine: &Path, cle: &str, texte: &str) -> std::io::Result<()> {
-    remplacer(&racine.join(cle), TEXTE, texte)
-}
-
-/// Écrit ce qu'on a répondu dans les pages.
-pub fn ecrire_les_reponses(racine: &Path, cle: &str, reponses: &[Reponse]) -> std::io::Result<()> {
-    let json = if reponses.is_empty() {
-        String::new()
-    } else {
-        serde_json::to_string_pretty(reponses)?
-    };
-    remplacer(&racine.join(cle), REPONSES, &json)
-}
-
-fn remplacer(dossier: &Path, nom: &str, contenu: &str) -> std::io::Result<()> {
-    if contenu.is_empty() {
-        let _ = std::fs::remove_file(dossier.join(nom));
-        ranger(dossier);
-        return Ok(());
-    }
-    std::fs::create_dir_all(dossier)?;
-    let provisoire = dossier.join(nom).with_extension("tmp");
-    std::fs::write(&provisoire, contenu)?;
-    std::fs::rename(provisoire, dossier.join(nom))
-}
-
-/// Écrit une photo à la première place libre, et rend son chemin. L'endroit où elle a été prise
-/// s'écrit à côté, sous le même nom.
-pub fn ajouter_une_photo(
-    racine: &Path,
-    cle: &str,
-    png: &[u8],
-    ou: Option<&Ou>,
-) -> std::io::Result<PathBuf> {
-    let dossier = racine.join(cle);
-    std::fs::create_dir_all(&dossier)?;
-    let mut rang = 1;
-    loop {
-        let chemin = dossier.join(format!("photo-{rang:02}.png"));
-        match std::fs::File::create_new(&chemin) {
-            Ok(mut fichier) => {
-                fichier.write_all(png)?;
-                if let Some(ou) = ou {
-                    std::fs::write(chemin.with_extension("json"), serde_json::to_vec(ou)?)?;
-                }
-                return Ok(chemin);
-            }
-            Err(erreur) if erreur.kind() == std::io::ErrorKind::AlreadyExists => rang += 1,
-            Err(erreur) => return Err(erreur),
-        }
-    }
-}
-
-pub fn retirer_une_photo(chemin: &Path) {
-    let _ = std::fs::remove_file(chemin);
-    let _ = std::fs::remove_file(chemin.with_extension("json"));
-    if let Some(dossier) = chemin.parent() {
-        ranger(dossier);
-    }
-}
-
-/// L'avis est parti : il n'y a plus rien à garder.
-pub fn oublier(racine: &Path, cle: &str) {
-    let dossier = racine.join(cle);
-    let _ = std::fs::remove_dir_all(&dossier);
-    ranger(&dossier);
-}
-
-/// Enlève un dossier vide, et celui de son sujet. Un dossier qui contient quelque chose reste.
-fn ranger(dossier: &Path) {
-    let _ = std::fs::remove_dir(dossier);
-    if let Some(sujet) = dossier.parent() {
-        let _ = std::fs::remove_dir(sujet);
-    }
 }
 
 /// Tous les avis commencés.
@@ -127,11 +88,7 @@ pub fn relire(racine: &Path) -> Vec<Garde> {
                 continue;
             }
             gardes.push(Garde {
-                cle: format!(
-                    "{}/{}",
-                    crate::bibliotheque::nom_de(&sujet),
-                    crate::bibliotheque::nom_de(&depot)
-                ),
+                cle: format!("{}/{}", nom_de(&sujet), nom_de(&depot)),
                 texte,
                 reponses,
                 photos,
@@ -139,6 +96,15 @@ pub fn relire(racine: &Path) -> Vec<Garde> {
         }
     }
     gardes
+}
+
+/// Celui-ci est repris : il n'y a plus rien à garder. Le dossier de son sujet s'en va avec le dernier.
+pub fn oublier(racine: &Path, cle: &str) {
+    let dossier = racine.join(cle);
+    let _ = std::fs::remove_dir_all(&dossier);
+    for vide in dossier.ancestors().skip(1).take(2) {
+        let _ = std::fs::remove_dir(vide);
+    }
 }
 
 /// Ce qu'il y a dans un dossier, dans l'ordre des noms.
@@ -156,90 +122,67 @@ fn dans(dossier: &Path) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::retours::Endroit;
-
-    const CLE: &str = "aubepine/2026-12-24-2000-world";
+    use crate::bibliotheque;
 
     #[test]
-    fn un_avis_commence_se_retrouve_avec_ses_photos() {
-        let dossier = tempfile::tempdir().unwrap();
-        let racine = dossier.path().join("brouillons");
-        assert_eq!(relire(&racine), []);
-        ecrire(&racine, CLE, "Trop b").unwrap();
-        ecrire(&racine, CLE, "Trop bas.").unwrap();
-        let ou = Ou::Niveau(Endroit {
-            x: 63.2,
-            y: 25.,
-            z: Some(-44.),
-            cap: Some(90.),
-            pres_de: "Le phare".into(),
-            ici: String::new(),
-        });
-        let premiere = ajouter_une_photo(&racine, CLE, b"un", Some(&ou)).unwrap();
-        let seconde = ajouter_une_photo(&racine, CLE, b"deux", None).unwrap();
-        assert_eq!(std::fs::read(&seconde).unwrap(), b"deux");
-        let garde = Garde {
-            cle: CLE.into(),
-            texte: "Trop bas.".into(),
-            reponses: Vec::new(),
-            photos: vec![(premiere.clone(), Some(ou)), (seconde.clone(), None)],
+    fn un_avis_commence_devient_une_note() {
+        let ici = tempfile::tempdir().unwrap();
+        let ecrire = |chemin: &str, contenu: &str| {
+            let chemin = ici.path().join(chemin);
+            std::fs::create_dir_all(chemin.parent().unwrap()).unwrap();
+            std::fs::write(chemin, contenu).unwrap();
         };
-        assert_eq!(relire(&racine), [garde]);
-        // La place d'une photo retirée resservira, sans écraser l'autre.
-        retirer_une_photo(&premiere);
-        assert_eq!(relire(&racine)[0].photos, [(seconde.clone(), None)]);
-        let troisieme = ajouter_une_photo(&racine, CLE, b"trois", None).unwrap();
-        assert_eq!(troisieme, premiere);
-        assert_eq!(relire(&racine)[0].photos[0], (troisieme, None));
-        assert_eq!(std::fs::read(&seconde).unwrap(), b"deux");
-    }
+        let depot = r#"{"sujet":"Aubépine","fil":"World","vues":[{"vue":"dessins","fichier":"a.png"},
+            {"vue":"page","fichier":"a.html"}]}"#;
+        for un in ["un", "deux"] {
+            ecrire(&format!("livrables/aubepine/{un}/depot.json"), depot);
+        }
+        ecrire("brouillons/aubepine/un/avis.txt", "Trop bas.");
+        ecrire("brouillons/aubepine/un/photo-01.png", "une image");
+        ecrire(
+            "brouillons/aubepine/un/photo-01.json",
+            r#"{"titre":"Le crabe"}"#,
+        );
+        ecrire(
+            "brouillons/aubepine/deux/reponses.json",
+            r#"[{"question":"Quel camp ?","reponse":"Les archers","page":"a.html"}]"#,
+        );
+        ecrire(
+            "brouillons/aubepine/parti/avis.txt",
+            "Son dépôt n'est plus là.",
+        );
+        ecrire("brouillons/aubepine/vide/avis.txt", "");
 
-    #[test]
-    fn ce_qu_on_a_repondu_se_retrouve_aussi() {
-        let dossier = tempfile::tempdir().unwrap();
-        let racine = dossier.path().join("brouillons");
-        let reponses = [Reponse {
-            question: "Quel camp refaire ?".into(),
-            reponse: "Les archers\nLe géant".into(),
-            page: "bilan/été.html".into(),
-            titre: String::new(),
-        }];
-        ecrire_les_reponses(&racine, CLE, &reponses).unwrap();
-        // Sans texte ni photo, une réponse suffit à garder l'avis.
-        ecrire(&racine, CLE, "").unwrap();
-        let garde = Garde {
-            cle: CLE.into(),
-            texte: String::new(),
-            reponses: reponses.to_vec(),
-            photos: Vec::new(),
-        };
-        assert_eq!(relire(&racine), [garde]);
-        ecrire(&racine, CLE, "Bien.").unwrap();
-        ecrire_les_reponses(&racine, CLE, &[]).unwrap();
-        assert_eq!(relire(&racine)[0].reponses, []);
-        ecrire(&racine, CLE, "").unwrap();
-        assert!(!racine.join("aubepine").exists());
-    }
-
-    #[test]
-    fn un_avis_efface_ou_envoye_ne_laisse_rien() {
-        let dossier = tempfile::tempdir().unwrap();
-        let racine = dossier.path().join("brouillons");
-        ecrire(&racine, CLE, "Trop bas.").unwrap();
-        ecrire(&racine, CLE, "").unwrap();
-        assert!(!racine.join("aubepine").exists());
-        // Sans texte, une photo suffit à garder l'avis.
-        let photo = ajouter_une_photo(&racine, CLE, b"un", None).unwrap();
-        ecrire(&racine, CLE, "").unwrap();
+        let racine = ici.path().join("brouillons");
+        let mut biblio = bibliotheque::lire(&ici.path().join("livrables"));
+        let gardes = relire(&racine);
+        let cles: Vec<&str> = gardes.iter().map(|garde| garde.cle.as_str()).collect();
+        assert_eq!(cles, ["aubepine/deux", "aubepine/parti", "aubepine/un"]);
+        for garde in &gardes {
+            match garde.en_note(&mut biblio) {
+                Some(faite) => {
+                    faite.unwrap();
+                    oublier(&racine, &garde.cle);
+                }
+                None => assert_eq!(garde.cle, "aubepine/parti"),
+            }
+        }
+        // Elles sont sur le disque, chacune sur sa vue.
+        let relue = bibliotheque::lire(&ici.path().join("livrables"));
+        assert_eq!(relue.sujets[0].retours, biblio.sujets[0].retours);
+        let dessins = relue.sujets[0].note("un", Genre::Dessins).unwrap();
+        assert_eq!(
+            (dessins.texte.as_str(), dessins.photos.len()),
+            ("Trop bas.", 1)
+        );
+        assert_eq!(
+            dessins.ou_des_photos["photo-1.png"].to_string(),
+            "« Le crabe »"
+        );
+        let page = relue.sujets[0].note("deux", Genre::Page).unwrap();
+        assert_eq!(page.reponses[0].reponse, "Les archers");
+        // Ce qui n'a pas pu être repris attend encore.
         assert_eq!(relire(&racine).len(), 1);
-        retirer_une_photo(&photo);
-        assert!(!racine.join("aubepine").exists());
-        ecrire(&racine, CLE, "Trop bas.").unwrap();
-        ecrire(&racine, "aubepine/autre", "Bien.").unwrap();
-        ajouter_une_photo(&racine, CLE, b"un", None).unwrap();
-        oublier(&racine, CLE);
-        assert_eq!(relire(&racine).len(), 1, "l'autre avis du sujet reste");
-        oublier(&racine, "aubepine/autre");
-        assert!(!racine.join("aubepine").exists());
+        assert!(!racine.join("aubepine/un").exists());
     }
 }

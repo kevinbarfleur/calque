@@ -5,16 +5,15 @@
 //!   fils.json                          le lien de chaque fil
 //!   aubepine/                          un sujet
 //!     2026-12-24-2210-world/           un dépôt : depot.json et ses fichiers
-//!     retours/2026-12-24-223015/       un avis : retour.json et ses photos
+//!     retours/2026-12-24-223015/       une note : retour.json et ses photos
 //! ```
 //!
 //! Un sujet reçoit les dépôts de plusieurs fils : World y met la carte, Levels le niveau. Ce que le
 //! sujet montre est, pour chaque genre de vue, le dépôt le plus récent qui l'apporte. Remplacer un
 //! niveau ne fait donc pas disparaître sa carte.
 //!
-//! Rien n'est gardé ailleurs : ce qui est à voir, ce qui est reparti chez un fil et ce qui est bon se
-//! déduit des dossiers. Aucune lecture ne s'arrête sur un fichier abîmé : il est signalé, et le
-//! reste se lit.
+//! Rien n'est gardé ailleurs : ce qui est à voir, ce qui a reçu une note et ce qui est bon se déduit des
+//! dossiers. Aucune lecture ne s'arrête sur un fichier abîmé : il est signalé, et le reste se lit.
 
 use crate::depot::{self, Depot, Element, Genre};
 use crate::paquet;
@@ -25,7 +24,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 
-/// Le dossier des avis, dans celui du sujet.
+/// Le dossier des notes, dans celui du sujet.
 pub const RETOURS: &str = "retours";
 /// Le lien de chaque fil, à la racine.
 const FILS: &str = "fils.json";
@@ -54,18 +53,18 @@ impl DepotLu {
 pub enum Etat {
     /// Quelque chose attend d'être regardé.
     AVoir,
-    /// Un avis est parti : c'est à celui qui a livré de reprendre.
-    AvisEnvoye,
+    /// Une note y attend celui qui l'a livré.
+    Note,
     Bon,
 }
 
 impl Etat {
-    pub const TOUS: [Self; 3] = [Self::AVoir, Self::AvisEnvoye, Self::Bon];
+    pub const TOUS: [Self; 3] = [Self::AVoir, Self::Note, Self::Bon];
 
     pub fn titre(self) -> &'static str {
         match self {
             Self::AVoir => "À voir",
-            Self::AvisEnvoye => "Avis envoyé",
+            Self::Note => "Avec tes notes",
             Self::Bon => "C'est bon",
         }
     }
@@ -129,16 +128,50 @@ impl Sujet {
             .any(|autre| autre.genre == vue.genre && autre.depot.cle == vue.depot.cle)
     }
 
-    /// Le dernier avis donné sur un dépôt.
-    pub fn dernier_avis(&self, depot: &str) -> Option<&Retour> {
-        self.retours.iter().find(|retour| retour.depot == depot)
+    /// La note d'une vue : la dernière écrite sur elle. Avant la version 0.9, il pouvait y en avoir plusieurs.
+    pub fn note(&self, depot: &str, vue: Genre) -> Option<&Retour> {
+        (self.retours.iter()).find(|note| note.depot == depot && note.vue == Some(vue))
     }
 
+    /// La même, à changer. Une vue qui n'en a pas encore en reçoit une, vide.
+    pub fn note_a_ecrire(&mut self, depot: &str, vue: Genre) -> Option<&mut Retour> {
+        let rang =
+            (self.retours.iter()).position(|note| note.depot == depot && note.vue == Some(vue));
+        let rang = match rang {
+            Some(rang) => rang,
+            None => {
+                let lu = self.depots.iter().find(|autre| autre.cle == depot)?;
+                let note = Retour::nouveau(depot, &lu.depot.fil, vue);
+                self.retours.insert(0, note);
+                0
+            }
+        };
+        self.retours.get_mut(rang)
+    }
+
+    /// Les notes qui disent quelque chose d'un dépôt, une par vue.
+    pub fn notes(&self, depot: &str) -> Vec<&Retour> {
+        let mut vues = Vec::new();
+        let mut notes = Vec::new();
+        for note in self.retours.iter().filter(|note| note.depot == depot) {
+            // Une plus ancienne sur la même vue ne compte plus.
+            if !vues.contains(&note.vue) {
+                vues.push(note.vue);
+                notes.extend(Some(note).filter(|note| !note.est_vide()));
+            }
+        }
+        notes
+    }
+
+    /// Une note qui demande quelque chose passe avant un « C'est bon » donné sur une autre vue.
     pub fn etat_du_depot(&self, depot: &str) -> Etat {
-        match self.dernier_avis(depot).map(|retour| retour.avis) {
-            None => Etat::AVoir,
-            Some(Avis::AReprendre) => Etat::AvisEnvoye,
-            Some(Avis::Bon) => Etat::Bon,
+        let notes = self.notes(depot);
+        if notes.is_empty() {
+            Etat::AVoir
+        } else if notes.iter().all(|note| note.avis == Avis::Bon) {
+            Etat::Bon
+        } else {
+            Etat::Note
         }
     }
 
@@ -191,6 +224,10 @@ pub struct Bibliotheque {
 impl Bibliotheque {
     pub fn sujet(&self, cle: &str) -> Option<&Sujet> {
         self.sujets.iter().find(|sujet| sujet.cle == cle)
+    }
+
+    pub fn sujet_a_changer(&mut self, cle: &str) -> Option<&mut Sujet> {
+        self.sujets.iter_mut().find(|sujet| sujet.cle == cle)
     }
 
     /// Le dépôt rangé dans ce dossier, et son sujet.
@@ -315,9 +352,16 @@ pub fn reste_dans_le_depot(fichier: &str) -> bool {
         && !fichier.split(['/', '\\']).any(|part| part == "..")
 }
 
-/// Un nombre qui change dès que quelque chose change dans la bibliothèque : les noms, les tailles et
-/// les dates de tous les fichiers des dépôts et des avis.
-pub fn empreinte(racine: &Path) -> u64 {
+/// Des nombres qui changent dès que quelque chose change dans la bibliothèque : les noms, les tailles et
+/// les dates de tous les fichiers. Un pour ce que les agents déposent, un pour les notes : en écrire une
+/// ne doit pas faire relire toutes les images.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Empreinte {
+    pub depots: u64,
+    pub notes: u64,
+}
+
+pub fn empreinte(racine: &Path) -> Empreinte {
     fn ajouter(chemin: &Path, resume: &mut DefaultHasher) {
         chemin.hash(resume);
         if let Ok(infos) = chemin.metadata() {
@@ -325,25 +369,27 @@ pub fn empreinte(racine: &Path) -> u64 {
             infos.modified().ok().hash(resume);
         }
     }
-    let mut resume = DefaultHasher::new();
-    ajouter(&racine.join(FILS), &mut resume);
+    let [mut depots, mut notes] = [DefaultHasher::new(), DefaultHasher::new()];
+    ajouter(&racine.join(FILS), &mut depots);
     for sujet in sous_dossiers(racine) {
         for dossier in sous_dossiers(&sujet) {
-            let dossiers = if nom_de(&dossier) == RETOURS {
-                sous_dossiers(&dossier)
+            let (dossiers, resume) = if nom_de(&dossier) == RETOURS {
+                (sous_dossiers(&dossier), &mut notes)
             } else {
-                vec![dossier]
+                (vec![dossier], &mut depots)
             };
             for dossier in dossiers {
-                dossier.hash(&mut resume);
+                dossier.hash(resume);
                 for fichier in contenu(&dossier) {
-                    ajouter(&fichier, &mut resume);
+                    ajouter(&fichier, resume);
                 }
             }
         }
     }
-    // Zéro veut dire « jamais lu ».
-    resume.finish().max(1)
+    Empreinte {
+        depots: depots.finish(),
+        notes: notes.finish(),
+    }
 }
 
 fn contenu(dossier: &Path) -> Vec<PathBuf> {
@@ -373,7 +419,7 @@ pub fn nom_de(chemin: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::retours::Nouveau;
+    use crate::retours::d_essai;
 
     fn deposer(racine: &Path, sujet: &str, cle: &str, json: &str) -> PathBuf {
         let dossier = racine.join(sujet).join(cle);
@@ -441,42 +487,52 @@ mod tests {
     }
 
     #[test]
-    fn l_etat_suit_les_avis_et_les_nouveaux_depots() {
+    fn l_etat_suit_les_notes_et_les_nouveaux_depots() {
         let dossier = tempfile::tempdir().unwrap();
         aubepine(dossier.path());
-        let avis = |depot: &str, avis: Avis| {
-            let biblio = lire(dossier.path());
-            let sujet = biblio.sujet("aubepine").unwrap();
-            retours::enregistrer(
-                &sujet.dossier,
-                &Nouveau {
-                    depot: depot.into(),
-                    fil: "World".into(),
-                    avis,
-                    texte: "Plus haut.".into(),
-                    reponses: Vec::new(),
-                    vue: Some(Genre::Carte),
-                    photos: Vec::new(),
-                    ou: None,
-                    images_par_seconde: None,
-                    journal: None,
-                },
-                Timestamp::now(),
-            )
-            .unwrap();
-        };
+        let sujet = dossier.path().join("aubepine");
+        let [plan, niveau] = ["2026-12-24-2000-world", "2026-12-24-2130-levels"];
         let etat = || lire(dossier.path()).sujet("aubepine").unwrap().etat();
         assert_eq!(etat(), Etat::AVoir);
-        avis("2026-12-24-2000-world", Avis::Bon);
+        d_essai(
+            &sujet,
+            plan,
+            Genre::Carte,
+            Avis::Bon,
+            "",
+            "2026-12-24T22:00:00Z",
+        );
         assert_eq!(
             etat(),
             Etat::AVoir,
             "le niveau de Levels n'a pas encore été vu"
         );
-        avis("2026-12-24-2130-levels", Avis::AReprendre);
-        assert_eq!(etat(), Etat::AvisEnvoye);
-        avis("2026-12-24-2130-levels", Avis::Bon);
-        assert_eq!(etat(), Etat::Bon, "le dernier avis compte");
+        let mut note = d_essai(
+            &sujet,
+            niveau,
+            Genre::Jouer,
+            Avis::AReprendre,
+            "Plus haut.",
+            "2026-12-24T22:10:00Z",
+        );
+        assert_eq!(etat(), Etat::Note);
+        // Vidée, elle ne compte plus. Bonne, elle ne demande plus rien.
+        note.ecrire_le_texte("", None);
+        note.enregistrer(&sujet, Timestamp::now()).unwrap();
+        assert_eq!(etat(), Etat::AVoir);
+        note.avis = Avis::Bon;
+        note.enregistrer(&sujet, Timestamp::now()).unwrap();
+        assert_eq!(etat(), Etat::Bon);
+        // Le plan a deux vues : ce qu'on demande sur l'une passe avant l'accord donné sur l'autre.
+        d_essai(
+            &sujet,
+            plan,
+            Genre::Fiche,
+            Avis::AReprendre,
+            "Trop court.",
+            "2026-12-24T22:20:00Z",
+        );
+        assert_eq!(etat(), Etat::Note);
         deposer(
             dossier.path(),
             "aubepine",
@@ -484,6 +540,32 @@ mod tests {
             r#"{"sujet":"Aubépine","fil":"Levels","vues":[{"vue":"jouer","programme":"b.exe"}]}"#,
         );
         assert_eq!(etat(), Etat::AVoir, "un nouveau dépôt revient à voir");
+    }
+
+    #[test]
+    fn une_vue_a_une_seule_note_la_derniere() {
+        let dossier = tempfile::tempdir().unwrap();
+        aubepine(dossier.path());
+        let sujet = dossier.path().join("aubepine");
+        let plan = "2026-12-24-2000-world";
+        for (texte, quand) in [
+            ("Plus haut.", "2026-12-24T22:00:00Z"),
+            ("Plus large.", "2026-12-24T22:05:00Z"),
+        ] {
+            d_essai(&sujet, plan, Genre::Carte, Avis::AReprendre, texte, quand);
+        }
+        let mut biblio = lire(dossier.path());
+        let sujet = &mut biblio.sujets[0];
+        assert_eq!(sujet.note(plan, Genre::Carte).unwrap().texte, "Plus large.");
+        assert_eq!(sujet.notes(plan).len(), 1);
+        assert!(sujet.note(plan, Genre::Fiche).is_none());
+        // Écrire sur l'autre vue lui en donne une, au nom de celui qui a livré.
+        let note = sujet.note_a_ecrire(plan, Genre::Fiche).unwrap();
+        assert_eq!((note.fil.as_str(), note.est_vide()), ("World", true));
+        note.ecrire_le_texte("Trop court.", None);
+        assert_eq!(sujet.retours.len(), 3);
+        assert_eq!(sujet.note(plan, Genre::Fiche).unwrap().texte, "Trop court.");
+        assert!(sujet.note_a_ecrire("jamais-vu", Genre::Fiche).is_none());
     }
 
     #[test]
@@ -554,19 +636,26 @@ mod tests {
     fn l_empreinte_change_avec_le_contenu() {
         let dossier = tempfile::tempdir().unwrap();
         aubepine(dossier.path());
+        let sujet = dossier.path().join("aubepine");
         let avant = empreinte(dossier.path());
         assert_eq!(avant, empreinte(dossier.path()));
-        std::fs::write(
-            dossier
-                .path()
-                .join("aubepine/2026-12-24-2130-levels/niveau.exe"),
-            "x",
-        )
-        .unwrap();
-        assert_ne!(
-            avant,
-            empreinte(dossier.path()),
-            "un fichier qui arrive se voit"
+        d_essai(
+            &sujet,
+            "2026-12-24-2000-world",
+            Genre::Carte,
+            Avis::Bon,
+            "",
+            "2026-12-24T22:00:00Z",
         );
+        let note = empreinte(dossier.path());
+        assert_eq!(
+            avant.depots, note.depots,
+            "une note ne touche pas aux dépôts"
+        );
+        assert_ne!(avant.notes, note.notes);
+        std::fs::write(sujet.join("2026-12-24-2130-levels/niveau.exe"), "x").unwrap();
+        let arrive = empreinte(dossier.path());
+        assert_ne!(note.depots, arrive.depots, "un fichier qui arrive se voit");
+        assert_eq!(note.notes, arrive.notes);
     }
 }

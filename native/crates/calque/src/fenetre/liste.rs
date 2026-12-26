@@ -32,7 +32,7 @@ impl Fenetre {
             let sujets: Vec<&Sujet> = biblio
                 .sujets
                 .iter()
-                .filter(|sujet| sujet.etat() == etat)
+                .filter(|sujet| self.groupe(sujet) == etat)
                 .collect();
             if sujets.is_empty() {
                 continue;
@@ -115,6 +115,14 @@ impl Fenetre {
             .into_any_element()
     }
 
+    /// Le groupe d'un sujet. Celui où l'on écrit reste à sa place jusqu'à ce qu'on le quitte.
+    fn groupe(&self, sujet: &Sujet) -> Etat {
+        match &self.groupe_garde {
+            Some((cle, etat)) if *cle == sujet.cle => *etat,
+            _ => sujet.etat(),
+        }
+    }
+
     fn ligne(
         &self,
         sujet: &Sujet,
@@ -134,14 +142,7 @@ impl Fenetre {
         if fils.is_empty() {
             fils.extend(sujet.depots.first().map(|depot| depot.depot.fil.as_str()));
         }
-        let mut detail = fils.join(", ");
-        if sujet
-            .depots
-            .iter()
-            .any(|depot| self.a_un_brouillon(sujet, depot))
-        {
-            detail.push_str(" · avis commencé");
-        }
+        let detail = fils.join(", ");
         let joue = self
             .jeu
             .as_ref()
