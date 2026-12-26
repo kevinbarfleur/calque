@@ -17,15 +17,20 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Chaque commande, et ce qu'elle fait.
-pub const COMMANDES: [(&str, &str); 5] = [
+pub const COMMANDES: [(&str, &str); 7] = [
     (
         "--notes [sujet ou fil]",
         "donne les notes qui attendent une suite, et où sont leurs photos",
     ),
     (
         "--montrer [sujet]",
-        "amène Calque sur ce sujet, sans passer devant les autres fenêtres. Avec --vue <vue>, sur \
-         cette vue ; avec --element <titre>, sur cet élément. Sans sujet, dit ce qu'il peut montrer",
+        "amène Calque sur ce sujet, sans passer devant les autres fenêtres. Sans sujet, dit ce qu'il \
+         peut montrer",
+    ),
+    ("--vue <vue>", "après --montrer : sur cette vue"),
+    (
+        "--element <titre>",
+        "après --montrer : sur ce dessin, ce plan ou ce chapitre, par son titre ou son numéro",
     ),
     (
         "--verifier <dossier>",
@@ -40,6 +45,15 @@ pub const COMMANDES: [(&str, &str); 5] = [
         "pose le mode d'emploi des agents dans un projet, ou le met à jour",
     ),
 ];
+
+/// Ce qu'on colle à son agent, une fois par projet. Il marche sur tous les ordinateurs, où que Calque soit
+/// installé. Le même est dans README.md.
+pub const MESSAGE: &str = "\
+Dans ce projet, on va se servir de Calque. C'est une application Windows, installée sur cet ordinateur : tu y déposes ce que tu fais, je l'essaie, et j'y laisse mes notes.
+
+1. Trouve-la. Son chemin est écrit dans %LOCALAPPDATA%\\Calque\\programme.txt. S'il n'y est pas, cherche Calque.exe sur l'ordinateur.
+2. À la racine du projet, lance-la avec « --skill . ». Elle n'ouvre aucune fenêtre : elle range son mode d'emploi dans .agents\\skills\\calque, et aussi dans .claude\\skills\\calque.
+3. Lis le SKILL.md qu'elle vient d'y mettre, et fais ce qu'il demande pour un nouveau projet.";
 
 /// La skill, dans le programme lui-même : elle dit toujours ce que cette version sait faire.
 const SKILL: [(&str, &str); 7] = [
@@ -84,6 +98,14 @@ pub struct AMontrer {
     pub vue: Option<String>,
     /// Le titre d'un élément, ou son numéro à partir de 1.
     pub element: Option<String>,
+}
+
+/// Un fichier de la skill, tel que cette version de Calque le donne aux agents.
+pub fn de_la_skill(nom: &str) -> &'static str {
+    SKILL
+        .iter()
+        .find(|(autre, _)| *autre == nom)
+        .map_or("", |(_, texte)| texte)
 }
 
 /// Fait ce qui est demandé. Rend ce qu'il faut écrire : `Err` si ça n'a pas pu se faire.

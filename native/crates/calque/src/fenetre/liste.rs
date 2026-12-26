@@ -1,6 +1,7 @@
 //! La colonne de gauche : les sujets, rangés par ce qui presse.
 
 use super::entete::{DansLEntete as _, Deplace as _, vide};
+use super::mode_d_emploi::Chapitre;
 use super::{Fenetre, entete};
 use crate::apparence;
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
@@ -111,6 +112,7 @@ impl Fenetre {
                         )
                     }),
             )
+            .child(self.ligne_du_mode_d_emploi(cx))
             .child(self.pied_de_liste(cx))
             .into_any_element()
     }
@@ -173,8 +175,31 @@ impl Fenetre {
             )
             .trailing(temps::court(sujet.date(), maintenant))
             .unread(etat == Etat::AVoir)
-            .selected(self.ouvert.as_deref() == Some(sujet.cle.as_str()))
+            .selected(
+                self.mode_d_emploi.is_none() && self.ouvert.as_deref() == Some(sujet.cle.as_str()),
+            )
             .on_click(cx.listener(move |this, _, _, cx| this.ouvrir_sujet(&cle, cx)))
+            .into_any_element()
+    }
+
+    /// Toujours là, sous les sujets. Un second clic revient à ce qu'on regardait.
+    fn ligne_du_mode_d_emploi(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex_none()
+            .px(space::SM)
+            .pb(space::SM)
+            .child(
+                ListRow::new("liste.mode-d-emploi", "Mode d'emploi")
+                    .icon(IconName::BookOpen)
+                    .selected(self.mode_d_emploi.is_some())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if this.mode_d_emploi.is_some() {
+                            this.fermer_le_mode_d_emploi(cx);
+                        } else {
+                            this.ouvrir_le_mode_d_emploi(Chapitre::default(), cx);
+                        }
+                    })),
+            )
             .into_any_element()
     }
 

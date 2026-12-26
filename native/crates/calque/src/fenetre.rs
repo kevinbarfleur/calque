@@ -10,6 +10,7 @@
 
 mod entete;
 mod liste;
+mod mode_d_emploi;
 mod note;
 mod pages;
 mod planche;
@@ -38,6 +39,7 @@ use gpui_kit::{
     WindowBounds, WindowOptions, div, point, px, size,
 };
 use live::Hotkey;
+use mode_d_emploi::Chapitre;
 use note::Place;
 use planche::{Glisse, Regard};
 use std::cell::Cell;
@@ -114,6 +116,10 @@ pub struct Fenetre {
     /// L'empreinte de ce qui est montré. `None` tant que rien n'a été lu.
     empreinte: Option<Empreinte>,
     ouvert: Option<String>,
+    /// Le mode d'emploi, quand il a pris la place du sujet ouvert.
+    mode_d_emploi: Option<Chapitre>,
+    /// La page de la skill qu'on y lit.
+    page_de_la_skill: usize,
     /// L'ancienne version regardée, par sujet.
     versions: HashMap<String, Ancienne>,
     /// La vue choisie, par sujet.
@@ -350,6 +356,8 @@ impl Fenetre {
             biblio: Arc::default(),
             empreinte: None,
             ouvert,
+            mode_d_emploi: None,
+            page_de_la_skill: 0,
             versions: HashMap::new(),
             genres,
             avant_le_niveau: HashMap::new(),
@@ -693,8 +701,11 @@ impl Fenetre {
         }
     }
 
-    /// Le sujet ouvert et la vue choisie.
+    /// Le sujet ouvert et la vue choisie. Rien, tant que le mode d'emploi est devant.
     fn montre<'a>(&self, biblio: &'a Bibliotheque) -> Option<Montre<'a>> {
+        if self.mode_d_emploi.is_some() {
+            return None;
+        }
         let sujet = biblio.sujet(self.ouvert.as_deref()?)?;
         let vues = sujet.vues(self.version(&sujet.cle));
         let choisie = self
@@ -733,6 +744,7 @@ impl Fenetre {
         }
         self.rattraper(cle);
         self.ouvert = Some(cle.to_string());
+        self.mode_d_emploi = None;
         self.message = None;
         self.lieu = None;
         let garde = self.ouvert.clone();
@@ -898,6 +910,7 @@ impl Fenetre {
             return;
         }
         match touche {
+            "escape" if self.mode_d_emploi.is_some() => self.fermer_le_mode_d_emploi(cx),
             "left" => self.avancer(-1, cx),
             "right" => self.avancer(1, cx),
             _ => return,
@@ -1272,9 +1285,10 @@ impl Fenetre {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
-        let contenu = match montre {
-            Some(montre) => self.vue(montre, window, cx),
-            None => self.accueil(biblio, cx),
+        let contenu = match (self.mode_d_emploi, montre) {
+            (Some(chapitre), _) => self.vue_mode_d_emploi(chapitre, cx),
+            (None, Some(montre)) => self.vue(montre, window, cx),
+            (None, None) => self.accueil(biblio, cx),
         };
         div()
             .flex_1()
@@ -1334,7 +1348,10 @@ impl Fenetre {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
-        let nom = montre.map(|montre| SharedString::from(montre.sujet.nom.clone()));
+        let nom = match (self.mode_d_emploi, montre) {
+            (Some(_), _) => Some(SharedString::from("Mode d'emploi")),
+            (None, montre) => montre.map(|montre| montre.sujet.nom.clone().into()),
+        };
         let genres: Vec<Genre> = montre
             .iter()
             .flat_map(|montre| montre.vues.iter().map(|vue| vue.genre))
@@ -1342,7 +1359,7 @@ impl Fenetre {
         let choisi = montre
             .and_then(|montre| montre.vue)
             .and_then(|vue| genres.iter().position(|genre| *genre == vue.genre));
-        let bouton = (!genres.is_empty()).then(|| {
+        let vues = (!genres.is_empty()).then(|| {
             let segments: Vec<Segment> = genres
                 .iter()
                 .map(|genre| Segment::new(genre.cle(), genre.nom()).icon(genre.icone()))
@@ -1358,6 +1375,18 @@ impl Fenetre {
                     })
                     .into_change(),
                 )
+        });
+        let bouton = match self.mode_d_emploi {
+            Some(chapitre) => Some(self.chapitres(chapitre, cx)),
+            None => vues,
+        };
+        let retour = self.mode_d_emploi.map(|_| {
+            IconButton::new(
+                "mode-d-emploi.fermer",
+                IconName::ArrowLeft,
+                "Revenir aux livrables",
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.fermer_le_mode_d_emploi(cx)))
         });
         let volet_gauche = IconButton::new(
             "volet.liste",
@@ -1406,6 +1435,7 @@ impl Fenetre {
                     .items_center()
                     .child(vide(space::MD))
                     .child(volet_gauche.dans_l_entete())
+                    .children(retour.map(|retour| retour.dans_l_entete()))
                     .child(vide(space::MD))
                     .child(
                         div()

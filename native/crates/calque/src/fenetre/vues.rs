@@ -1,7 +1,8 @@
 //! Les autres vues : le niveau jouable, la fiche, le programme. Et ce que le centre dit quand il n'a
 //! rien à montrer. Les pages, les films et la musique sont dans `pages`.
 
-use super::{Depliage, Fenetre, Message, Montre};
+use super::mode_d_emploi::Chapitre;
+use super::{Depliage, Fenetre, Montre};
 use crate::bibliotheque::{Bibliotheque, VueMontree};
 use crate::depot::{Element, Genre};
 use crate::images::Lecture;
@@ -9,8 +10,8 @@ use crate::paquet;
 use crate::systeme;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, ClipboardItem, Context, FontWeight, InteractiveElement as _, IntoElement,
-    ObjectFit, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ObjectFit,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
     StyledImage as _, Window, canvas, div, img, px,
 };
 use live::{Keyboard, State};
@@ -634,7 +635,7 @@ impl Fenetre {
             .justify_center()
             .child(
                 div()
-                    .w(px(460.))
+                    .w(px(560.))
                     .flex()
                     .flex_col()
                     .gap(space::LG)
@@ -646,31 +647,20 @@ impl Fenetre {
                             .child("Rien à voir pour l'instant"),
                     )
                     .child(div().text_color(couleurs.text_secondary).child(
-                        "Tes agents rangent ici ce qu'ils te livrent. Tu l'essaies et tu leur réponds \
-                         au même endroit. Pour qu'un agent sache s'en servir, colle-lui cette consigne \
-                         dans le dossier de ton jeu :",
+                        "Tes agents rangent ici ce qu'ils te livrent. Tu l'essaies, et tu leur réponds au \
+                         même endroit. Pour qu'un agent sache s'en servir, colle-lui ce message, là où tu \
+                         lui parles de ton jeu :",
                     ))
-                    .child(
-                        div()
-                            .p(space::LG)
-                            .rounded(radius::CARD)
-                            .bg(couleurs.wash(0.05))
-                            .child(consigne()),
-                    )
+                    .child(self.message_a_copier(cx))
                     .child(
                         div()
                             .flex()
                             .gap(space::MD)
                             .child(
-                                Button::new("accueil.consigne", "Copier la consigne")
-                                    .variant(ButtonVariant::Primary)
-                                    .icon(IconName::Copy)
+                                Button::new("accueil.mode-d-emploi", "Comment ça marche")
+                                    .icon(IconName::BookOpen)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        cx.write_to_clipboard(ClipboardItem::new_string(consigne()));
-                                        this.message = Some(Message::fait(
-                                            "Copiée. Colle-la à l'agent qui travaille sur ton jeu.",
-                                        ));
-                                        cx.notify();
+                                        this.ouvrir_le_mode_d_emploi(Chapitre::default(), cx);
                                     })),
                             )
                             .child(
@@ -681,9 +671,6 @@ impl Fenetre {
                                     })),
                             ),
                     )
-                    .children(self.message.as_ref().map(|message| {
-                        petit(message.texte.clone(), couleurs.hue(Status::Success).solid)
-                    }))
                     .when(!problemes.is_empty(), |carte| {
                         carte.child(petit(problemes.into(), couleurs.hue(Status::Danger).solid))
                     })
@@ -691,14 +678,4 @@ impl Fenetre {
             )
             .into_any_element()
     }
-}
-
-/// Ce qu'il faut dire à un agent pour qu'il se serve de Calque : la skill fait le reste.
-fn consigne() -> String {
-    let programme = std::env::current_exe().unwrap_or_else(|_| "Calque.exe".into());
-    format!(
-        "Je veux essayer ce que tu fais dans Calque. Installe sa skill dans ce projet, lis-la, puis écris la \
-         fiche du projet comme elle l'explique :\n\"{}\" --skill .",
-        programme.display()
-    )
 }
