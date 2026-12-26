@@ -10,7 +10,7 @@ use crate::bibliotheque::{self, Bibliotheque, Sujet, cle, nom_de, reste_dans_le_
 use crate::depot::{self, Depot, Element, Genre};
 use crate::document;
 use crate::programme::{self, Demande};
-use crate::rayons::nom_valable;
+use crate::rayons::{est_les_archives, nom_valable};
 use crate::reglages;
 use crate::retours::{Avis, Retour};
 use crate::systeme;
@@ -511,7 +511,8 @@ impl Examen {
         let biblio = bibliotheque::lire(livrables);
         let rayons = biblio.rayons();
         let range = (biblio.sujet(&cle(&depot.sujet)))
-            .is_some_and(|sujet| biblio.rayon_de(sujet).is_some());
+            .and_then(|sujet| biblio.rayon_de(sujet))
+            .is_some_and(|nom| !est_les_archives(nom));
         if depot.dossier.is_empty() && !range && !rayons.is_empty() {
             self.remarques.push(format!(
                 "la liste a des dossiers, et ce sujet n'est dans aucun : le nommer dans « dossier ». Il y a {}",
@@ -967,7 +968,7 @@ fn poser_la_skill(projet: &Path) -> Result<String, String> {
         ));
     } else {
         dit.push_str(&format!(
-            "Lis-le, puis écris la fiche du projet, {FICHE}, comme fiche.md l'explique."
+            "Lis-le, et fais ce qu'il demande pour un nouveau projet : sa fiche, {FICHE}, n'existe pas encore."
         ));
     }
     Ok(dit)
@@ -1318,7 +1319,7 @@ mod tests {
     fn la_skill_se_pose_ou_chaque_agent_la_cherche() {
         let projet = tempfile::tempdir().unwrap();
         let dit = faire(&Commande::Skill(projet.path().into()), Path::new("")).unwrap();
-        assert!(dit.contains("écris la fiche du projet"), "{dit}");
+        assert!(dit.contains("pour un nouveau projet"), "{dit}");
         for dossier in [".claude/skills/calque", ".agents/skills/calque"] {
             let skill = projet.path().join(dossier);
             assert!(

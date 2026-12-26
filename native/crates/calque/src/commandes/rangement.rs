@@ -84,17 +84,16 @@ pub(super) fn ranger(livrables: &Path, voulu: &ARanger) -> Result<String, String
         let deja = (rayons.iter()).find(|rayon| rayon.cle() == cle_du_rayon(&nom));
         deja.map_or(nom, |rayon| rayon.nom.to_string())
     };
-    let mut seuls: Vec<String> = Vec::new();
-    let mut entiers: Vec<(&str, Vec<String>)> = Vec::new();
+    let mut seuls: Vec<&Sujet> = Vec::new();
+    let mut entiers: Vec<(&str, &[&Sujet])> = Vec::new();
     let mut dits: Vec<&str> = Vec::new();
     for quoi in &voulu.quoi {
         if let Some(sujet) = biblio.sujet(&cle(quoi)) {
-            seuls.push(sujet.cle.clone());
+            seuls.push(sujet);
             dits.push(&sujet.nom);
         } else if let Some(rayon) = (rayons.iter()).find(|rayon| rayon.cle() == cle_du_rayon(quoi))
         {
-            let dedans = rayon.sujets.iter().map(|sujet| sujet.cle.clone());
-            entiers.push((rayon.nom, dedans.collect()));
+            entiers.push((rayon.nom, &rayon.sujets));
             dits.extend(rayon.sujets.iter().map(|sujet| sujet.nom.as_str()));
         } else {
             return Err(format!(

@@ -6,10 +6,11 @@
 //! `dossiers.json`, à la racine des livrables, le retient. La personne le change à la souris, un agent
 //! par `--ranger`. Un sujet que ce fichier ne cite pas va dans le dossier que nomme son dernier dépôt
 //! (`dossier`, dans `depot.json`) : un agent qui livre range d'avance, et ce qu'on a rangé à la main ne
-//! bouge plus.
+//! bouge plus. Sauf les archives : une nouvelle livraison en ressort son sujet.
 
-use crate::bibliotheque::{Bibliotheque, Sujet, cle};
+use crate::bibliotheque::{Bibliotheque, DepotLu, Sujet, cle};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const FICHIER: &str = "dossiers.json";
@@ -31,6 +32,9 @@ pub struct Rayon {
 #[serde(default)]
 pub struct Rayons {
     dossiers: Vec<Rayon>,
+    /// Le dernier dépôt de chaque sujet, quand on l'a archivé.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    archives: BTreeMap<String, String>,
 }
 
 /// Un dossier tel que la liste le montre.
@@ -120,10 +124,18 @@ impl Rayons {
     }
 
     /// Le dossier choisi pour ce sujet. Un nom vide : on l'a sorti du sien.
-    fn choisi(&self, sujet: &str) -> Option<&str> {
+    fn choisi(&self, sujet: &Sujet) -> Option<&str> {
         (self.dossiers.iter())
-            .find(|rayon| rayon.sujets.iter().any(|autre| autre == sujet))
+            .find(|rayon| rayon.sujets.contains(&sujet.cle))
             .map(|rayon| rayon.nom.as_str())
+            .filter(|nom| !est_les_archives(nom) || !self.est_ressorti(sujet))
+    }
+
+    /// Une livraison est arrivée depuis qu'on l'a archivé.
+    fn est_ressorti(&self, sujet: &Sujet) -> bool {
+        (self.archives.get(&sujet.cle))
+            .and_then(|vu| sujet.depots.iter().position(|depot| depot.cle == *vu))
+            .is_some_and(|rang| rang > 0)
     }
 
     fn rayon(&mut self, nom: &str) -> &mut Rayon {
@@ -141,13 +153,28 @@ impl Rayons {
 
     /// Met des sujets dans un dossier, créé s'il le faut. Un nom vide les en sort. Le dossier qu'ils
     /// laissent vide disparaît.
-    pub fn ranger(&mut self, sujets: &[String], nom: &str) {
+    pub fn ranger(&mut self, sujets: &[&Sujet], nom: &str) {
         self.dossiers.retain_mut(|rayon| {
             let avant = rayon.sujets.len();
-            rayon.sujets.retain(|sujet| !sujets.contains(sujet));
+            (rayon.sujets).retain(|cle| !sujets.iter().any(|sujet| sujet.cle == *cle));
             rayon.sujets.len() == avant || !rayon.sujets.is_empty()
         });
-        self.rayon(nom).sujets.extend_from_slice(sujets);
+        self.mettre(sujets, nom);
+    }
+
+    fn mettre(&mut self, sujets: &[&Sujet], nom: &str) {
+        let cles = sujets.iter().map(|sujet| sujet.cle.clone());
+        self.rayon(nom).sujets.extend(cles);
+        for sujet in sujets {
+            match sujet.depots.first() {
+                Some(dernier) if est_les_archives(nom) => {
+                    (self.archives).insert(sujet.cle.clone(), dernier.cle.clone());
+                }
+                _ => {
+                    self.archives.remove(&sujet.cle);
+                }
+            }
+        }
     }
 
     /// Un dossier vide, qui attend ses sujets.
@@ -157,18 +184,18 @@ impl Rayons {
 
     /// Change le nom d'un dossier. `montres` : ce qu'il montre, y compris ce qu'un dépôt y a rangé. S'il
     /// en existe déjà un de ce nom, les deux n'en font plus qu'un.
-    pub fn renommer(&mut self, ancien: &str, nouveau: &str, montres: &[String]) {
+    pub fn renommer(&mut self, ancien: &str, nouveau: &str, montres: &[&Sujet]) {
         let ancien = cle_du_rayon(ancien);
         if ancien == cle_du_rayon(nouveau) {
             self.rayon(nouveau).nom = nouveau.to_string();
             return;
         }
         (self.dossiers).retain(|rayon| cle_du_rayon(&rayon.nom) != ancien);
-        self.rayon(nouveau).sujets.extend_from_slice(montres);
+        self.mettre(montres, nouveau);
     }
 
     /// Enlève un dossier. Ce qu'il montrait revient dans la liste, sans dossier.
-    pub fn enlever(&mut self, nom: &str, montres: &[String]) {
+    pub fn enlever(&mut self, nom: &str, montres: &[&Sujet]) {
         let cle = cle_du_rayon(nom);
         (self.dossiers).retain(|rayon| cle_du_rayon(&rayon.nom) != cle);
         if !montres.is_empty() {
@@ -180,12 +207,8 @@ impl Rayons {
 impl Bibliotheque {
     /// Le dossier d'un sujet dans la liste.
     pub fn rayon_de<'a>(&'a self, sujet: &'a Sujet) -> Option<&'a str> {
-        (self.rayons.choisi(&sujet.cle))
-            .or_else(|| {
-                (sujet.depots.iter())
-                    .map(|depot| depot.depot.dossier.as_str())
-                    .find(|nom| !nom.is_empty())
-            })
+        (self.rayons.choisi(sujet))
+            .or_else(|| demande(&sujet.depots))
             .filter(|nom| !nom.is_empty())
     }
 
@@ -212,6 +235,11 @@ impl Bibliotheque {
                 }),
             }
         }
+        // Un dossier vide attend ses sujets. Un dossier que les siens ont quitté n'attend rien.
+        montres.retain(|montre| {
+            let quitte = |rayon: &&Rayon| rayon.nom == montre.nom && !rayon.sujets.is_empty();
+            !montre.sujets.is_empty() || !self.rayons.dossiers.iter().any(|rayon| quitte(&rayon))
+        });
         montres.sort_by_key(|montre| (est_les_archives(montre.nom), montre.cle()));
         montres
     }
@@ -220,6 +248,15 @@ impl Bibliotheque {
     pub fn sans_rayon(&self) -> impl Iterator<Item = &Sujet> {
         (self.sujets.iter()).filter(|sujet| self.rayon_de(sujet).is_none())
     }
+}
+
+/// Le dossier que demandent les dépôts d'un sujet : le dernier à en nommer un. Un dépôt n'archive que
+/// tant qu'il est le dernier.
+fn demande(depots: &[DepotLu]) -> Option<&str> {
+    (depots.iter().enumerate())
+        .map(|(rang, depot)| (rang, depot.depot.dossier.as_str()))
+        .find(|(rang, nom)| !nom.is_empty() && (*rang == 0 || !est_les_archives(nom)))
+        .map(|(_, nom)| nom)
 }
 
 #[cfg(test)]
@@ -231,15 +268,28 @@ mod tests {
     fn livrables(sujets: &[(&str, &str)]) -> tempfile::TempDir {
         let racine = tempfile::tempdir().unwrap();
         for (sujet, dossier) in sujets {
-            let depot = racine.path().join(cle(sujet)).join("2026-12-24-2000-agent");
-            std::fs::create_dir_all(&depot).unwrap();
-            let json = serde_json::json!({
-                "sujet": sujet, "fil": "Agent", "dossier": dossier,
-                "vues": [{ "vue": "page", "adresse": "https://exemple.fr" }],
-            });
-            std::fs::write(depot.join("depot.json"), json.to_string()).unwrap();
+            livrer(racine.path(), sujet, 20, dossier);
         }
         racine
+    }
+
+    /// Un dépôt, le 24 décembre à cette heure.
+    fn livrer(racine: &Path, sujet: &str, heure: u32, dossier: &str) {
+        let depot = (racine.join(cle(sujet))).join(format!("2026-12-24-{heure}00-agent"));
+        std::fs::create_dir_all(&depot).unwrap();
+        let json = serde_json::json!({
+            "sujet": sujet, "fil": "Agent", "dossier": dossier,
+            "date": format!("2026-12-24T{heure}:00:00Z"),
+            "vues": [{ "vue": "page", "adresse": "https://exemple.fr" }],
+        });
+        std::fs::write(depot.join("depot.json"), json.to_string()).unwrap();
+    }
+
+    /// Change le classement de ces sujets, comme le fait la liste.
+    fn changer(racine: &Path, noms: &[&str], changement: impl FnOnce(&mut Rayons, &[&Sujet])) {
+        let biblio = bibliotheque::lire(racine);
+        let sujets = Vec::from_iter(noms.iter().map(|nom| biblio.sujet(nom).unwrap()));
+        Rayons::changer(racine, |rayons| changement(rayons, &sujets)).unwrap();
     }
 
     /// Chaque dossier et ses sujets, puis ce qui n'est dans aucun.
@@ -269,10 +319,6 @@ mod tests {
             .collect()
     }
 
-    fn sujets(noms: &[&str]) -> Vec<String> {
-        noms.iter().map(|nom| nom.to_string()).collect()
-    }
-
     #[test]
     fn un_depot_range_son_sujet_tant_que_personne_n_en_decide_autrement() {
         let racine = livrables(&[
@@ -293,11 +339,12 @@ mod tests {
             ])
         );
         // Rangé à la main, il ne bouge plus ; sorti, son dépôt ne l'y remet pas.
-        Rayons::changer(ici, |rayons| {
-            rayons.ranger(&sujets(&["le-port"]), "À revoir");
-            rayons.ranger(&sujets(&["le-crabe"]), "");
-        })
-        .unwrap();
+        changer(ici, &["le-port"], |rayons, sujets| {
+            rayons.ranger(sujets, "À revoir");
+        });
+        changer(ici, &["le-crabe"], |rayons, sujets| {
+            rayons.ranger(sujets, "");
+        });
         assert_eq!(
             liste(ici),
             attendu(&[
@@ -319,15 +366,13 @@ mod tests {
         let ici = racine.path();
         Rayons::changer(ici, |rayons| rayons.creer("Lieux")).unwrap();
         assert_eq!(liste(ici)[2], ("Lieux".to_string(), Vec::new()));
-        Rayons::changer(ici, |rayons| {
-            rayons.ranger(&sujets(&["la-plage"]), "LIEUX");
-        })
-        .unwrap();
+        changer(ici, &["la-plage"], |rayons, sujets| {
+            rayons.ranger(sujets, "LIEUX");
+        });
         // Les deux dossiers se rejoignent, avec ce que chacun montrait.
-        Rayons::changer(ici, |rayons| {
-            rayons.renommer("Endroits", "Lieux", &sujets(&["le-port"]));
-        })
-        .unwrap();
+        changer(ici, &["le-port"], |rayons, sujets| {
+            rayons.renommer("Endroits", "Lieux", sujets);
+        });
         assert_eq!(
             liste(ici),
             attendu(&[
@@ -337,16 +382,17 @@ mod tests {
             ])
         );
         // Une majuscule de plus suffit à changer un nom.
-        Rayons::changer(ici, |rayons| {
-            rayons.renommer("Lieux", "LIEUX", &sujets(&["la-plage", "le-port"]));
-        })
-        .unwrap();
+        let lieux = ["la-plage", "le-port"];
+        changer(ici, &lieux, |rayons, sujets| {
+            rayons.renommer("Lieux", "LIEUX", sujets);
+        });
         assert_eq!(liste(ici)[1].0, "LIEUX");
-        Rayons::changer(ici, |rayons| {
-            rayons.enlever("lieux", &sujets(&["la-plage", "le-port"]));
-            rayons.enlever("Bêtes", &sujets(&["le-crabe"]));
-        })
-        .unwrap();
+        changer(ici, &lieux, |rayons, sujets| {
+            rayons.enlever("lieux", sujets);
+        });
+        changer(ici, &["le-crabe"], |rayons, sujets| {
+            rayons.enlever("Bêtes", sujets);
+        });
         assert_eq!(
             liste(ici),
             attendu(&[("", &["La plage", "Le crabe", "Le port"])])
@@ -357,12 +403,11 @@ mod tests {
     fn un_dossier_qui_perd_son_dernier_sujet_disparait() {
         let racine = livrables(&[("La plage", ""), ("Le port", "")]);
         let ici = racine.path();
-        Rayons::changer(ici, |rayons| {
-            rayons.ranger(&sujets(&["la-plage"]), "Lieux");
+        changer(ici, &["la-plage"], |rayons, sujets| {
+            rayons.ranger(sujets, "Lieux");
             rayons.creer("Idées");
-            rayons.ranger(&sujets(&["la-plage"]), "Archives");
-        })
-        .unwrap();
+            rayons.ranger(sujets, "Archives");
+        });
         assert_eq!(
             liste(ici),
             attendu(&[
@@ -371,6 +416,35 @@ mod tests {
                 ("", &["Le port"]),
             ])
         );
+    }
+
+    #[test]
+    fn une_nouvelle_livraison_ressort_son_sujet_des_archives() {
+        let racine = livrables(&[("La plage", ""), ("Le port", "Archives")]);
+        let ici = racine.path();
+        changer(ici, &["la-plage"], |rayons, sujets| {
+            rayons.ranger(sujets, "Archives");
+        });
+        assert_eq!(
+            liste(ici),
+            attendu(&[("Archives", &["La plage", "Le port"]), ("", &[])])
+        );
+        livrer(ici, "La plage", 21, "Lieux");
+        livrer(ici, "Le port", 21, "");
+        // Les archives, que plus rien n'occupe, ne se montrent plus.
+        assert_eq!(
+            liste(ici),
+            attendu(&[("Lieux", &["La plage"]), ("", &["Le port"])])
+        );
+        // Archivé de nouveau, il y reste. Sorti à la main, rien ne l'y remet.
+        changer(ici, &["la-plage"], |rayons, sujets| {
+            rayons.renommer("Lieux", "Archives", sujets);
+        });
+        assert_eq!(liste(ici)[0], ("Archives".into(), vec!["La plage".into()]));
+        changer(ici, &["la-plage"], |rayons, sujets| {
+            rayons.ranger(sujets, "");
+        });
+        assert_eq!(liste(ici), attendu(&[("", &["La plage", "Le port"])]));
     }
 
     #[test]

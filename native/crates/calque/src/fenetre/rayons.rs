@@ -499,9 +499,7 @@ impl Fenetre {
         let montre = |cherche: &str| {
             let rayons = biblio.rayons();
             let rayon = rayons.iter().find(|rayon| rayon.cle() == cherche)?;
-            Some(Vec::from_iter(
-                rayon.sujets.iter().map(|sujet| sujet.cle.clone()),
-            ))
+            Some(rayon.sujets.clone())
         };
         let pris = montre(&cle).is_some();
         match quoi {
@@ -550,15 +548,10 @@ impl Fenetre {
         if biblio.rayon_de(sujet).map(cle_du_rayon) == rayon.map(cle_du_rayon) {
             return;
         }
-        let sujets = [sujet.cle.clone()];
         self.changer_les_rayons(
-            |rayons| rayons.ranger(&sujets, rayon.unwrap_or_default()),
+            |rayons| rayons.ranger(&[sujet], rayon.unwrap_or_default()),
             cx,
         );
-        // Qui l'archive en a fini avec lui, même sans l'avoir ouvert.
-        if rayon.is_some_and(est_les_archives) {
-            dire_vu(sujet, cx);
-        }
     }
 
     /// Change le classement, ici et dans son fichier.
@@ -588,16 +581,17 @@ impl Fenetre {
         }
     }
 
-    /// Son dernier dépôt n'a pas encore été ouvert.
+    /// Son dernier dépôt n'a pas encore été ouvert. Ce qui est archivé n'attend plus personne.
     pub(super) fn est_nouveau(&self, sujet: &Sujet, cx: &Context<Self>) -> bool {
         let Some(dernier) = sujet.depots.first() else {
             return false;
         };
+        if (self.biblio.rayon_de(sujet)).is_some_and(est_les_archives) {
+            return false;
+        }
         let reglages = reglages::lus(cx);
         match reglages.vus.get(&sujet.cle) {
             Some(vu) => *vu != dernier.cle,
-            // Archivé avant d'être ouvert : il n'attend plus personne.
-            None if (self.biblio.rayon_de(sujet)).is_some_and(est_les_archives) => false,
             None => (reglages.vus_depuis).is_some_and(|depuis| dernier.date > depuis),
         }
     }
@@ -613,18 +607,14 @@ impl Fenetre {
 
     /// Retient que le dernier dépôt du sujet ouvert a été vu.
     pub(super) fn retenir_ce_qu_on_voit(&self, sujet: &Sujet, cx: &mut Context<Self>) {
-        if !self.versions.contains_key(&sujet.cle) {
-            dire_vu(sujet, cx);
+        let Some(dernier) = sujet.depots.first() else {
+            return;
+        };
+        if self.versions.contains_key(&sujet.cle)
+            || reglages::lus(cx).vus.get(&sujet.cle) == Some(&dernier.cle)
+        {
+            return;
         }
-    }
-}
-
-/// Retient que le dernier dépôt de ce sujet n'est plus nouveau.
-fn dire_vu(sujet: &Sujet, cx: &mut gpui_kit::App) {
-    let Some(dernier) = sujet.depots.first() else {
-        return;
-    };
-    if reglages::lus(cx).vus.get(&sujet.cle) != Some(&dernier.cle) {
         reglages::changer(cx, |reglages| {
             reglages.vus.insert(sujet.cle.clone(), dernier.cle.clone());
         });
@@ -714,6 +704,8 @@ fn menu_d_un_rayon(rayon: &RayonMontre, cx: &mut Context<Fenetre>) -> Vec<MenuIt
             .subtitle("Ses livrables restent dans la liste.")
             .on_select(move |_, cx| {
                 let _ = la.update(cx, |this, cx| {
+                    let biblio = this.biblio.clone();
+                    let sujets = Vec::from_iter(sujets.iter().filter_map(|cle| biblio.sujet(cle)));
                     this.changer_les_rayons(|rayons| rayons.enlever(&nom, &sujets), cx);
                 });
             })

@@ -5,6 +5,7 @@ Un dépôt est un dossier : tes fichiers, et un `depot.json` qui les décrit. Ce
 ```json
 {
   "sujet": "Les combats",
+  "dossier": "Combat",
   "fil": "Règles",
   "titre": "Les archers visent le plus faible",
   "change": "Les archers changent de cible quand la leur recule. Essayé sur 1 000 combats, pas encore avec trois soigneurs.",
@@ -16,7 +17,8 @@ Un dépôt est un dossier : tes fichiers, et un `depot.json` qui les décrit. Ce
 | Champ | Ce qu'il dit |
 |---|---|
 | `sujet` | Ce que la personne choisit dans la liste de gauche. Obligatoire. Toujours écrit pareil : un autre nom ouvre un autre sujet. |
-| `fil` | Qui livre : ton rôle, ou le nom de ta conversation. Obligatoire. L'avis lui est adressé. |
+| `dossier` | Le dossier de la liste où ranger ce sujet, 40 lettres au plus. Reprends un nom qui existe déjà : `--rangement` les donne. Il ne sert que si personne n'a encore rangé ce sujet : ce qui est rangé à la main ne bouge pas. |
+| `fil` | Qui livre : ton rôle, ou le nom de ta conversation. Obligatoire. C'est à lui que la personne laisse sa note, et `--notes "Règles"` la donne. |
 | `titre` | Cette livraison en quelques mots. |
 | `change` | Ce qui est nouveau, en une ou deux phrases. Ce qui est seulement proposé, ou pas essayé, se dit ici. |
 | `a_regarder` | Les questions auxquelles tu veux une réponse. Une ou deux ; quatre au plus. |
@@ -114,7 +116,7 @@ Ouvre les quatre images, `.vue-clair-852.png` et les trois autres. Pour une page
 { "vue": "musique", "elements": [ { "titre": "La victoire", "fichier": "victoire.ogg" }, { "titre": "La défaite", "fichier": "defaite.ogg" } ] }
 ```
 
-MP4 (H.264) ou WebM ; MP3, OGG, WAV, M4A ou FLAC. Une page lit les mêmes. Un bouton « Noter le moment » écrit dans l'avis où on en est : « À 0 min 47 de « La victoire » : ».
+MP4 (H.264) ou WebM ; MP3, OGG, WAV, M4A ou FLAC. Une page lit les mêmes. Un bouton « Noter le moment » écrit dans la note où on en est : « À 0 min 47 de « La victoire » : ».
 
 ### `programme` : un programme dans sa propre fenêtre
 
@@ -126,6 +128,12 @@ Pour ce qui ne s'ouvre pas dans Calque : un outil, ou un jeu fait avec un autre 
 
 ## Où c'est rangé
 
-`--deposer` range la copie dans `livrables/<sujet>/<date>-<fil>/`. Les avis sont à côté, dans `livrables/<sujet>/retours/<date>/` : `retour.json`, où `reponses` garde ce qui a été répondu dans ta page, les photos, et `niveau.txt`, ce que le jeu a écrit pendant qu'on y jouait, erreurs comprises. `--avis` te les donne ; tu n'as pas à les chercher.
+`--deposer` range la copie dans `livrables/<sujet>/<date>-<fil>/`. Les notes sont à côté, dans `livrables/<sujet>/retours/<date>/` :
 
-Si les conversations ont une adresse, `livrables/fils.json` peut la donner, `{ "Règles": "https://…" }` : envoyer un avis ouvre alors la bonne.
+- `retour.json` : la vue et le dépôt dont la note parle (`vue`, `depot`), ce que la personne a écrit (`texte`), ce qu'elle a répondu dans ta page (`reponses`), et si elle a dit que c'est bon (`avis`) ;
+- ses photos ;
+- `niveau.txt` : ce que le jeu a écrit pendant qu'on y jouait, erreurs comprises.
+
+`--notes` te donne tout ça en clair : tu n'as pas à le chercher.
+
+`livrables/dossiers.json` retient les dossiers de la liste. Il ne se change que par `--ranger`, ou à la souris dans Calque.
