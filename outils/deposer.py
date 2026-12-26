@@ -7,8 +7,8 @@
                                             Kévin, prêt à donner à device_commit_files
     python3 deposer.py --fait <dépôt>…      ces dépôts y sont
 
-Le dossier contient un `depot.json` et ses fichiers. Le format est dans DEPOSER.md, à côté de ce
-programme (docs/DEPOSER.md dans le dépôt de Calque).
+Le dossier contient un `depot.json` et ses fichiers. Le format est dans skill/depot.md, à côté de ce
+programme ; comment s'en servir ici, dans DEPOSER.md.
 """
 
 import concurrent.futures

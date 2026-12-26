@@ -3,7 +3,7 @@
 //! Un dépôt est un dossier. Le fichier `depot.json` dit de quoi il parle, qui le livre, ce qui a
 //! changé, et quelles vues il apporte : un niveau à jouer, une carte, des dessins, une fiche…
 //! Chaque vue est une liste d'éléments ; avec un seul élément, on peut l'écrire directement dans la
-//! vue. Le format complet, avec des exemples, est dans `docs/DEPOSER.md`.
+//! vue. Le format complet, avec des exemples, est dans `skill/depot.md`.
 //!
 //! Une vue que cette version ne connaît pas, ou mal écrite, n'empêche pas de lire les autres : elle
 //! devient un problème, montré à côté du dépôt.

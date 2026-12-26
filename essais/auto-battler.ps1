@@ -22,6 +22,8 @@ $projet = Join-Path $chez 'mon jeu'
 Copy-Item -Recurse (Split-Path (Resolve-Path $Programme).Path) (New-Item -ItemType Directory $chez).FullName
 Rename-Item (Join-Path $chez (Split-Path -Leaf (Split-Path (Resolve-Path $Programme).Path))) 'Calque'
 Copy-Item -Recurse "$PSScriptRoot\combat" $projet
+# L'agent n'a pas encore écrit la fiche du projet.
+Remove-Item "$projet\CALQUE.md"
 # Les modèles d'export de Godot, là où il les cherche.
 $modeles = New-Item -ItemType Directory -Force "$env:APPDATA\Godot\export_templates\4.8.stable"
 Copy-Item "$Godot\modele.exe" "$modeles\windows_release_x86_64.exe"
@@ -81,6 +83,11 @@ $exporte = (Test-Path "$livraison\jeu\MonJeu.exe") -and (Test-Path "$livraison\j
 Verifier "l'export de la skill marche" $exporte ("en {0:0} s{1}" -f ((Get-Date) - $debut).TotalSeconds, $(if (-not $exporte) { "`n$dit" }))
 $dit = En-Bash ($godot_sh + (Exemple 'jeu.md' 'bash' 1))
 Verifier 'le jeu tourne sans fenêtre' ($dit -match 'Godot Engine' -and $dit -notmatch 'ERROR|WARNING') "`n$dit"
+
+# --- Il écrit la fiche du projet, que la skill garde quand on la remet à jour
+Copy-Item "$PSScriptRoot\combat\CALQUE.md" $projet
+$dit = En-Bash $commande
+Verifier 'remettre la skill à jour garde la fiche du projet' ($dit -match 'CALQUE.md, est déjà écrite' -and (Get-FileHash "$projet\CALQUE.md").Hash -eq (Get-FileHash "$PSScriptRoot\combat\CALQUE.md").Hash) "`n$dit"
 
 # --- Il dépose. Un dossier incomplet est refusé ; corrigé, il arrive dans la fenêtre
 Copy-Item "$PSScriptRoot\livraison\*", "$projet\CALQUE.md" $livraison
