@@ -1,9 +1,11 @@
 //! Le mode d'emploi, dans l'application : comment Calque marche, le message à donner à son agent, et ce
 //! que cet agent lit. Il prend la place du sujet ouvert. Choisir un sujet le referme.
 
+use super::rayons::tuile;
 use super::{Fenetre, Message};
 use crate::commandes::{self, COMMANDES};
 use crate::reglages;
+use crate::signes;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, Bounds, ClipboardItem, Context, Div, FontWeight, Hsla,
@@ -31,7 +33,7 @@ const PAGES: [(&str, &str); 5] = [
     ("jeu.md", "Un jeu"),
 ];
 /// Ce qu'on dit ensuite à son agent, et ce qu'il fait alors.
-const PHRASES: [(&str, &str); 3] = [
+const PHRASES: [(&str, &str); 4] = [
     (
         "Lis mes notes dans Calque.",
         "Il lit ce que tu as écrit, regarde tes photos, et y répond par une nouvelle livraison.",
@@ -41,9 +43,25 @@ const PHRASES: [(&str, &str); 3] = [
         "Il livre ce qu'il vient de faire, et amène Calque dessus.",
     ),
     (
+        "Range la liste de Calque.",
+        "Il met dans un dossier ce qui n'en a pas, et archive ce qui a fini de servir.",
+    ),
+    (
         "Remets la skill de Calque à jour.",
         "À dire une fois, dans chaque projet, après une nouvelle version de Calque.",
     ),
+];
+/// Des dossiers que presque tous les jeux ont, avec le signe que Calque leur donne.
+const DOSSIERS: [&str; 9] = [
+    "Créatures",
+    "Personnages",
+    "Lieux",
+    "Combat",
+    "Objets",
+    "Sons",
+    "Interfaces",
+    "Histoire",
+    "Archives",
 ];
 const RACCOURCIS: &str = "\
 | Touches | Ce qu'elles font |
@@ -160,8 +178,8 @@ impl Fenetre {
                             .child(legende(
                                 1,
                                 "Les sujets",
-                                "Une ligne par chose qu'on suit : un combat, un lieu, un écran. En haut, \
-                                 ce que tu n'as pas encore regardé.",
+                                "Une ligne par chose qu'on suit : un combat, un lieu, un écran. En gras, \
+                                 ce que tu n'as pas encore ouvert.",
                             ))
                             .child(legende(
                                 2,
@@ -190,6 +208,20 @@ impl Fenetre {
                         "Chaque livraison est gardée. Pour chaque sorte de vue, Calque montre la plus \
                          récente ; les anciennes sont en bas à droite, sous « Versions ». Une livraison qui \
                          arrive pendant que tu joues ou que tu écris ne change rien sous tes yeux.",
+                    )),
+            )
+            .child(
+                partie("Ranger la liste")
+                    .child(dossiers(&couleurs))
+                    .child(paragraphe(
+                        "Un clic droit sur un livrable le met dans un dossier ; tu peux aussi l'y glisser. \
+                         Tu n'écris que le nom : Calque en tire l'icône et la couleur. Un point bleu dit \
+                         qu'il y a du nouveau dans un dossier replié.",
+                    ))
+                    .child(paragraphe(
+                        "Ton agent range aussi : il nomme un dossier à chaque livraison, et met dans \
+                         « Archives » ce qui a fini de servir. Une livraison ne déplace jamais ce que tu as \
+                         rangé toi-même.",
                     )),
             )
             .child(
@@ -485,6 +517,27 @@ fn numero_rond(numero: usize, couleurs: &Colors) -> Div {
         .child(numero.to_string())
 }
 
+/// Des dossiers d'exemple, avec leurs tuiles.
+fn dossiers(couleurs: &Colors) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(space::MD)
+        .children(DOSSIERS.map(|nom| {
+            div()
+                .flex()
+                .items_center()
+                .gap(space::MD)
+                .p(space::SM)
+                .pr(space::LG)
+                .rounded(radius::CARD)
+                .border_1()
+                .border_color(couleurs.hairline())
+                .child(tuile(signes::du_nom(nom), couleurs))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(nom))
+        }))
+}
+
 /// Un endroit de l'ordinateur, et de quoi l'ouvrir.
 fn rangement(nom: &'static str, chemin: &Path, apres: bool, cx: &App) -> Div {
     let couleurs = cx.theme().colors;
@@ -566,6 +619,36 @@ fn miniature(cx: &App) -> Div {
             )
             .child(div().flex_1().child(ligne(largeur)))
     };
+    let dossier = |nom: &str, largeur: f32| {
+        let teinte = signes::du_nom(nom).teinte;
+        div()
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .h(px(18.))
+            .px(px(3.))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(13.))
+                    .rounded(px(4.))
+                    .bg(teinte.voile())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .size(px(6.))
+                            .rounded(px(2.))
+                            .bg(teinte.encre(&couleurs)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .child(trait_plein(largeur, couleurs.wash(0.4))),
+            )
+    };
     let vues = div()
         .flex()
         .gap(px(3.))
@@ -643,12 +726,13 @@ fn miniature(cx: &App) -> Div {
                         .pt(px(20.))
                         .gap(px(5.))
                         .child(numero(1))
-                        .child(div().px(space::SM).pb(space::XS).child(ligne(0.45)))
-                        .child(sujet(0.8, false))
+                        .child(dossier("Combat", 0.55))
                         .child(sujet(0.62, true))
                         .child(sujet(0.9, false))
-                        .child(sujet(0.5, false))
-                        .child(sujet(0.7, false)),
+                        .child(sujet(0.7, false))
+                        .child(dossier("Lieux", 0.42))
+                        .child(dossier("Personnages", 0.7))
+                        .child(dossier("Sons", 0.36)),
                 )
                 .child(
                     colonne()

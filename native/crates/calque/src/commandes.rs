@@ -167,10 +167,11 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
 
 /// Toutes les commandes, telles qu'on les tape.
 fn aide() -> String {
-    let lignes: String = [("", "ouvre Calque")]
-        .iter()
-        .chain(&COMMANDES)
-        .map(|(commande, fait)| format!("Calque.exe {commande:<26} {fait}\n"))
+    let toutes = || [("", "ouvre Calque")].into_iter().chain(COMMANDES);
+    let large = toutes().map(|(commande, _)| commande.chars().count()).max();
+    let large = large.unwrap_or_default();
+    let lignes: String = toutes()
+        .map(|(commande, fait)| format!("Calque.exe {commande:<large$}  {fait}\n"))
         .collect();
     lignes + "\n--livrables <dossier>, en plus : un autre dossier de livrables que celui de Calque."
 }
@@ -608,10 +609,10 @@ fn ranger(
         .and_then(temps::lire)
         .unwrap_or(maintenant);
     let sujet = livrables.join(cle(&depot.sujet));
-    let avant = bibliotheque::lire(livrables)
+    let avant: Vec<PathBuf> = bibliotheque::lire(livrables)
         .sujet(&cle(&depot.sujet))
         .map(|sujet| sujet.depots.iter().map(|d| d.dossier.clone()).collect())
-        .unwrap_or_else(Vec::new);
+        .unwrap_or_default();
     let nom = format!("{}-{}", temps::pour_un_depot(date), cle(&depot.fil));
     let cible = (1..)
         .map(|rang| match rang {

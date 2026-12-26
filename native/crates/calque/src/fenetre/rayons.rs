@@ -90,7 +90,7 @@ pub(super) enum Vise {
 }
 
 /// L'icône d'un dossier, sur sa tuile.
-fn tuile(signe: Signe, couleurs: &Colors) -> Div {
+pub(super) fn tuile(signe: Signe, couleurs: &Colors) -> Div {
     div()
         .flex_none()
         .size(TUILE)
@@ -126,7 +126,7 @@ pub(super) fn compte(combien: usize, couleurs: &Colors) -> Div {
 }
 
 /// Ce qui est à voir d'abord, puis le reste ; du plus récent au plus ancien.
-fn ce_qui_presse_devant<'a>(fenetre: &Fenetre, sujets: &mut [&'a Sujet]) {
+fn ce_qui_presse_devant(fenetre: &Fenetre, sujets: &mut [&Sujet]) {
     sujets.sort_by_key(|sujet| fenetre.groupe(sujet) != Etat::AVoir);
 }
 
@@ -425,7 +425,8 @@ impl Fenetre {
             }
             // Cliquer ailleurs garde ce qui est écrit, si c'est un nom.
             InputEvent::Blur if self.nommage.is_some() => {
-                if !self.valider_le_nom(cx) {
+                let garde = self.valider_le_nom(cx);
+                if !garde {
                     self.laisser_le_nom(window, cx);
                 }
             }
@@ -554,6 +555,10 @@ impl Fenetre {
             |rayons| rayons.ranger(&sujets, rayon.unwrap_or_default()),
             cx,
         );
+        // Qui l'archive en a fini avec lui, même sans l'avoir ouvert.
+        if rayon.is_some_and(est_les_archives) {
+            dire_vu(sujet, cx);
+        }
     }
 
     /// Change le classement, ici et dans son fichier.
@@ -591,6 +596,8 @@ impl Fenetre {
         let reglages = reglages::lus(cx);
         match reglages.vus.get(&sujet.cle) {
             Some(vu) => *vu != dernier.cle,
+            // Archivé avant d'être ouvert : il n'attend plus personne.
+            None if (self.biblio.rayon_de(sujet)).is_some_and(est_les_archives) => false,
             None => (reglages.vus_depuis).is_some_and(|depuis| dernier.date > depuis),
         }
     }
@@ -606,14 +613,18 @@ impl Fenetre {
 
     /// Retient que le dernier dépôt du sujet ouvert a été vu.
     pub(super) fn retenir_ce_qu_on_voit(&self, sujet: &Sujet, cx: &mut Context<Self>) {
-        let Some(dernier) = sujet.depots.first() else {
-            return;
-        };
-        if self.versions.contains_key(&sujet.cle)
-            || reglages::lus(cx).vus.get(&sujet.cle) == Some(&dernier.cle)
-        {
-            return;
+        if !self.versions.contains_key(&sujet.cle) {
+            dire_vu(sujet, cx);
         }
+    }
+}
+
+/// Retient que le dernier dépôt de ce sujet n'est plus nouveau.
+fn dire_vu(sujet: &Sujet, cx: &mut gpui_kit::App) {
+    let Some(dernier) = sujet.depots.first() else {
+        return;
+    };
+    if reglages::lus(cx).vus.get(&sujet.cle) != Some(&dernier.cle) {
         reglages::changer(cx, |reglages| {
             reglages.vus.insert(sujet.cle.clone(), dernier.cle.clone());
         });
