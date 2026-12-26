@@ -1,7 +1,7 @@
 ﻿<#
 Les gestes communs aux essais sur Windows : voir l'écran, trouver une chose par son nom, cliquer, taper.
-Se lit au début d'un essai, une fois $Sortie choisi. L'essai range la fenêtre de Calque dans $fenetre, et son
-programme dans $calque.
+Se lit au début d'un essai, une fois $Sortie choisi. L'essai range la fenêtre de Calque dans $fenetre, son
+programme dans $calque, et le dossier des livrables dans $livrables.
 #>
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @'
@@ -37,6 +37,8 @@ public static class Win {
 }
 '@
 [Win]::SetProcessDPIAware() | Out-Null
+# Les réponses de Calque sont en français, accents compris.
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 
 $rates = 0
 $bilan = Join-Path $Sortie 'bilan.txt'
@@ -64,6 +66,21 @@ function Cliquer-A($x, $y) {
     [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40
     [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 350
 }
+# Le clic droit ouvre les menus de la liste.
+function Clic-Droit($nom, $sorte = '') {
+    $e = Trouver $nom $sorte
+    if (-not $e) { Verifier "trouver « $nom »" $false; return }
+    [Win]::SetCursorPos($e.X, $e.Y) | Out-Null; Start-Sleep -Milliseconds 80
+    [Win]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40
+    [Win]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 500
+}
+# Prend ce qui est à un endroit et le lâche à un autre, en plusieurs pas, comme une main.
+function Glisser($x, $y, $vers_x, $vers_y) {
+    [Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 100
+    [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+    foreach ($i in 1..10) { [Win]::SetCursorPos([int]($x + ($vers_x - $x) * $i / 10), [int]($y + ($vers_y - $y) * $i / 10)) | Out-Null; Start-Sleep -Milliseconds 40 }
+    [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 500
+}
 function Molette($crans) { foreach ($i in 1..[Math]::Abs($crans)) { [Win]::mouse_event(0x800, 0, 0, 120 * [Math]::Sign($crans), [IntPtr]::Zero); Start-Sleep -Milliseconds 60 } }
 function Touches([byte[]] $t) {
     foreach ($k in $t) { [Win]::keybd_event($k, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 20 }
@@ -71,6 +88,8 @@ function Touches([byte[]] $t) {
     foreach ($k in $t) { [Win]::keybd_event($k, 0, 2, [IntPtr]::Zero); Start-Sleep -Milliseconds 20 }
     Start-Sleep -Milliseconds 300
 }
+# Écrit là où est le clavier. « {ENTER} », « ^{END} » : les touches, comme SendKeys les nomme.
+function Taper($texte) { [System.Windows.Forms.SendKeys]::SendWait($texte) }
 # Ctrl + Tab, la touche Tab restant enfoncée une seconde : elle se répète, comme sous un vrai doigt.
 function CtrlTabLong {
     [Win]::keybd_event(0x11, 0, 0, [IntPtr]::Zero)
@@ -156,8 +175,16 @@ function Part($h, $r, $v, $b) {
 function Cube($secondes = 10) { Attendre { $p = Page; if ($p) { $part = Part $p 240 196 94; if ($part -gt 5) { $part } } } $secondes }
 # Les programmes du moteur de pages, par leur rôle : celui qui dessine, ceux qui tiennent une page.
 function Moteur-De-Pages($role) { @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object { $_.CommandLine -match "--type=$role" }) }
-# Les photos qui attendent dans l'avis commencé sur un sujet.
-function Photos-Jointes($sujet) { @(Get-ChildItem -Recurse "$env:CALQUE_PROFIL\brouillons\$sujet" -Filter 'photo-*.png' -ErrorAction SilentlyContinue).Count }
+# La note laissée sur une vue, telle que Calque l'a écrite à côté du sujet, dans $livrables. Elle s'enregistre
+# toute seule, une demi-seconde après la dernière lettre.
+function La-Note($sujet, $vue) {
+    foreach ($fichier in Get-ChildItem "$script:livrables\$sujet\retours\*\retour.json" -ErrorAction SilentlyContinue) {
+        $note = Get-Content $fichier.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($note.vue -eq $vue) { return $note | Add-Member -PassThru dossier $fichier.DirectoryName }
+    }
+}
+# Elle a ce nombre de photos, sans attendre plus de trois secondes.
+function Photos-Jointes($sujet, $vue, $combien) { [bool](Attendre { (La-Note $sujet $vue).photos.Count -eq $combien } 3) }
 function DansLaFenetre($h) {
     $d = [Win]::Place($h); $c = [Win]::Place($script:fenetre)
     $d.G -ge $c.G -and $d.D -le $c.D -and $d.H -ge $c.H -and $d.B -le $c.B -and ($d.D - $d.G) -gt 600

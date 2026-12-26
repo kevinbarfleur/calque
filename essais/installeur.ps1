@@ -44,11 +44,14 @@ Verifier "il s'installe" ([bool](Trouver 'Terminer' '' 60)); Start-Sleep 1; Phot
 Verifier 'dans le dossier choisi' (Test-Path $programme) $programme
 Verifier 'il écrit où il est' ((Get-Content "$profil\programme.txt" -Raw -Encoding UTF8) -ceq $programme)
 Verifier 'ses deux raccourcis sont là' (@($raccourcis | Where-Object { Test-Path $_ }).Count -eq 2)
+$connue = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'Calque'
+Verifier 'Windows la compte parmi ses applications' ((Split-Path -Leaf $Installeur) -eq "Installer-Calque-$($connue.DisplayVersion).exe") "version $($connue.DisplayVersion)"
 Cliquer 'Terminer'
 $calque = Le-Calque
 Verifier "Terminer ouvre Calque" ([bool]$calque)
 if (-not $calque) { Photo 'sans-calque'; exit 1 }
-$fenetre = LaFenetre $calque.Id; Start-Sleep 3; Photo 'calque'
+$fenetre = LaFenetre $calque.Id
+Verifier 'sur le message à donner à son agent' ([bool](Trouver 'Copier le message')); Start-Sleep 2; Photo 'calque'
 
 # --- Une nouvelle version arrive pendant qu'il est ouvert
 Ouvrir-L-Installeur; Photo 'nouvelle-version'; Noms 'noms-nouvelle.txt'
