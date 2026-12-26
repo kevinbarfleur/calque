@@ -17,7 +17,7 @@ $Installeur = (Resolve-Path $Installeur).Path
 . "$PSScriptRoot\gestes.ps1"
 
 $profil = "$env:LOCALAPPDATA\Calque"
-$dossier = Join-Path $env:TEMP 'Chez Zoé\Mes outils\Calque'
+$dossier = "$env:USERPROFILE\Chez Zoé\Mes outils\Calque"
 $programme = "$dossier\Calque.exe"
 $raccourcis = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Calque.lnk", "$([Environment]::GetFolderPath('Desktop'))\Calque.lnk"
 # L'installeur se déplie d'abord : sa fenêtre est celle d'un programme qu'il lance.
@@ -39,7 +39,7 @@ Dire ("l'installeur pèse {0:0.0} Mo" -f ((Get-Item $Installeur).Length / 1MB))
 Ouvrir-L-Installeur; Photo 'dossier'; Noms 'noms-dossier.txt'
 Cliquer-A ([Win]::Place($fenetre).G + 200) ((Trouver 'Mettre aussi un raccourci sur le Bureau').Y - 40)
 [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait($dossier); Start-Sleep 1; Photo 'dossier-choisi'
-Cliquer 'Installer' 'Button'
+Cliquer 'Installer'
 Verifier "il s'installe" ([bool](Trouver 'Terminer' '' 60)); Start-Sleep 1; Photo 'fini'; Noms 'noms-fini.txt'
 Verifier 'dans le dossier choisi' (Test-Path $programme) $programme
 Verifier 'il écrit où il est' ((Get-Content "$profil\programme.txt" -Raw -Encoding UTF8) -ceq $programme)
@@ -52,7 +52,7 @@ $fenetre = LaFenetre $calque.Id; Start-Sleep 3; Photo 'calque'
 
 # --- Une nouvelle version arrive pendant qu'il est ouvert
 Ouvrir-L-Installeur; Photo 'nouvelle-version'; Noms 'noms-nouvelle.txt'
-if (Trouver 'Installer' 'Button' 1) { Cliquer 'Installer' 'Button' }
+if (Trouver 'Installer' '' 1) { Cliquer 'Installer' }
 Verifier 'la nouvelle version se pose' ([bool](Trouver 'Terminer' '' 60)); Start-Sleep 1; Photo 'nouvelle-finie'
 Verifier 'après avoir fermé Calque' ($calque.WaitForExit(2000))
 Verifier "sans laisser l'ancien" ((Test-Path $programme) -and -not (Test-Path "$dossier\Calque-avant.exe")) ((Get-ChildItem $dossier).Name -join ', ')

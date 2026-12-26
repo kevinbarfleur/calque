@@ -50,7 +50,7 @@ SetupWindowTitle=Installer Calque
 WizardSelectDir=Où installer Calque ?
 SelectDirDesc=N'importe où : ton agent saura le retrouver.
 SelectDirLabel3=Il s'installe pour toi seulement, dans ce dossier.
-SelectDirBrowseLabel=Le bouton Parcourir en choisit un autre.
+SelectDirBrowseLabel=Pour un autre dossier, clique sur Parcourir.
 DiskSpaceMBLabel=Il lui faut [mb] Mo.
 WizardPreparing=Un instant
 PreparingDesc=Si Calque est ouvert, il se ferme.
@@ -194,6 +194,13 @@ begin
   Raccourci.Top := WizardForm.DirEdit.Top + WizardForm.DirEdit.Height + ScaleY(18);
   Raccourci.Width := WizardForm.SelectDirPage.Width - Raccourci.Left;
   Raccourci.Height := ScaleY(21);
+end;
+
+{ Après cette page, il n'y a plus rien à choisir : son bouton le dit. }
+procedure CurPageChanged(Page: Integer);
+begin
+  if Page = wpSelectDir then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
 { Une nouvelle version ne montre pas cette page, et une installation sans fenêtre non plus : rien n'est
