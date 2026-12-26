@@ -115,6 +115,7 @@ fn main() {
     let demandes = Demandes::lire(std::env::args().skip(1));
     if let Some(commande) = &demandes.commande {
         systeme::rejoindre_le_terminal();
+        programme::se_faire_trouver(&reglages::dossier());
         let fait = commandes::faire(commande, &reglages::livrables(demandes.livrables.clone()));
         let (Ok(dit) | Err(dit)) = &fait;
         let _ = writeln!(std::io::stdout(), "{dit}");

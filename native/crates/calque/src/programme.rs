@@ -19,7 +19,7 @@ const PATIENCE: Duration = Duration::from_secs(15);
 const VERROU: &str = "ouvert";
 /// Le numéro de la fenêtre, pour qu'un second lancement la ramène devant.
 const FENETRE: &str = "fenetre.txt";
-/// Le chemin du dernier Calque ouvert. La skill des agents le lit.
+/// Le chemin de Calque. La skill des agents le lit.
 const OU: &str = "programme.txt";
 /// La vue qu'un agent demande de montrer.
 const MONTRER: &str = "montrer.json";
@@ -65,13 +65,32 @@ pub fn retenir_la_fenetre(dossier: &Path, poignee: isize) {
     }
 }
 
-/// Écrit où est ce programme : un agent qui travaille sur cet ordinateur le trouve par là.
+/// Écrit où est ce programme : un agent qui travaille sur cet ordinateur le trouve par là. L'installeur
+/// l'écrit aussi.
 pub fn dire_ou_il_est(dossier: &Path) {
-    let dit = std::env::current_exe()
-        .and_then(|programme| std::fs::write(dossier.join(OU), programme.display().to_string()));
+    let dit = std::env::current_exe().and_then(|programme| dire(dossier, &programme));
     if let Err(erreur) = dit {
         log::warn!("la place du programme n'a pas pu être écrite : {erreur}");
     }
+}
+
+/// Pareil, sauf si ce qui est écrit mène déjà à un Calque. Un agent qui l'a cherché sur tout l'ordinateur ne
+/// le cherche ainsi qu'une fois.
+pub fn se_faire_trouver(dossier: &Path) {
+    if ou_il_est(dossier).is_none() {
+        dire_ou_il_est(dossier);
+    }
+}
+
+fn dire(dossier: &Path, programme: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dossier)?;
+    std::fs::write(dossier.join(OU), programme.display().to_string())
+}
+
+/// Le Calque dont la place est écrite, s'il y est encore.
+fn ou_il_est(dossier: &Path) -> Option<PathBuf> {
+    let ecrit = std::fs::read_to_string(dossier.join(OU)).ok()?;
+    Some(PathBuf::from(ecrit.trim())).filter(|programme| programme.is_file())
 }
 
 /// La fenêtre du Calque déjà ouvert.
@@ -276,6 +295,25 @@ mod tests {
             Place::Libre(Some(_))
         ));
         ancien.join().unwrap();
+    }
+
+    #[test]
+    fn la_place_du_programme_s_ecrit_si_rien_n_y_mene() {
+        let dossier = tempfile::tempdir().unwrap();
+        let profil = dossier.path().join("profil");
+        let moi = std::env::current_exe().unwrap();
+        assert_eq!(ou_il_est(&profil), None);
+        se_faire_trouver(&profil);
+        assert_eq!(ou_il_est(&profil), Some(moi.clone()));
+        // Un autre Calque, bien là, garde la place. Parti, il la perd.
+        let autre = dossier.path().join("Calque.exe");
+        std::fs::write(&autre, "un autre").unwrap();
+        dire(&profil, &autre).unwrap();
+        se_faire_trouver(&profil);
+        assert_eq!(ou_il_est(&profil), Some(autre.clone()));
+        std::fs::remove_file(&autre).unwrap();
+        se_faire_trouver(&profil);
+        assert_eq!(ou_il_est(&profil), Some(moi));
     }
 
     #[test]

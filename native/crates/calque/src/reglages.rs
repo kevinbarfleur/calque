@@ -83,21 +83,25 @@ pub fn dossier() -> PathBuf {
         .unwrap_or_else(|| std::env::temp_dir().join("calque"))
 }
 
-/// Le dossier des livrables : celui qu'on demande, celui qu'on a choisi dans Calque, ou celui à côté du
-/// programme, même s'il n'existe pas encore.
+/// Le dossier des livrables : celui qu'on demande, celui qu'on a choisi dans Calque, ou celui qui est à côté
+/// du programme ou de son code. À défaut, `Calque\livrables` chez la personne, même s'il n'existe pas
+/// encore : elle le trouve sans chercher, et enlever Calque n'y touche pas.
 pub fn livrables(demande: Option<PathBuf>) -> PathBuf {
     if let Some(dossier) = demande.or_else(|| std::env::var_os("CALQUE_LIVRABLES").map(Into::into))
     {
         return dossier;
     }
-    let voisin = std::env::current_exe()
-        .ok()
-        .and_then(|programme| Some(programme.parent()?.join("livrables")))
-        .unwrap_or_else(|| dossier().join("livrables"));
+    let programme = std::env::current_exe().ok();
+    let a_cote = programme
+        .as_deref()
+        .and_then(Path::parent)
+        .map(|dossier| dossier.join("livrables"));
+    let maison = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from);
     // Un Calque installé à part lit les livrables rangés avec son code.
-    let maison = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
-    let du_code = maison.map(|maison| {
-        PathBuf::from(maison)
+    let du_code = maison.as_deref().map(|maison| {
+        maison
             .join("Documents")
             .join("GitHub")
             .join("calque")
@@ -106,10 +110,14 @@ pub fn livrables(demande: Option<PathBuf>) -> PathBuf {
     lire(&dossier().join(FICHIER))
         .livrables
         .into_iter()
-        .chain([voisin.clone()])
+        .chain(a_cote)
         .chain(du_code)
         .find(|dossier| dossier.is_dir())
-        .unwrap_or(voisin)
+        .unwrap_or_else(|| {
+            maison
+                .map_or_else(dossier, |maison| maison.join("Calque"))
+                .join("livrables")
+        })
 }
 
 pub fn installer(cx: &mut App) {
