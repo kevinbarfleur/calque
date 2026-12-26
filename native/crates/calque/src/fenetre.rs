@@ -1,18 +1,19 @@
-//! La fenêtre : la liste des sujets, le sujet ouvert, et l'avis de Kévin.
+//! La fenêtre : la liste des sujets, le sujet ouvert, et l'avis.
 //!
 //! Au centre, un bouton passe d'une vue à l'autre du même sujet : le niveau jouable, sa carte, ses
 //! dessins, sa fiche. Chaque vue vient du dernier dépôt qui l'apporte, et la colonne de droite parle
 //! toujours du dépôt de la vue montrée : l'avis part au fil qui l'a faite.
 //!
-//! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `avis`, `planche`
-//! (les images), `pages` (les pages, les films, la musique), `vues` (le reste), `entete` (le haut de
-//! la fenêtre).
+//! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `avis`, `reponses`
+//! (celles données dans les pages), `planche` (les images), `pages` (les pages, les films, la musique),
+//! `vues` (le reste), `entete` (le haut de la fenêtre).
 
 mod avis;
 mod entete;
 mod liste;
 mod pages;
 mod planche;
+mod reponses;
 mod vues;
 
 use crate::Demandes;
@@ -25,17 +26,17 @@ use crate::paquet;
 use crate::programme::{self, Programme, Veille};
 use crate::raccourcis::Raccourci;
 use crate::reglages::{self, Cadre};
-use crate::retours::Ou;
+use crate::retours::{Ou, Reponse};
 use crate::systeme;
-use crate::web::Web;
+use crate::web::{Parole, Web};
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, PathPromptOptions,
-    Pixels, Render, SharedString, Styled as _, Window, WindowBackgroundAppearance, WindowBounds,
-    WindowOptions, div, point, px, size,
+    Pixels, Render, SharedString, Styled as _, Task, Window, WindowBackgroundAppearance,
+    WindowBounds, WindowOptions, div, point, px, size,
 };
 use live::Hotkey;
 use planche::{Glisse, Regard};
@@ -100,6 +101,14 @@ struct Photo {
     fichier: Option<PathBuf>,
 }
 
+/// Une version qu'on regarde à la place de la dernière.
+struct Ancienne {
+    depot: String,
+    /// Prise dans la liste des versions. Sinon, Calque l'a gardée parce qu'on s'en servait quand la nouvelle
+    /// est arrivée.
+    choisie: bool,
+}
+
 /// Un paquet en train d'être déplié, ou qui n'a pas pu l'être.
 enum Depliage {
     EnCours { fait: Arc<AtomicU64>, total: u64 },
@@ -115,7 +124,7 @@ pub struct Fenetre {
     empreinte: u64,
     ouvert: Option<String>,
     /// L'ancienne version regardée, par sujet.
-    versions: HashMap<String, String>,
+    versions: HashMap<String, Ancienne>,
     /// La vue choisie, par sujet.
     genres: HashMap<String, Genre>,
     /// Ce qu'on regardait avant de passer au niveau, par sujet.
@@ -147,9 +156,16 @@ pub struct Fenetre {
 
     /// Les raccourcis pressés dans un niveau ou dans une page arrivent par là.
     raccourcis: UnboundedSender<Raccourci>,
+    /// Et ce que disent les pages, par ici.
+    paroles: UnboundedSender<Parole>,
+    /// La dernière page qui a parlé : le dossier de son dépôt, et son fichier. Une autre vue la cache
+    /// peut-être.
+    page_ouverte: Option<(PathBuf, String)>,
     /// Le niveau qu'on vient de demander, tant que sa zone n'est pas dessinée.
     a_lancer: Option<ALancer>,
     jeu: Option<Jeu>,
+    /// Ce qui le regarde vivre. Un autre jeu lancé à sa place prend aussi cette place-là.
+    veille: Option<Task<()>>,
     /// Le dernier niveau lancé : c'est de lui que parle le journal, même une fois fermé.
     dernier_lance: Option<Cible>,
     erreur_du_jeu: Option<(Cible, SharedString)>,
@@ -176,11 +192,15 @@ struct ALancer {
 struct Brouillon {
     texte: String,
     photos: Vec<Photo>,
+    /// Ce qu'on a répondu dans les pages du dépôt, dans leur ordre.
+    reponses: Vec<Reponse>,
+    /// Les pages où l'on a répondu depuis le dernier avis, même si on a tout effacé ensuite.
+    touchees: HashSet<String>,
 }
 
 impl Brouillon {
     fn est_vide(&self) -> bool {
-        self.texte.trim().is_empty() && self.photos.is_empty()
+        self.texte.trim().is_empty() && self.photos.is_empty() && self.reponses.is_empty()
     }
 }
 
@@ -277,34 +297,6 @@ fn place(cadre: Option<Cadre>, cx: &App) -> WindowBounds {
     WindowBounds::Windowed(Bounds::centered(None, taille, cx))
 }
 
-/// Le dossier des livrables : celui qu'on demande, celui qu'on a choisi, celui à côté du programme,
-/// ou celui du dépôt Calque sur l'ordinateur de Kévin.
-fn trouver_livrables(demande: Option<PathBuf>, choisi: Option<&PathBuf>) -> PathBuf {
-    if let Some(dossier) = demande.or_else(|| std::env::var_os("CALQUE_LIVRABLES").map(Into::into))
-    {
-        return dossier;
-    }
-    if let Some(dossier) = choisi.filter(|dossier| dossier.is_dir()) {
-        return dossier.clone();
-    }
-    if let Some(voisin) = std::env::current_exe()
-        .ok()
-        .and_then(|programme| Some(programme.parent()?.join("livrables")))
-        .filter(|dossier| dossier.is_dir())
-    {
-        return voisin;
-    }
-    let maison = std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    maison
-        .join("Documents")
-        .join("GitHub")
-        .join("calque")
-        .join("livrables")
-}
-
 impl Focusable for Fenetre {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
@@ -335,6 +327,13 @@ impl Fenetre {
             retenir_la_place(window, cx);
         })
         .detach();
+        // Réduite, ou laissée sur un autre bureau de Windows : personne ne voit plus le niveau.
+        cx.observe_window_visibility(window, |this, fenetre, _, _| {
+            if let Some(jeu) = &mut this.jeu {
+                jeu.a_l_ecran(fenetre.is_visible());
+            }
+        })
+        .detach();
         cx.subscribe(&champ, |this, _, evenement: &InputEvent, cx| {
             if matches!(evenement, InputEvent::Change) {
                 this.retenir_le_brouillon(cx);
@@ -359,7 +358,7 @@ impl Fenetre {
         let this = Self {
             focus,
             muet: demandes.muet,
-            racine: trouver_livrables(demandes.livrables, reglages.livrables.as_ref()),
+            racine: reglages::livrables(demandes.livrables),
             biblio: Arc::default(),
             empreinte: 0,
             ouvert,
@@ -380,9 +379,12 @@ impl Fenetre {
             a_ecrire: None,
             message: None,
             annonce: None,
-            raccourcis: Self::suivre_les_raccourcis(window, cx),
+            raccourcis: Self::ecouter(Self::suivre, window, cx),
+            paroles: Self::ecouter(Self::entendre, window, cx),
+            page_ouverte: None,
             a_lancer: None,
             jeu: None,
+            veille: None,
             dernier_lance: None,
             erreur_du_jeu: None,
             web: None,
@@ -480,6 +482,7 @@ impl Fenetre {
                 .iter()
                 .min_by_key(|sujet| sujet.etat())
                 .map(|sujet| sujet.cle.clone());
+            self.message = None;
         }
         self.deplier(cx);
         if std::mem::take(&mut self.a_jouer) {
@@ -489,8 +492,8 @@ impl Fenetre {
     }
 
     /// Un dépôt qui arrive ne dérange pas : la vue ouverte reste la même, et un niveau qui tourne ou un
-    /// avis commencé garde sa version tant qu'on n'a pas demandé la nouvelle. Ailleurs, la nouveauté
-    /// passe devant.
+    /// avis commencé garde sa version tant qu'on n'a pas demandé la nouvelle, ou quitté le sujet
+    /// (`rattraper`). Ailleurs, la nouveauté passe devant.
     fn garder_ce_qu_on_fait(&mut self, nouvelle: &Bibliotheque) {
         let connue = self.biblio.clone();
         if let Some(Montre {
@@ -516,14 +519,20 @@ impl Fenetre {
                 .iter()
                 .any(|vue| self.occupe(avant, vue) && !sujet.montre_encore(vue));
             if occupe && !self.versions.contains_key(&sujet.cle) {
-                self.versions.insert(sujet.cle.clone(), dernier.cle.clone());
+                self.versions.insert(
+                    sujet.cle.clone(),
+                    Ancienne {
+                        depot: dernier.cle.clone(),
+                        choisie: false,
+                    },
+                );
             } else if self.ouvert.as_ref() != Some(&sujet.cle) {
                 self.genres.remove(&sujet.cle);
             }
         }
     }
 
-    /// Kévin est en train de faire quelque chose avec cette vue : y jouer, ou en dire son avis.
+    /// On est en train de faire quelque chose avec cette vue : y jouer, ou en dire son avis.
     fn occupe(&self, sujet: &Sujet, vue: &VueMontree) -> bool {
         let joue = vue.genre == Genre::Jouer
             && self.jeu.as_ref().is_some_and(|jeu| {
@@ -601,7 +610,7 @@ impl Fenetre {
     /// Le sujet ouvert et la vue choisie.
     fn montre<'a>(&self, biblio: &'a Bibliotheque) -> Option<Montre<'a>> {
         let sujet = biblio.sujet(self.ouvert.as_deref()?)?;
-        let vues = sujet.vues(self.versions.get(&sujet.cle).map(String::as_str));
+        let vues = sujet.vues(self.version(&sujet.cle));
         let choisie = self
             .genres
             .get(&sujet.cle)
@@ -624,13 +633,44 @@ impl Fenetre {
         })
     }
 
+    /// L'ancienne version regardée. `None` : la dernière.
+    fn version(&self, sujet: &str) -> Option<&str> {
+        self.versions
+            .get(sujet)
+            .map(|ancienne| ancienne.depot.as_str())
+    }
+
     fn ouvrir_sujet(&mut self, cle: &str, cx: &mut Context<Self>) {
+        self.rattraper(cle);
         self.ouvert = Some(cle.to_string());
         self.message = None;
         self.lieu = None;
         let garde = self.ouvert.clone();
         reglages::changer(cx, |reglages| reglages.sujet = garde);
         cx.notify();
+    }
+
+    /// En revenant à un sujet, on trouve sa dernière version, même si Calque en gardait une ancienne le
+    /// temps d'une partie ou d'un avis.
+    fn rattraper(&mut self, cle: &str) {
+        let gardee = self
+            .versions
+            .get(cle)
+            .is_some_and(|ancienne| !ancienne.choisie);
+        if !gardee || self.ouvert.as_deref() == Some(cle) {
+            return;
+        }
+        let biblio = self.biblio.clone();
+        let encore = biblio.sujet(cle).is_some_and(|sujet| {
+            sujet
+                .vues(self.version(cle))
+                .iter()
+                .any(|vue| self.occupe(sujet, vue))
+        });
+        if !encore {
+            self.versions.remove(cle);
+            self.genres.remove(cle);
+        }
     }
 
     fn choisir_vue(&mut self, genre: Genre, cx: &mut Context<Self>) {
@@ -680,6 +720,18 @@ impl Fenetre {
         }
     }
 
+    /// Le bouton d'un élément. Quand on joue déjà, un autre départ s'ouvre aussitôt à la place : passer
+    /// d'un combat à l'autre ne demande qu'un clic.
+    fn cliquer_sur_un_element(&mut self, genre: Genre, rang: usize, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let cible = |this: &Self| this.montre(&biblio).and_then(|montre| this.cible(&montre));
+        let avant = cible(self);
+        self.choisir_element(genre, rang, cx);
+        if avant.is_some() && avant.as_ref() == self.en_jeu() && avant != cible(self) {
+            self.jouer(cx);
+        }
+    }
+
     fn choisir_element(&mut self, genre: Genre, rang: usize, cx: &mut Context<Self>) {
         if let Some(sujet) = self.ouvert.clone() {
             self.rangs.insert((sujet, genre), rang);
@@ -717,16 +769,17 @@ impl Fenetre {
         }
     }
 
-    /// Prépare l'arrivée des raccourcis qui ne passent pas par la fenêtre.
-    fn suivre_les_raccourcis(
+    /// Prépare l'arrivée de ce qui vient d'un niveau ou d'une page, sans passer par la fenêtre.
+    fn ecouter<T: 'static>(
+        faire: impl Fn(&mut Self, T, &mut Window, &mut Context<Self>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> UnboundedSender<Raccourci> {
+    ) -> UnboundedSender<T> {
         let (envoi, mut arrivee) = unbounded();
         cx.spawn_in(window, async move |this, cx| {
-            while let Some(raccourci) = arrivee.next().await {
+            while let Some(recu) = arrivee.next().await {
                 if this
-                    .update_in(cx, |this, window, cx| this.suivre(raccourci, window, cx))
+                    .update_in(cx, |this, window, cx| faire(this, recu, window, cx))
                     .is_err()
                 {
                     break;
@@ -881,7 +934,7 @@ impl Fenetre {
         let element = &vue.elements[montre.rang];
         let raccourcis = self.raccourcis.clone();
         let lance = systeme::trouver_programme(&vue.depot.dossier, &element.programme)
-            .ok_or_else(|| "Le programme de ce niveau n'est pas sur cet ordinateur.".to_string())
+            .ok_or_else(|| "Le programme de ce jeu n'est pas sur cet ordinateur.".to_string())
             .and_then(|programme| {
                 let (fenetre, zone) = systeme::poignee(window)
                     .zip(systeme::sur_ecran(
@@ -922,18 +975,18 @@ impl Fenetre {
                 self.surveiller_le_jeu(window, cx);
             }
             Err(erreur) => {
-                log::error!("le niveau ne s'est pas lancé : {erreur}");
+                log::error!("le jeu ne s'est pas lancé : {erreur}");
                 self.erreur_du_jeu = Some((
                     cible,
-                    format!("Le niveau ne s'est pas lancé : {erreur}").into(),
+                    format!("Le jeu ne s'est pas lancé : {erreur}").into(),
                 ));
             }
         }
         cx.notify();
     }
 
-    fn surveiller_le_jeu(&self, window: &mut Window, cx: &mut Context<Self>) {
-        cx.spawn_in(window, async move |this, cx| {
+    fn surveiller_le_jeu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.veille = Some(cx.spawn_in(window, async move |this, cx| {
             let mut donner_la_main = true;
             for tour in 1_u32.. {
                 cx.background_executor().timer(RYTHME_DU_JEU).await;
@@ -950,10 +1003,10 @@ impl Fenetre {
                             this.jeu = None;
                             if let Some(code) = code.filter(|code| *code != 0) {
                                 log::error!(
-                                    "le niveau s'est arrêté tout seul (code {code}) : {}",
+                                    "le jeu s'est arrêté tout seul (code {code}) : {}",
                                     crate::jeu::journal().display()
                                 );
-                                let erreur = "Le niveau s'est arrêté tout seul. Dis-le dans ton \
+                                let erreur = "Le jeu s'est arrêté tout seul. Dis-le dans ton \
                                               avis : ce qu'il a écrit partira avec.";
                                 this.erreur_du_jeu = Some((cible, erreur.into()));
                             }
@@ -977,8 +1030,7 @@ impl Fenetre {
                     break;
                 }
             }
-        })
-        .detach();
+        }));
     }
 
     /// La carte peut emmener le joueur : son niveau tourne et sait le faire, ou il peut être lancé.

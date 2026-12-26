@@ -9,11 +9,14 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur répond
 - « j'aimerais bien pouvoir, du coup, switch toggle pour voir les spécifications, les dessins, les schémas qui ont été faits » : passer du niveau à sa carte est le cœur de l'application.
 - L'ancien Calque était « probablement trop complexe, même si toutes les features semblent intéressantes ». Avant d'ajouter une chose, se demander si le dépôt d'un fichier ne suffit pas.
 - Sur la version 0.3 : « C'est maintenant ça notre nouvelle application calque et on va itérer dessus petit à petit et l'améliorer. »
+- Pour un ami dont le jeu Godot est un auto-battler en 2D (25 décembre) : « il faut que l'outil puisse s'adapter, il faut que les agents puissent comprendre comment l'outil fonctionne avec un système de skills et s'adapter à comment rendre les informations » ; « c'est par rapport aux instructions et au contexte du projet que l'agent sait comment rendre les informations et les rendus. »
+- Un même style pour tous les documents (26 décembre) : « l'agent qui travaille n'a pas de questions à se demander, n'a pas de questions à se poser sur comment est-ce qu'il va mettre en forme le document pour me le présenter. Il va simplement utiliser le design system qui est proposé par Calc, qui est cohérent avec le style de Calc, pour me permettre de facilement voir et comprendre. » Le jeu, lui, garde son style : « tout ce qui est scène de jeu et éléments artistiques, c'est normal ».
+- Ce style doit être beau : « il a le droit quand même de faire pas mal d'illustrations » ; « un système de hero section avec une image » ; « J'aime quand mes applications sont magnifiques. »
 
 ## Sur son ordinateur
 
 - Ne jamais ouvrir une fenêtre depuis un outil, ni celle de Calque, ni celle d'un niveau : elle passerait devant les siennes. On essaie sous Linux (`essais/wine/`), ou sur le Windows de GitHub.
-- `essais/windows.ps1` prend la souris et le clavier. Il refuse de tourner ailleurs que chez GitHub.
+- `essais/windows.ps1` et `essais/auto-battler.ps1` prennent la souris et le clavier. Ils refusent de tourner ailleurs que chez GitHub.
 - Ses icônes ouvrent le Calque installé dans `%LOCALAPPDATA%\Programs\Calque`. Une nouvelle version se pose à côté du dossier `livrables` : le Calque installé la propose, et se remplace lui-même.
 - Fabriquer passe par `native/build.ps1`, qui laisse de la place aux autres agents.
 
@@ -22,11 +25,17 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur répond
 - `depot.rs` et `bibliotheque.rs` lisent les dossiers des fils ; `fenetre.rs` tient l'état ; `fenetre/` le dessine, un fichier par endroit de la fenêtre.
 - Un niveau (`jeu.rs`, `crates/live`) et une page (`web.rs`) sont de vraies fenêtres de Windows, posées sur leur zone. Rien de ce que Calque dessine ne peut les couvrir : les commandes se rangent autour, jamais dessus.
 - `lien.rs` parle avec `godot/calque.gd`, dans le niveau. Une ligne de JSON par message.
-- Le format des dépôts est dans [docs/DEPOSER.md](docs/DEPOSER.md). Un champ ajouté doit rester facultatif : les anciens dépôts se relisent toujours.
+- `document.rs` met le style de `skill/document/` à côté d'une page qui le demande. La page dit ce qu'on y répond par messages (`web.rs`) ; `fenetre/reponses.rs` le garde avec l'avis commencé, et le lui redit quand elle se rouvre.
+- `commandes.rs` répond aux agents sans ouvrir de fenêtre : `--deposer`, `--verifier`, `--avis`, `--skill`. `outils/deposer.py` fait la même vérification pour les fils de The Last Guest, qui n'ont pas Calque sous la main.
+- Le format des dépôts est dans [skill/depot.md](skill/depot.md), et nulle part ailleurs. Un champ ajouté doit rester facultatif : les anciens dépôts se relisent toujours. `cargo test` relit chaque exemple de la skill.
+- Un seul Calque pour tous. Rien de propre à un jeu dans l'application, dans `skill/` ni dans `docs/LISEZ-MOI.txt` : ni nom, ni lieu, ni règle. Ce qui est propre à The Last Guest va dans [docs/DEPOSER.md](docs/DEPOSER.md).
 
 ## Pièges
 
-- `essais/niveau/calque.gd` est une copie de `godot/calque.gd` : changer les deux ensemble.
+- Changer un fichier de `skill/document/` demande d'augmenter le numéro de `document.css`, sinon un Calque plus ancien remettrait son vieux style dans un document qui a besoin du nouveau. `cargo test` le rappelle. Les noms des pièces ne changent plus : des documents déjà livrés s'en servent.
+- `essais/niveau/calque.gd` et `essais/combat/calque.gd` sont des copies de `godot/calque.gd` : changer les trois ensemble.
+- `docs/DEPOSER.md`, `skill/`, `godot/calque.gd` et les outils des fils ont une copie dans le dossier partagé du projet, `/mnt/project-files/calque/`, que les fils lisent : la refaire quand on les change.
+- `Calque.exe` lancé sans rien ouvre sa fenêtre et ne rend pas la main au terminal : un essai lui passe toujours une demande.
 - Un grand plan montré en petit scintille et perd ses traits fins : passer par `images.rs`, qui prépare chaque image en plusieurs tailles.
 - Le programme se fabrique sous Linux grâce aux programmes graphiques de `native/shaders`. Changer de version de `gpui-kit` oblige à les refaire sous Windows.
 - Chaque bouton doit avoir un nom (`accessibility_label`, `aria_label`) : l'essai sur Windows les trouve par leur nom.

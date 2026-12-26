@@ -8,8 +8,9 @@ use super::{Fenetre, Montre};
 use crate::bibliotheque::VueMontree;
 use crate::depot::{Element, Genre, Lieu, Repere};
 use crate::images::{Lecture, Tailles};
+use crate::jeu::Jeu;
 use crate::lien::Position;
-use crate::retours::Endroit;
+use crate::retours::{Endroit, Etape, Ou};
 use gpui_kit::accesskit::Role;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -525,12 +526,14 @@ impl Fenetre {
         cx.notify();
     }
 
-    /// Le niveau du sujet ouvert, s'il tourne et s'il sait où est le joueur.
+    /// Le jeu du sujet ouvert, s'il tourne.
+    fn jeu_de(&self, sujet: &str) -> Option<&Jeu> {
+        self.jeu.as_ref().filter(|jeu| jeu.cible.sujet == sujet)
+    }
+
+    /// Où est le joueur, si le jeu le sait.
     fn joueur(&self, sujet: &str) -> Option<Position> {
-        self.jeu
-            .as_ref()
-            .filter(|jeu| jeu.cible.sujet == sujet)?
-            .position()
+        self.jeu_de(sujet)?.position()
     }
 
     /// Le joueur, s'il est à l'étage montré.
@@ -562,21 +565,28 @@ impl Fenetre {
         }
     }
 
-    /// Où est le joueur, avec le lieu de la carte à côté de lui : de quoi le dire dans un avis.
-    pub(super) fn endroit(&self, montre: &Montre) -> Option<Endroit> {
-        let joueur = self.joueur(&montre.sujet.cle)?;
+    /// Où est le joueur, avec le lieu de la carte à côté de lui, ou ce que le jeu en dit : de quoi le
+    /// répéter dans un avis.
+    pub(super) fn endroit(&self, montre: &Montre) -> Option<Ou> {
+        let jeu = self.jeu_de(&montre.sujet.cle)?;
+        let ici = jeu.mots();
+        let Some(joueur) = jeu.position() else {
+            return (!ici.is_empty()).then_some(Ou::Jeu(Etape { ici }));
+        };
         let pres_de = montre
             .carte()
             .and_then(|carte| lieu_a_cote(&joueur, carte.elements))
             .unwrap_or_default();
         let au_decimetre = |metres: f64| (metres * 10.).round() / 10.;
-        Some(Endroit {
+        let en_3d = !joueur.plat;
+        Some(Ou::Niveau(Endroit {
             x: au_decimetre(joueur.x),
-            y: au_decimetre(joueur.y),
-            z: au_decimetre(joueur.z),
-            cap: joueur.cap.round(),
+            y: au_decimetre(if en_3d { joueur.y } else { joueur.z }),
+            z: en_3d.then(|| au_decimetre(joueur.z)),
+            cap: en_3d.then(|| joueur.cap.round()),
             pres_de: pres_de.to_string(),
-        })
+            ici,
+        }))
     }
 
     /// Montre la carte là où est le joueur : son étage, et lui au milieu si on regardait de près.
@@ -590,7 +600,7 @@ impl Fenetre {
         }
     }
 
-    /// Un rond bleu là où est le joueur, avec une pointe dans la direction de son regard.
+    /// Un rond bleu là où est le joueur, avec une pointe dans la direction de son regard s'il en a un.
     fn marque_du_joueur(
         &self,
         joueur: Position,
@@ -603,6 +613,7 @@ impl Fenetre {
         let pixel = support.repere.as_ref()?.vers_pixel(joueur.x, joueur.z)?;
         let [x, y] = sur_la_zone(regard, pixel.map(|cote| cote as f32), zone);
         let cap = (joueur.cap as f32).to_radians();
+        let sans_regard = joueur.plat;
         let marque = canvas(
             |_, _, _| {},
             move |place, (), window, _| {
@@ -617,7 +628,9 @@ impl Fenetre {
                     regard.line_to(vers(cap + (pas as f32 / 8. - 0.5) * 1.1, COTE / 2.));
                 }
                 regard.close();
-                if let Ok(regard) = regard.build() {
+                if let Ok(regard) = regard.build()
+                    && !sans_regard
+                {
                     window.paint_path(regard, bleu.opacity(0.35));
                 }
                 for (rayon, couleur) in [(10., gpui_kit::white()), (7.5, bleu)] {
@@ -833,7 +846,7 @@ impl Fenetre {
             .iter()
             .find(|sorte| sorte.nom == lieu.sorte)
             .map(|sorte| (sorte.nom.clone(), sorte.couleur));
-        let hauteur = lieu.y.map(|y| format!("Hauteur : {} m", nombre(y)));
+        let hauteur = lieu.hauteur().map(|y| format!("Hauteur : {} m", nombre(y)));
         div()
             .absolute()
             .bottom(space::LG)
@@ -1100,6 +1113,12 @@ fn etage_du_joueur(
 fn lieu_a_cote<'a>(joueur: &Position, etages: &'a [Element]) -> Option<&'a str> {
     const PAS_PLUS_LOIN: f64 = 8.;
     const PAS_PLUS_HAUT: f64 = 2.5;
+    // Un jeu en 2D ne compte pas en mètres : c'est sur l'image du plan que deux choses sont voisines.
+    const PIXELS_DU_PLAN: f64 = 48.;
+    let a_quelques_pas = |etage: &Element| match etage.repere {
+        Some(repere) if joueur.plat => repere.pas[0].abs() * PIXELS_DU_PLAN,
+        _ => PAS_PLUS_LOIN,
+    };
     etages
         .iter()
         .flat_map(|etage| etage.lieux.iter().map(move |lieu| (etage, lieu)))
@@ -1107,7 +1126,7 @@ fn lieu_a_cote<'a>(joueur: &Position, etages: &'a [Element]) -> Option<&'a str> 
         .filter_map(|(etage, lieu)| {
             let [x, y, z] = lieu.dans_le_niveau(etage)?;
             let loin = (x - joueur.x).hypot(z - joueur.z);
-            (loin <= PAS_PLUS_LOIN && (y - joueur.y).abs() <= PAS_PLUS_HAUT)
+            (loin <= a_quelques_pas(etage) && (y - joueur.y).abs() <= PAS_PLUS_HAUT)
                 .then_some((loin, lieu.nom.as_str()))
         })
         .min_by(|(un, _), (autre, _)| un.total_cmp(autre))
@@ -1249,10 +1268,8 @@ mod tests {
         )
         .unwrap();
         let a = |y| Position {
-            x: 0.,
             y,
-            z: 0.,
-            cap: 0.,
+            ..Position::default()
         };
         assert!(est_a_l_etage(&a(25.), &etage) && est_a_l_etage(&a(24.1), &etage));
         assert!(!est_a_l_etage(&a(12.), &etage) && !est_a_l_etage(&a(33.2), &etage));
@@ -1269,7 +1286,12 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let a = |x, y, z| Position { x, y, z, cap: 0. };
+        let a = |x, y, z| Position {
+            x,
+            y,
+            z,
+            ..Position::default()
+        };
         let ou = |joueur| etage_du_joueur(&joueur, &etages, |_| Some((100, 60)));
         assert_eq!(
             ou(a(84., 32., 34.)),
@@ -1300,12 +1322,30 @@ mod tests {
             x,
             y,
             z: 5.,
-            cap: 0.,
+            ..Position::default()
         };
         assert_eq!(lieu_a_cote(&a(11., 25.), &etages), Some("la table"));
         assert_eq!(lieu_a_cote(&a(12.5, 25.), &etages), Some("la porte"));
         assert_eq!(lieu_a_cote(&a(10., 28.), &etages), Some("le lit"));
         assert_eq!(lieu_a_cote(&a(23., 25.), &etages), None);
+    }
+
+    #[test]
+    fn en_2d_c_est_le_plan_qui_dit_ce_qui_est_a_cote() {
+        // Un pixel du plan en vaut quatre du jeu : à côté, c'est moins de 192.
+        let etages: Vec<Element> = serde_json::from_str(
+            r#"[ { "repere": { "pixel": [0, 0], "metres": [0, 0], "pas": [4, 4] },
+                   "lieux": [ { "nom": "Le marchand", "x": 1000, "y": 400 } ] } ]"#,
+        )
+        .unwrap();
+        let a = |x, z| Position {
+            x,
+            z,
+            plat: true,
+            ..Position::default()
+        };
+        assert_eq!(lieu_a_cote(&a(1100., 300.), &etages), Some("Le marchand"));
+        assert_eq!(lieu_a_cote(&a(1200., 400.), &etages), None);
     }
 
     #[test]

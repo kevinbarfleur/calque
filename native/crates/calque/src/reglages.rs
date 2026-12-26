@@ -10,6 +10,7 @@ use std::time::Duration;
 
 /// Le dossier de Calque, pour ses réglages et son journal. Les essais en donnent un autre.
 const VARIABLE_DU_PROFIL: &str = "CALQUE_PROFIL";
+const FICHIER: &str = "reglages.json";
 /// Les changements s'écrivent ensemble, après ce délai.
 const DELAI: Duration = Duration::from_millis(400);
 
@@ -82,8 +83,37 @@ pub fn dossier() -> PathBuf {
         .unwrap_or_else(|| std::env::temp_dir().join("calque"))
 }
 
+/// Le dossier des livrables : celui qu'on demande, celui qu'on a choisi dans Calque, ou celui à côté du
+/// programme, même s'il n'existe pas encore.
+pub fn livrables(demande: Option<PathBuf>) -> PathBuf {
+    if let Some(dossier) = demande.or_else(|| std::env::var_os("CALQUE_LIVRABLES").map(Into::into))
+    {
+        return dossier;
+    }
+    let voisin = std::env::current_exe()
+        .ok()
+        .and_then(|programme| Some(programme.parent()?.join("livrables")))
+        .unwrap_or_else(|| dossier().join("livrables"));
+    // Un Calque installé à part lit les livrables rangés avec son code.
+    let maison = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
+    let du_code = maison.map(|maison| {
+        PathBuf::from(maison)
+            .join("Documents")
+            .join("GitHub")
+            .join("calque")
+            .join("livrables")
+    });
+    lire(&dossier().join(FICHIER))
+        .livrables
+        .into_iter()
+        .chain([voisin.clone()])
+        .chain(du_code)
+        .find(|dossier| dossier.is_dir())
+        .unwrap_or(voisin)
+}
+
 pub fn installer(cx: &mut App) {
-    let fichier = dossier().join("reglages.json");
+    let fichier = dossier().join(FICHIER);
     let reglages = lire(&fichier);
     cx.set_global(Gardes {
         reglages,

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.8.0"
 edition = "2024"
 publish = false
 
@@ -11,7 +11,7 @@ publish = false
 [workspace.dependencies]
 gpui-kit = "0.13.0"
 
-# Une fabrication complète a déjà pris 60 Go sur l'ordinateur de Kévin, où d'autres agents travaillent.
+# Une fabrication complète a déjà pris 60 Go sur un ordinateur où d'autres agents travaillent.
 # Nos programmes gardent les numéros de ligne, pour qu'une erreur dise où elle est ; les autres, rien.
 [profile.dev]
 debug = "line-tables-only"

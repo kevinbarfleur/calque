@@ -1,12 +1,12 @@
 //! Ailleurs que sous Windows, il n'y a pas de moteur de pages : Calque propose de les ouvrir à part.
 
-use super::{Etat, Ordre, Raccourci};
+use super::{Etat, Evenement, Ordre};
 use std::path::PathBuf;
 
 pub struct Moteur;
 
 impl Moteur {
-    pub fn demarrer(_: isize, _: PathBuf, _: bool, _: impl Fn(Raccourci) + Send + 'static) -> Self {
+    pub fn demarrer(_: isize, _: PathBuf, _: bool, _: impl Fn(Evenement) + Send + 'static) -> Self {
         Self
     }
 

@@ -1,8 +1,8 @@
-//! Les avis de Kévin : un dossier par avis, avec son texte et ses photos.
+//! Les avis : un dossier par avis, avec son texte et ses photos.
 //!
 //! Calque les écrit à côté du sujet, dans `retours/<date>/retour.json`. Le texte à envoyer au fil dit
-//! de quel dépôt il parle, où Kévin était dans le niveau ou ce qu'il regardait, et où sont les photos :
-//! le fil sait les lire sur l'ordinateur.
+//! ce qu'on a répondu dans ses pages, de quel dépôt il parle, où on était dans le jeu ou ce qu'on
+//! regardait, et où sont les photos : le fil sait les lire sur l'ordinateur.
 
 use crate::depot::Genre;
 use crate::temps;
@@ -15,7 +15,7 @@ use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 const FICHIER: &str = "retour.json";
-/// Ce que le niveau a écrit pendant la visite.
+/// Ce que le jeu a écrit pendant qu'on y jouait.
 const JOURNAL: &str = "niveau.txt";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,16 +27,22 @@ pub enum Avis {
 }
 
 /// Un endroit du niveau, là où était le joueur. En mètres, dans les axes du niveau.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Endroit {
     pub x: f64,
     pub y: f64,
-    pub z: f64,
+    /// Absent d'un jeu en 2D, comme le regard.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<f64>,
     /// La direction de son regard, en degrés comme sur une boussole.
-    pub cap: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cap: Option<f64>,
     /// Le lieu de la carte à côté de lui, s'il y en a un.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub pres_de: String,
+    /// Où il en était, si le jeu le dit aussi dans ses mots.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ici: String,
 }
 
 impl fmt::Display for Endroit {
@@ -54,17 +60,35 @@ impl fmt::Display for Endroit {
         if !self.pres_de.is_empty() {
             write!(f, "près de « {} », ", self.pres_de)?;
         }
-        let vent = VENTS[(self.cap.rem_euclid(360.) / 45.).round() as usize % 8];
         // Un point, pas une virgule : ces nombres se recopient dans le niveau.
-        write!(
-            f,
-            "x {:.1}, y {:.1}, z {:.1}, face {vent}",
-            self.x, self.y, self.z
-        )
+        write!(f, "x {:.1}, y {:.1}", self.x, self.y)?;
+        if let Some(z) = self.z {
+            write!(f, ", z {z:.1}")?;
+        }
+        if let Some(cap) = self.cap {
+            let vent = VENTS[(cap.rem_euclid(360.) / 45.).round() as usize % 8];
+            write!(f, ", face {vent}")?;
+        }
+        if !self.ici.is_empty() {
+            write!(f, ", « {} »", self.ici)?;
+        }
+        Ok(())
     }
 }
 
-/// Ce qui était montré, quand ce n'est pas le niveau.
+/// Où en était un jeu sans joueur à suivre, dans ses mots : « combat 2, graine 42 ».
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Etape {
+    pub ici: String,
+}
+
+impl fmt::Display for Etape {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "« {} »", self.ici)
+    }
+}
+
+/// Ce qui était montré, quand ce n'est pas le jeu.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Devant {
     /// Son nom, si la vue montre plusieurs choses.
@@ -86,12 +110,13 @@ impl fmt::Display for Devant {
     }
 }
 
-/// D'où un avis est donné, ou une photo prise. Les deux s'écrivent sans rien pour les distinguer : un
-/// endroit du niveau a toujours ses mètres.
+/// D'où un avis est donné, ou une photo prise. Rien ne les distingue dans le fichier que leurs champs :
+/// un endroit a toujours ses x et y, une étape toujours ses mots.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Ou {
     Niveau(Endroit),
+    Jeu(Etape),
     Devant(Devant),
 }
 
@@ -105,7 +130,7 @@ impl Ou {
                     secondes: None,
                 }))
             }
-            niveau => Some(niveau),
+            jeu => Some(jeu),
         }
     }
 }
@@ -114,7 +139,33 @@ impl fmt::Display for Ou {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Niveau(endroit) => endroit.fmt(f),
+            Self::Jeu(etape) => etape.fmt(f),
             Self::Devant(devant) => devant.fmt(f),
+        }
+    }
+}
+
+/// Une question posée dans une page, et ce qu'on y a répondu : mot pour mot ce qu'on a lu et touché.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Reponse {
+    pub question: String,
+    /// Une ligne par chose choisie.
+    pub reponse: String,
+    /// Le fichier de la page, dans le dépôt.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub page: String,
+    /// Le nom de la page, si la vue en montre plusieurs.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub titre: String,
+}
+
+impl Reponse {
+    /// La question, et dans quelle page si ça ne se devine pas.
+    pub fn intitule(&self) -> String {
+        if self.titre.is_empty() {
+            self.question.clone()
+        } else {
+            format!("{} ({})", self.question, self.titre)
         }
     }
 }
@@ -133,6 +184,9 @@ pub struct Retour {
     pub avis: Avis,
     #[serde(default)]
     pub texte: String,
+    /// Ce qu'on a répondu dans les pages du dépôt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reponses: Vec<Reponse>,
     /// La vue ouverte quand il a été écrit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vue: Option<Genre>,
@@ -144,10 +198,10 @@ pub struct Retour {
     /// Où il était en prenant chaque photo.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub ou_des_photos: BTreeMap<String, Ou>,
-    /// Combien d'images par seconde le niveau montrait alors.
+    /// Combien d'images par seconde le jeu montrait alors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub images_par_seconde: Option<u32>,
-    /// Le nom du fichier où est ce que le niveau a écrit.
+    /// Le nom du fichier où est ce que le jeu a écrit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journal: Option<String>,
     #[serde(default)]
@@ -168,11 +222,12 @@ pub struct Nouveau {
     pub fil: String,
     pub avis: Avis,
     pub texte: String,
+    pub reponses: Vec<Reponse>,
     pub vue: Option<Genre>,
     pub photos: Vec<(Vec<u8>, Option<Ou>)>,
     pub ou: Option<Ou>,
     pub images_par_seconde: Option<u32>,
-    /// Le journal du niveau dont il parle.
+    /// Le journal du jeu dont il parle.
     pub journal: Option<PathBuf>,
 }
 
@@ -221,7 +276,7 @@ pub fn enregistrer(
     // Sans son journal, l'avis part quand même.
     let journal = nouveau.journal.as_ref().and_then(|journal| {
         copier_le_journal(journal, &dossier.join(JOURNAL))
-            .inspect_err(|erreur| log::warn!("journal du niveau non joint : {erreur}"))
+            .inspect_err(|erreur| log::warn!("journal du jeu non joint : {erreur}"))
             .ok()?;
         Some(JOURNAL.to_string())
     });
@@ -232,6 +287,7 @@ pub fn enregistrer(
         fil: nouveau.fil.clone(),
         avis: nouveau.avis,
         texte: nouveau.texte.trim().to_string(),
+        reponses: nouveau.reponses.clone(),
         vue: nouveau.vue,
         photos,
         ou: nouveau.ou.clone(),
@@ -247,7 +303,7 @@ pub fn enregistrer(
     Ok(retour)
 }
 
-/// Copie ce que le niveau a écrit. D'un journal énorme, seulement le début, qui nomme la carte
+/// Copie ce que le jeu a écrit. D'un journal énorme, seulement le début, qui nomme la carte
 /// graphique, et la fin.
 fn copier_le_journal(de: &Path, vers: &Path) -> std::io::Result<()> {
     const PART: u64 = 512 << 10;
@@ -262,18 +318,10 @@ fn copier_le_journal(de: &Path, vers: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Le message à coller dans le fil : l'avis, puis de quoi il parle et où sont les photos.
+/// Le message à coller dans le fil : l'avis et les réponses, puis de quoi il parle et où sont les
+/// photos.
 pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String {
-    let mut message = String::new();
-    let texte = retour.texte.trim();
-    match (retour.avis, texte.is_empty()) {
-        (Avis::Bon, true) => message.push_str("C'est bon pour moi."),
-        (Avis::Bon, false) => {
-            message.push_str("C'est bon pour moi. ");
-            message.push_str(texte);
-        }
-        (Avis::AReprendre, _) => message.push_str(texte),
-    }
+    let mut message = ce_qu_il_dit(retour);
     message.push_str("\n\n(Depuis Calque : ");
     message.push_str(sujet);
     if let Some(vue) = retour.vue {
@@ -287,6 +335,7 @@ pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String 
     if let Some(ou) = &retour.ou {
         let verbe = match (ou, retour.vue) {
             (Ou::Niveau(_), _) => "J'étais",
+            (Ou::Jeu(_), _) => "Le jeu disait",
             (_, Some(Genre::Musique)) => "J'écoutais",
             _ => "Je regardais",
         };
@@ -306,7 +355,7 @@ pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String 
             retour
                 .journal
                 .iter()
-                .map(|journal| format!("{journal}, ce que le niveau a écrit")),
+                .map(|journal| format!("{journal}, ce que le jeu a écrit")),
         )
         .collect();
     if !fichiers.is_empty() {
@@ -320,6 +369,35 @@ pub fn en_message(sujet: &str, titre_du_depot: &str, retour: &Retour) -> String 
     message
 }
 
+/// Ce que dit un avis : « C'est bon », les réponses données dans les pages, et ce qui est écrit.
+fn ce_qu_il_dit(retour: &Retour) -> String {
+    let texte = retour.texte.trim();
+    let bon = match retour.avis {
+        Avis::Bon => "C'est bon pour moi.",
+        Avis::AReprendre => "",
+    };
+    if retour.reponses.is_empty() {
+        return [bon, texte].join(" ").trim().to_string();
+    }
+    let reponses: Vec<String> = retour
+        .reponses
+        .iter()
+        .map(|dite| {
+            format!(
+                "{}\n→ {}",
+                dite.intitule(),
+                dite.reponse.replace('\n', "\n→ ")
+            )
+        })
+        .collect();
+    std::iter::once(bon)
+        .chain(reponses.iter().map(String::as_str))
+        .chain([texte])
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,6 +408,7 @@ mod tests {
             fil: "World".into(),
             avis,
             texte: texte.into(),
+            reponses: Vec::new(),
             vue: Some(Genre::Carte),
             photos: vec![(b"png".to_vec(), None); photos],
             ou: None,
@@ -342,9 +421,10 @@ mod tests {
         Ou::Niveau(Endroit {
             x: 63.2,
             y: 25.,
-            z: -44.04,
-            cap,
+            z: Some(-44.04),
+            cap: Some(cap),
             pres_de: pres_de.into(),
+            ici: String::new(),
         })
     }
 
@@ -407,6 +487,58 @@ mod tests {
     }
 
     #[test]
+    fn les_reponses_partent_mot_pour_mot() {
+        let dossier = tempfile::tempdir().unwrap();
+        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
+        let dite = |question: &str, reponse: &str, titre: &str| Reponse {
+            question: question.into(),
+            reponse: reponse.into(),
+            page: "bilan.html".into(),
+            titre: titre.into(),
+        };
+        let mut nouveau = nouveau("", Avis::AReprendre, 0);
+        nouveau.vue = Some(Genre::Page);
+        nouveau.reponses = vec![
+            dite("Comment calmer les archers ?", "Renforcer le bouclier", ""),
+            dite(
+                "Le bruit de chaque unité",
+                "Ça va : L'archer\nÀ changer : Le géant",
+                "Les sons",
+            ),
+        ];
+        let mut dit = |texte: &str, avis| {
+            nouveau.texte = texte.into();
+            nouveau.avis = avis;
+            let retour = enregistrer(dossier.path(), &nouveau, quand).unwrap();
+            assert_eq!(lire(&retour.dossier).unwrap().unwrap(), retour);
+            let message = en_message("Les combats", "", &retour);
+            message.split_once("\n\n(Depuis").unwrap().0.to_string()
+        };
+        let reponses = "Comment calmer les archers ?\n\
+                        → Renforcer le bouclier\n\n\
+                        Le bruit de chaque unité (Les sons)\n\
+                        → Ça va : L'archer\n\
+                        → À changer : Le géant";
+        assert_eq!(dit("", Avis::AReprendre), reponses);
+        assert_eq!(
+            dit("Et vite.", Avis::AReprendre),
+            format!("{reponses}\n\nEt vite.")
+        );
+        let bon = format!("C'est bon pour moi.\n\n{reponses}\n\nEt vite.");
+        assert_eq!(dit("Et vite.", Avis::Bon), bon);
+        nouveau.reponses.clear();
+        let sans = enregistrer(dossier.path(), &nouveau, quand).unwrap();
+        assert!(
+            en_message("Les combats", "", &sans).starts_with("C'est bon pour moi. Et vite.\n\n(")
+        );
+        let ecrit = std::fs::read_to_string(sans.dossier.join(FICHIER)).unwrap();
+        assert!(
+            !ecrit.contains("reponses"),
+            "un avis sans réponse s'écrit comme avant"
+        );
+    }
+
+    #[test]
     fn un_avis_sur_un_niveau_dit_ou_l_on_etait() {
         let dossier = tempfile::tempdir().unwrap();
         let journal = dossier.path().join("niveau-qui-tourne.txt");
@@ -433,10 +565,46 @@ mod tests {
              Dans {} :\n\
              - photo-1.png, près de « Le phare », x 63.2, y 25.0, z -44.0, face au sud\n\
              - photo-2.png\n\
-             - niveau.txt, ce que le niveau a écrit)",
+             - niveau.txt, ce que le jeu a écrit)",
             retour.dossier.display()
         );
         assert_eq!(details, attendu);
+    }
+
+    #[test]
+    fn un_avis_sur_un_jeu_sans_joueur_reprend_ses_mots() {
+        let dossier = tempfile::tempdir().unwrap();
+        let etape = |ici: &str| Ou::Jeu(Etape { ici: ici.into() });
+        let mut nouveau = nouveau("Trop court.", Avis::AReprendre, 0);
+        nouveau.vue = Some(Genre::Jouer);
+        // En 2D, une place n'a que deux nombres.
+        let place = Ou::Niveau(Endroit {
+            x: 640.,
+            y: 88.5,
+            pres_de: "Le marchand".into(),
+            ici: "jour 3".into(),
+            ..Endroit::default()
+        });
+        nouveau.photos = vec![
+            (b"un".to_vec(), Some(etape("combat 2, à 4 s"))),
+            (b"deux".to_vec(), Some(place)),
+        ];
+        nouveau.ou = etape("combat 2, à 9 s").sans_moment();
+        let quand = temps::lire("2026-12-24T22:30:15Z").unwrap();
+        let retour = enregistrer(dossier.path(), &nouveau, quand).unwrap();
+        assert_eq!(lire(&retour.dossier).unwrap().unwrap(), retour);
+        let message = en_message("Les combats", "", &retour);
+        let (_, details) = message.split_once("-world.\n").unwrap();
+        let attendu = format!(
+            "Le jeu disait « combat 2, à 9 s ».\n\
+             Dans {} :\n\
+             - photo-1.png, « combat 2, à 4 s »\n\
+             - photo-2.png, près de « Le marchand », x 640.0, y 88.5, « jour 3 »)",
+            retour.dossier.display()
+        );
+        assert_eq!(details, attendu);
+        let ecrit = serde_json::to_string(&retour.ou).unwrap();
+        assert_eq!(ecrit, r#"{"ici":"combat 2, à 9 s"}"#);
     }
 
     #[test]

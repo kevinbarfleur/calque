@@ -1,0 +1,58 @@
+CALQUE
+
+L'application où tu essaies ce que tes agents te livrent, et où tu leur réponds.
+Pour un jeu fait avec Godot, en 2D ou en 3D. Sous Windows 10 ou 11.
+
+
+COMMENCER
+
+1. Range ce dossier où tu veux, dans Documents par exemple. Les livrables viendront à côté de Calque.exe.
+
+2. Ouvre Calque.exe. Windows ne le connaît pas et peut te prévenir. Si tu fais confiance à la personne qui
+   te l'a donné : « Informations complémentaires », puis « Exécuter quand même ».
+
+3. Clique sur « Copier la consigne », et colle-la à l'agent qui travaille sur ton jeu.
+
+L'agent pose alors le mode d'emploi de Calque dans ton projet, lit ton jeu, et écrit une page, CALQUE.md :
+ce qui se juge dans ce jeu-là, et comment te le montrer. C'est elle qui adapte Calque à ton jeu. Elle arrive
+dans Calque comme premier livrable : corrige-la à la main, ou dis à l'agent ce qui ne va pas.
+
+
+ENSUITE
+
+Un livrable apparaît tout seul dans la liste de gauche. À droite, ton avis : écris, ajoute une photo,
+envoie. Il est enregistré et copié. Colle-le à ton agent, ou demande-lui de lire tes avis.
+
+Une recherche, un bilan ou une proposition arrivent toujours sous la même forme : l'image et le résultat, où ça
+en est, la question à trancher, puis le détail. Touche une réponse dans la page : elle s'écrit dans ton avis, à
+droite, et part avec lui.
+
+    Ctrl + Tab      passe du jeu à la vue d'avant, et revient
+    Ctrl + 1 à 9    change de vue
+    Ctrl + P        joint une photo à ton avis, sans quitter le jeu
+    Maj + Échap     te rend la souris
+
+
+CE QU'IL FAUT
+
+Pour jouer dans la fenêtre, un jeu de Godot 4.4 ou plus récent. Les pages, les dessins, les films, les sons
+et les textes marchent avec n'importe quel projet.
+
+Un agent qui travaille sur cet ordinateur. Claude Code trouve le mode d'emploi tout seul. À un autre, dis :
+« Lis .claude/skills/calque/SKILL.md ».
+
+Tout reste sur ton ordinateur : Calque n'a ni compte ni serveur.
+
+
+UNE NOUVELLE VERSION
+
+Ferme Calque, remplace Calque.exe, puis dis à ton agent : « Remets la skill de Calque à jour ». Tes
+livrables, tes avis et CALQUE.md ne changent pas. Les documents, eux, prennent le style de la nouvelle version.
+
+
+L'ENLEVER
+
+Efface ce dossier, puis %LOCALAPPDATA%\Calque, où sont ses réglages et tes avis pas encore envoyés.
+
+
+Les licences de ce qu'il contient sont dans LICENCES.txt.

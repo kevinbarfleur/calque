@@ -1,4 +1,4 @@
-//! Un dépôt arrive sur l'ordinateur de Kévin en un seul paquet : un zip coupé en morceaux, parce que
+//! Un dépôt venu d'ailleurs arrive en un seul paquet : un zip coupé en morceaux, parce que
 //! le chemin depuis un fil refuse les fichiers de plus de 25 Mo et les longues listes de fichiers.
 //! Calque le déplie à sa place, puis efface les morceaux.
 

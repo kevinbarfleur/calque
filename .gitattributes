@@ -1,0 +1,3 @@
+# Ce qui part dans Calque.exe y entre tel quel : Windows n'y change pas les fins de ligne.
+/skill/** text=auto eol=lf
+/godot/calque.gd text eol=lf

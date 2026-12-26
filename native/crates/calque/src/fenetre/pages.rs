@@ -5,7 +5,7 @@ use super::{Fenetre, RYTHME_DU_JEU};
 use crate::bibliotheque::VueMontree;
 use crate::depot::{Element, Genre};
 use crate::systeme;
-use crate::web::{Contenu, Etat, Teintes, Web};
+use crate::web::{Contenu, Etat, Evenement, Teintes, Web};
 use gpui_kit::{
     AnyElement, Bounds, Context, Hsla, IntoElement, ParentElement as _, Pixels, Rgba, SharedString,
     Styled as _, Window, canvas, div,
@@ -49,9 +49,12 @@ impl Fenetre {
             texte: element.texte.clone(),
         };
         if self.web.is_none() {
-            let raccourcis = self.raccourcis.clone();
-            self.web = Some(Web::ouvrir(fenetre, self.muet, move |raccourci| {
-                let _ = raccourcis.unbounded_send(raccourci);
+            let (raccourcis, paroles) = (self.raccourcis.clone(), self.paroles.clone());
+            self.web = Some(Web::ouvrir(fenetre, self.muet, move |evenement| {
+                let _ = match evenement {
+                    Evenement::Raccourci(raccourci) => raccourcis.unbounded_send(raccourci).is_ok(),
+                    Evenement::Parole(parole) => paroles.unbounded_send(parole).is_ok(),
+                };
             }));
             self.surveiller_la_page(window, cx);
         }

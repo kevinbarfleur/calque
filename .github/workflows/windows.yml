@@ -1,10 +1,18 @@
 # Fabrique Calque.exe et l'essaie sur un vrai Windows, sans toucher à l'ordinateur de Kévin.
-# Le programme et les images de l'essai sont dans les fichiers de chaque passage.
+# Dans les fichiers de chaque passage : « Calque », le dossier prêt à donner, et les images de chaque essai.
 name: Windows
 on:
   push:
     branches: [main, "claude/**"]
-    paths: ["native/**", "branding/**", "essais/**", "outils/**", ".github/workflows/windows.yml"]
+    paths:
+      - native/**
+      - branding/**
+      - skill/**
+      - godot/**
+      - essais/**
+      - outils/**
+      - docs/LISEZ-MOI.txt
+      - .github/workflows/windows.yml
   workflow_dispatch:
 
 permissions:
@@ -28,7 +36,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: sortie
-          key: calque-1-${{ hashFiles('native/**', 'branding/**') }}
+          key: calque-2-${{ hashFiles('native/**', 'branding/**', 'skill/**', 'godot/**', 'outils/licences.py') }}
       - if: steps.deja.outputs.cache-hit != 'true'
         name: Installer les outils
         run: |
@@ -53,18 +61,25 @@ jobs:
           cargo build --release --locked -p calque --target $CIBLE
           mkdir -p ../sortie
           cp target/$CIBLE/release/calque.exe ../sortie/Calque.exe
-          ls -la ../sortie
+          python3 ../outils/licences.py ../sortie/LICENCES.txt
+      - run: cp docs/LISEZ-MOI.txt sortie/ && ls -la sortie
       - uses: actions/upload-artifact@v4
         with:
           name: Calque
-          path: sortie/Calque.exe
+          path: sortie
           compression-level: 6
           retention-days: 14
 
   essayer:
+    name: essayer (${{ matrix.essai }})
     needs: fabriquer
     runs-on: windows-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Chaque vue et un niveau en 3D ; puis tout le chemin d'une autre personne, avec un jeu en 2D.
+        essai: [windows, auto-battler]
     env:
       GODOT: Godot_v4.8-stable_win64
     steps:
@@ -80,18 +95,22 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: godot
-          key: godot-4.8-avec-modele
+          key: godot-4.8-avec-modele-et-4.4
       - name: Aller chercher Godot
         shell: pwsh
         run: |
-          $source = "https://github.com/godotengine/godot/releases/download/4.8-stable"
+          $source = "https://github.com/godotengine/godot/releases/download"
           if (-not (Test-Path godot/modele.exe)) {
-            Invoke-WebRequest "$source/$env:GODOT.exe.zip" -OutFile godot.zip
-            Expand-Archive godot.zip godot
-            python essais/modele.py "$source/Godot_v4.8-stable_export_templates.tpz" templates/windows_release_x86_64.exe godot/modele.exe
+            # La version des niveaux, et la plus ancienne dont Calque ouvre les jeux.
+            foreach ($version in '4.8', '4.4') {
+              Invoke-WebRequest "$source/$version-stable/Godot_v$version-stable_win64.exe.zip" -OutFile godot.zip
+              Expand-Archive godot.zip godot
+            }
+            python essais/modele.py "$source/4.8-stable/Godot_v4.8-stable_export_templates.tpz" templates/windows_release_x86_64.exe godot/modele.exe
           }
       # Le niveau d'essai est exporté comme ceux des fils : un programme, et ses données à côté.
-      - name: Exporter le niveau
+      - if: matrix.essai == 'windows'
+        name: Exporter le niveau
         shell: pwsh
         run: |
           $sortie = "$PWD/essais/livrables/cabane/2026-12-21-0900-levels"
@@ -101,10 +120,10 @@ jobs:
           Get-ChildItem $sortie
       - name: Essayer
         shell: powershell
-        run: essais/windows.ps1 -Programme programme/Calque.exe -Sortie sortie
+        run: essais/${{ matrix.essai }}.ps1 -Programme programme/Calque.exe -Sortie sortie
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: essai
+          name: essai-${{ matrix.essai }}
           path: sortie
           retention-days: 14

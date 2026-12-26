@@ -1,11 +1,11 @@
-//! La bibliothèque : le dossier où les fils déposent ce qu'ils livrent, lu tel qu'il est.
+//! La bibliothèque : le dossier où les agents déposent ce qu'ils livrent, lu tel qu'il est.
 //!
 //! ```text
 //! livrables/
 //!   fils.json                          le lien de chaque fil
 //!   aubepine/                          un sujet
 //!     2026-12-24-2210-world/           un dépôt : depot.json et ses fichiers
-//!     retours/2026-12-24-223015/       un avis de Kévin : retour.json et ses photos
+//!     retours/2026-12-24-223015/       un avis : retour.json et ses photos
 //! ```
 //!
 //! Un sujet reçoit les dépôts de plusieurs fils : World y met la carte, Levels le niveau. Ce que le
@@ -54,18 +54,18 @@ impl DepotLu {
 pub enum Etat {
     /// Quelque chose attend d'être regardé.
     AVoir,
-    /// Un avis est parti ; le fil doit reprendre.
-    ChezLeFil,
+    /// Un avis est parti : c'est à celui qui a livré de reprendre.
+    AvisEnvoye,
     Bon,
 }
 
 impl Etat {
-    pub const TOUS: [Self; 3] = [Self::AVoir, Self::ChezLeFil, Self::Bon];
+    pub const TOUS: [Self; 3] = [Self::AVoir, Self::AvisEnvoye, Self::Bon];
 
     pub fn titre(self) -> &'static str {
         match self {
             Self::AVoir => "À voir",
-            Self::ChezLeFil => "Chez le fil",
+            Self::AvisEnvoye => "Avis envoyé",
             Self::Bon => "C'est bon",
         }
     }
@@ -137,7 +137,7 @@ impl Sujet {
     pub fn etat_du_depot(&self, depot: &str) -> Etat {
         match self.dernier_avis(depot).map(|retour| retour.avis) {
             None => Etat::AVoir,
-            Some(Avis::AReprendre) => Etat::ChezLeFil,
+            Some(Avis::AReprendre) => Etat::AvisEnvoye,
             Some(Avis::Bon) => Etat::Bon,
         }
     }
@@ -191,6 +191,14 @@ pub struct Bibliotheque {
 impl Bibliotheque {
     pub fn sujet(&self, cle: &str) -> Option<&Sujet> {
         self.sujets.iter().find(|sujet| sujet.cle == cle)
+    }
+
+    /// Le dépôt rangé dans ce dossier, et son sujet.
+    pub fn depot(&self, dossier: &Path) -> Option<(&Sujet, &DepotLu)> {
+        self.sujets.iter().find_map(|sujet| {
+            let depot = sujet.depots.iter().find(|depot| depot.dossier == dossier)?;
+            Some((sujet, depot))
+        })
     }
 
     pub fn lien_du_fil(&self, fil: &str) -> Option<&str> {
@@ -446,6 +454,7 @@ mod tests {
                     fil: "World".into(),
                     avis,
                     texte: "Plus haut.".into(),
+                    reponses: Vec::new(),
                     vue: Some(Genre::Carte),
                     photos: Vec::new(),
                     ou: None,
@@ -465,7 +474,7 @@ mod tests {
             "le niveau de Levels n'a pas encore été vu"
         );
         avis("2026-12-24-2130-levels", Avis::AReprendre);
-        assert_eq!(etat(), Etat::ChezLeFil);
+        assert_eq!(etat(), Etat::AvisEnvoye);
         avis("2026-12-24-2130-levels", Avis::Bon);
         assert_eq!(etat(), Etat::Bon, "le dernier avis compte");
         deposer(

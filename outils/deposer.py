@@ -7,8 +7,8 @@
                                             Kévin, prêt à donner à device_commit_files
     python3 deposer.py --fait <dépôt>…      ces dépôts y sont
 
-Le dossier contient un `depot.json` et ses fichiers. Le format est dans DEPOSER.md, à côté de ce
-programme (docs/DEPOSER.md dans le dépôt de Calque).
+Le dossier contient un `depot.json` et ses fichiers. Le format est dans skill/depot.md, à côté de ce
+programme ; comment s'en servir ici, dans DEPOSER.md.
 """
 
 import concurrent.futures
@@ -16,6 +16,7 @@ import datetime
 import json
 import os
 import pathlib
+import posixpath
 import re
 import shutil
 import sys
@@ -44,6 +45,11 @@ MORCEAU = 24_000_000
 # Ce qu'un seul envoi accepte.
 FICHIERS_PAR_ENVOI, OCTETS_PAR_ENVOI = 50, 1_000_000_000
 MARQUE = ".copie"
+# Le style des documents, dans le dossier partagé des fils ou dans le dépôt de Calque.
+ICI = pathlib.Path(__file__).absolute().parent
+STYLE = next((d for d in (ICI / "skill/document", ICI.parent / "skill/document") if d.is_dir()), None)
+# Ce qu'une page écrit pour le demander.
+DEMANDE = re.compile(r"""["'=]((?:\.{1,2}/)*calque)/document\.css""")
 
 
 def cle(texte):
@@ -59,6 +65,19 @@ def fichiers_de(dossier):
         for chemin in dossier.rglob("*")
         if chemin.is_file() and not any(part.startswith(".") for part in chemin.relative_to(dossier).parts)
     )
+
+
+def dossier_du_style(dossier, page):
+    """Où cette page cherche le style des documents, dans le dossier du dépôt. Rien si elle ne le demande pas."""
+    demande = DEMANDE.search((dossier / page).read_text(encoding="utf-8", errors="replace"))
+    ou = demande and posixpath.normpath(posixpath.join(posixpath.dirname(page), demande[1]))
+    return None if not ou or ou.startswith("..") else ou
+
+
+def pages(depot):
+    """Les pages d'un dépôt."""
+    elements = [e for vue in depot.get("vues") or [] if vue.get("vue") == "page" for e in vue.get("elements", [vue])]
+    return [e["fichier"] for e in elements if e.get("fichier")]
 
 
 def verifier(dossier):
@@ -81,6 +100,9 @@ def verifier(dossier):
             erreurs.append(f"la date « {depot['date']} » ne se lit pas : écrire 2026-12-24T22:10:00Z")
     if not depot.get("change"):
         remarques.append("« change » est vide : Kévin ne saura pas ce qui est nouveau")
+    elif not erreurs and (avant := deja_deposes(depot, dossier)):
+        remarques.append(f"« change » : tu as déjà déposé {', '.join(avant)} depuis un jour. Kévin ne lira que ce dépôt-ci : "
+                         "s'il n'a pas regardé les autres, dis aussi ce qu'ils apportaient")
     if not depot.get("a_regarder"):
         remarques.append("« a_regarder » est vide : Kévin ne saura pas sur quoi donner son avis")
 
@@ -111,6 +133,13 @@ def verifier(dossier):
         if genre == "page" and any(e.get("fichier") for e in elements):
             outil = pathlib.Path(__file__).absolute().with_name("regarder.cjs")
             remarques.append(f"page : si ce n'est pas fait, regarde-la comme Calque la montre, avec « node {outil} <dossier> »")
+            libres = [e["fichier"] for e in elements if e.get("fichier") in presents and not dossier_du_style(dossier, e["fichier"])]
+            if libres:
+                remarques.append(f"page : « {' », « '.join(libres)} » n'a pas le style des documents. C'est normal pour une scène du jeu ; "
+                                 f"pour un document, lis {(STYLE or ICI).parent / 'document.md'}")
+        if genre == "jouer":
+            outil = pathlib.Path(__file__).absolute().with_name("ecouter.py")
+            remarques.append(f"jouer : si le niveau a du son, écoute-le sans haut-parleur, avec « python3 {outil} <dossier> »")
         for rang, element in enumerate(elements, 1):
             ou = f"{genre} {rang}" if len(elements) > 1 else genre
             if element.get("fichier"):
@@ -142,6 +171,18 @@ def verifier(dossier):
     return depot, erreurs, remarques
 
 
+def deja_deposes(depot, dossier):
+    """Les titres des dépôts du même fil, dans le même sujet, arrivés depuis un jour."""
+    date = lire_date(depot["date"]) if depot.get("date") else datetime.datetime.now(datetime.timezone.utc)
+    titres = []
+    for fichier in sorted((LIVRABLES / cle(depot["sujet"])).glob("*/depot.json")):
+        autre = json.loads(fichier.read_text(encoding="utf-8"))
+        meme = fichier.parent.resolve() == dossier.resolve()
+        if not meme and autre["fil"] == depot["fil"] and datetime.timedelta() <= date - lire_date(autre["date"]) < datetime.timedelta(days=1):
+            titres.append(f"« {autre.get('titre') or fichier.parent.name} »")
+    return list(dict.fromkeys(titres))
+
+
 def verifier_programme(element, ou, presents, cites, erreurs, remarques):
     programmes = element.get("programme") or []
     programmes = [programmes] if isinstance(programmes, str) else programmes
@@ -167,9 +208,10 @@ def verifier_plan(element, ou, erreurs, remarques):
             elif champ == "pas" and 0 in valeur:
                 erreurs.append(f"{ou} : dans « repere », « pas » ne peut pas être nul")
     for lieu in element.get("lieux", []):
-        en_metres = repere is not None and all(isinstance(lieu.get(a), (int, float)) for a in "xz")
+        # En 2D, un lieu n'a que x et y ; en 3D, y est la hauteur du sol, et c'est z qui place.
+        en_metres = repere is not None and all(isinstance(v, (int, float)) for v in (lieu.get("x"), lieu.get("z", lieu.get("y"))))
         if not lieu.get("pixel") and not en_metres:
-            erreurs.append(f"{ou} : « {lieu.get('nom')} » ne se place pas : donner x et z avec un « repere », ou « pixel »")
+            erreurs.append(f"{ou} : « {lieu.get('nom')} » ne se place pas : donner x et z (x et y en 2D) avec un « repere », ou « pixel »")
     for sorte in element.get("sortes", []):
         if sorte.get("couleur") and not re.fullmatch(r"#[0-9a-fA-F]{6}", sorte["couleur"]):
             erreurs.append(f"{ou} : la couleur « {sorte['couleur']} » s'écrit #rrggbb")
@@ -206,6 +248,9 @@ def deposer(dossier):
         print(f"À savoir : le fil « {depot['fil']} » n'est pas dans fils.json. Dis-le à Tools.")
 
     copier([nom for nom in fichiers_de(dossier) if nom != "depot.json"], dossier, cible)
+    # Le style des documents voyage avec eux : ils se lisent pareil hors de Calque.
+    for ou in {dossier_du_style(dossier, page) for page in pages(depot)} - {None}:
+        copier([f.name for f in STYLE.iterdir() if f.suffix != ".html"], STYLE, cible / ou)
     # En dernier : tant qu'il n'est pas là, Calque ne montre pas le dépôt.
     cible.mkdir(parents=True, exist_ok=True)
     (cible / "depot.json").write_text(json.dumps(depot, ensure_ascii=False, indent=1), encoding="utf-8")

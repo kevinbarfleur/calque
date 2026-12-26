@@ -17,6 +17,8 @@ const PATIENCE: Duration = Duration::from_secs(15);
 const VERROU: &str = "ouvert";
 /// Le numéro de la fenêtre, pour qu'un second lancement la ramène devant.
 const FENETRE: &str = "fenetre.txt";
+/// Le chemin du dernier Calque ouvert. La skill des agents le lit.
+const OU: &str = "programme.txt";
 /// Une nouvelle version, à côté du dossier des livrables.
 const LIVRE: &str = "Calque.exe";
 /// L'ancienne version, le temps qu'elle se ferme.
@@ -54,6 +56,15 @@ fn prendre(dossier: &Path, patience: Duration) -> Place {
 pub fn retenir_la_fenetre(dossier: &Path, poignee: isize) {
     if let Err(erreur) = std::fs::write(dossier.join(FENETRE), poignee.to_string()) {
         log::warn!("la fenêtre n'a pas pu être retenue : {erreur}");
+    }
+}
+
+/// Écrit où est ce programme : un agent qui travaille sur cet ordinateur le trouve par là.
+pub fn dire_ou_il_est(dossier: &Path) {
+    let dit = std::env::current_exe()
+        .and_then(|programme| std::fs::write(dossier.join(OU), programme.display().to_string()));
+    if let Err(erreur) = dit {
+        log::warn!("la place du programme n'a pas pu être écrite : {erreur}");
     }
 }
 

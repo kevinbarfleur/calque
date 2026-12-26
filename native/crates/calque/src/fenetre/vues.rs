@@ -1,7 +1,7 @@
 //! Les autres vues : le niveau jouable, la fiche, le programme. Et ce que le centre dit quand il n'a
 //! rien à montrer. Les pages, les films et la musique sont dans `pages`.
 
-use super::{Depliage, Fenetre, Montre};
+use super::{Depliage, Fenetre, Message, Montre};
 use crate::bibliotheque::{Bibliotheque, VueMontree};
 use crate::depot::{Element, Genre};
 use crate::images::Lecture;
@@ -9,8 +9,8 @@ use crate::paquet;
 use crate::systeme;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ObjectFit,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    AnyElement, ClipboardItem, Context, FontWeight, InteractiveElement as _, IntoElement,
+    ObjectFit, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
     StyledImage as _, Window, canvas, div, img, px,
 };
 use live::{Keyboard, State};
@@ -86,7 +86,7 @@ impl Fenetre {
                 Pill::new(format!("choix.{index}"), vue.nom_de_l_element(index))
                     .selected(index == rang)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.choisir_element(genre, index, cx);
+                        this.cliquer_sur_un_element(genre, index, cx);
                     }))
             }))
             .into_any_element()
@@ -126,11 +126,11 @@ impl Fenetre {
         let peut = empeche.is_none();
         let sous = match self.en_face(montre) {
             Some(vers) => format!(
-                "Le niveau s'ouvre ici. Ctrl + Tab passe à « {} » et ramène au niveau, Maj + Échap te \
-                 rend la souris.",
+                "Le jeu s'ouvre ici. Ctrl + Tab passe à « {} » et ramène au jeu, Maj + Échap te rend la \
+                 souris.",
                 vers.nom()
             ),
-            None => "Le niveau s'ouvre ici. Maj + Échap te rend la souris.".to_string(),
+            None => "Le jeu s'ouvre ici. Maj + Échap te rend la souris.".to_string(),
         };
         let carte = div()
             .w(px(440.))
@@ -261,9 +261,9 @@ impl Fenetre {
         let demarre = jeu.is_none();
         let depasse = self.versions.contains_key(&montre.sujet.cle);
         let etat: SharedString = match jeu {
-            None => "Le niveau s'ouvre…".into(),
+            None => "Le jeu s'ouvre…".into(),
             Some(jeu) if jeu.est_sourd() => {
-                "Ce niveau ne sait pas t'emmener à un endroit du plan : il commence à son départ."
+                "Ce jeu ne sait pas t'emmener à un endroit du plan : il commence à son départ."
                     .into()
             }
             Some(jeu) if jeu.clavier == Keyboard::Game => match self.en_face(montre) {
@@ -274,7 +274,7 @@ impl Fenetre {
                 .into(),
                 None => "Tu joues. Ctrl + P : photo. Maj + Échap : souris.".into(),
             },
-            Some(_) => "En pause pour toi : clique dans le niveau pour jouer.".into(),
+            Some(_) => "Clique dans le jeu pour y jouer.".into(),
         };
         let (etat, teinte) = match &self.annonce {
             Some(annonce) => (
@@ -378,7 +378,7 @@ impl Fenetre {
                             .items_center()
                             .justify_center()
                             .text_color(gpui_kit::white().opacity(0.7))
-                            .child("Le niveau s'ouvre…")
+                            .child("Le jeu s'ouvre…")
                     }),
             )
             .into_any_element()
@@ -602,31 +602,29 @@ impl Fenetre {
             .into_any_element()
     }
 
-    /// Le centre sans sujet : pas encore lu, pas de dossier, ou rien dedans.
+    /// Le centre sans sujet : pas encore lu, ou rien dedans. C'est là qu'on apprend à un agent à s'en
+    /// servir.
     pub(super) fn accueil(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> AnyElement {
         if self.empreinte == 0 {
             return self.note("Lecture des livrables…", None, cx);
         }
         let couleurs = cx.theme().colors;
-        let existe = self.racine.is_dir();
-        let (titre, detail) = if existe {
-            (
-                "Rien à voir pour l'instant",
-                format!(
-                    "Les livrables arrivent dans {}. Calque les montre dès qu'un fil en dépose un.",
-                    self.racine.display()
-                ),
-            )
-        } else {
-            (
-                "Où sont les livrables ?",
-                format!(
-                    "Le dossier {} n'existe pas sur cet ordinateur.",
-                    self.racine.display()
-                ),
-            )
+        let petit = |texte: SharedString, teinte| {
+            div()
+                .text_size(text::SMALL.0)
+                .line_height(text::SMALL.1)
+                .text_color(teinte)
+                .child(texte)
         };
         let problemes = biblio.problemes.join("\n");
+        let racine = self.racine.display();
+        let ou = if self.racine.is_dir() {
+            format!("Les livrables sont rangés dans {racine}.")
+        } else {
+            format!(
+                "Les livrables seront rangés dans {racine}, un dossier qui n'existe pas encore."
+            )
+        };
         div()
             .flex_1()
             .min_h_0()
@@ -645,28 +643,62 @@ impl Fenetre {
                             .text_size(text::HEADLINE.0)
                             .line_height(text::HEADLINE.1)
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(titre),
+                            .child("Rien à voir pour l'instant"),
                     )
-                    .child(div().text_color(couleurs.text_secondary).child(detail))
-                    .when(!problemes.is_empty(), |carte| {
-                        carte.child(
-                            div()
-                                .text_size(text::SMALL.0)
-                                .line_height(text::SMALL.1)
-                                .text_color(couleurs.hue(Status::Danger).solid)
-                                .child(problemes),
-                        )
-                    })
+                    .child(div().text_color(couleurs.text_secondary).child(
+                        "Tes agents rangent ici ce qu'ils te livrent. Tu l'essaies et tu leur réponds \
+                         au même endroit. Pour qu'un agent sache s'en servir, colle-lui cette consigne \
+                         dans le dossier de ton jeu :",
+                    ))
                     .child(
-                        div().flex().child(
-                            Button::new("accueil.dossier", "Choisir le dossier")
-                                .icon(IconName::FolderOpen)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.choisir_le_dossier(cx);
-                                })),
-                        ),
-                    ),
+                        div()
+                            .p(space::LG)
+                            .rounded(radius::CARD)
+                            .bg(couleurs.wash(0.05))
+                            .child(consigne()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap(space::MD)
+                            .child(
+                                Button::new("accueil.consigne", "Copier la consigne")
+                                    .variant(ButtonVariant::Primary)
+                                    .icon(IconName::Copy)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(consigne()));
+                                        this.message = Some(Message::fait(
+                                            "Copiée. Colle-la à l'agent qui travaille sur ton jeu.",
+                                        ));
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Button::new("accueil.dossier", "Choisir le dossier")
+                                    .icon(IconName::FolderOpen)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.choisir_le_dossier(cx);
+                                    })),
+                            ),
+                    )
+                    .children(self.message.as_ref().map(|message| {
+                        petit(message.texte.clone(), couleurs.hue(Status::Success).solid)
+                    }))
+                    .when(!problemes.is_empty(), |carte| {
+                        carte.child(petit(problemes.into(), couleurs.hue(Status::Danger).solid))
+                    })
+                    .child(petit(ou.into(), couleurs.text_tertiary)),
             )
             .into_any_element()
     }
+}
+
+/// Ce qu'il faut dire à un agent pour qu'il se serve de Calque : la skill fait le reste.
+fn consigne() -> String {
+    let programme = std::env::current_exe().unwrap_or_else(|_| "Calque.exe".into());
+    format!(
+        "Je veux essayer ce que tu fais dans Calque. Installe sa skill dans ce projet, lis-la, puis écris la \
+         fiche du projet comme elle l'explique :\n\"{}\" --skill .",
+        programme.display()
+    )
 }

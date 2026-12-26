@@ -34,6 +34,10 @@ pub struct Jeu {
     attente: Cell<Option<Instant>>,
     /// Maj + Échap, Ctrl + Tab et Ctrl + P, prises au niveau tant qu'il a le clavier.
     touches: Option<Handover>,
+    /// La fenêtre de Calque est à l'écran. Réduite, elle ne montre rien, même sur la vue du niveau.
+    a_l_ecran: bool,
+    /// Ce que le niveau sait : on le voit, ou non.
+    vu: Cell<bool>,
 }
 
 impl Jeu {
@@ -78,6 +82,8 @@ impl Jeu {
             lien,
             attente: Cell::new(None),
             touches: Handover::start(fenetre, sur_touche),
+            a_l_ecran: true,
+            vu: Cell::new(true),
         })
     }
 
@@ -105,7 +111,7 @@ impl Jeu {
     pub fn poser(&mut self, zone: ScreenRect) {
         if !self.session.is_visible() {
             self.session.set_visible(true);
-            self.dire_si_montre(true);
+            self.dire_si_on_le_voit();
         }
         self.session.place(zone);
     }
@@ -117,19 +123,34 @@ impl Jeu {
     pub fn cacher(&mut self) {
         if self.session.is_visible() {
             self.session.set_visible(false);
-            self.dire_si_montre(false);
+            self.dire_si_on_le_voit();
         }
     }
 
-    fn dire_si_montre(&self, oui: bool) {
-        if let Some(lien) = &self.lien {
-            lien.montrer(oui);
+    /// La fenêtre de Calque vient d'être réduite, ou de revenir. Réduite, le niveau se tait et ne dessine
+    /// plus : il laisse l'ordinateur à ce qu'on fait pendant ce temps.
+    pub fn a_l_ecran(&mut self, oui: bool) {
+        self.a_l_ecran = oui;
+        self.dire_si_on_le_voit();
+    }
+
+    fn dire_si_on_le_voit(&self) {
+        let vu = self.a_l_ecran && self.session.is_visible();
+        if self.vu.replace(vu) != vu
+            && let Some(lien) = &self.lien
+        {
+            lien.montrer(vu);
         }
     }
 
     /// Où est le joueur, si le niveau sait le dire.
     pub fn position(&self) -> Option<Position> {
         self.lien.as_ref()?.position()
+    }
+
+    /// Où on en est, dans les mots du jeu. Vide s'il n'en dit rien.
+    pub fn mots(&self) -> String {
+        self.lien.as_ref().map(Lien::mots).unwrap_or_default()
     }
 
     /// Le niveau sait emmener le joueur quelque part.

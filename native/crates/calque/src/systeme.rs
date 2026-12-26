@@ -19,6 +19,25 @@ pub fn poignee(_: &Window) -> Option<isize> {
     None
 }
 
+/// Un programme à fenêtre n'a pas de sortie quand on le lance d'un terminal : il écrit alors dans ce
+/// terminal. Une sortie déjà branchée, par un outil ou par un `|`, reste la sienne.
+#[cfg(windows)]
+pub fn rejoindre_le_terminal() {
+    use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+    use windows_sys::Win32::System::Console::{
+        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE,
+    };
+    unsafe {
+        let sortie = GetStdHandle(STD_OUTPUT_HANDLE);
+        if sortie.is_null() || sortie == INVALID_HANDLE_VALUE {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn rejoindre_le_terminal() {}
+
 /// Met devant une fenêtre déjà ouverte. Windows le permet à un programme qu'on vient de lancer.
 #[cfg(windows)]
 pub fn ramener_devant(fenetre: isize) {
