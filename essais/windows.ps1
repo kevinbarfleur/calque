@@ -228,6 +228,7 @@ if ($note) {
         Verifier "elle dit où elle a été écrite, et où la photo a été prise" ($note.ou.pres_de -eq $lieu -and $note.ou_des_photos.'photo-1.png'.pres_de -eq $lieu -and $note.ou_des_photos.'photo-2.png'.pres_de -eq $lieu)
         $journal = Join-Path $note.dossier 'niveau.txt'
         Verifier 'elle emporte ce que le niveau a écrit' ($note.journal -eq 'niveau.txt' -and (Test-Path $journal) -and (Get-Content $journal -Raw) -match 'Godot Engine')
+        Verifier 'le niveau a pu ouvrir un deuxième programme' ((Get-Content $journal -Raw -Encoding UTF8) -match 'programme : ouvert')
     }
     Copy-Item (Join-Path $note.dossier '*.png'), (Join-Path $note.dossier 'niveau.txt') $Sortie -ErrorAction SilentlyContinue
 }

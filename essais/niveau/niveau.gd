@@ -9,6 +9,10 @@ var touches := 0
 
 
 func _ready() -> void:
+	# Un vrai jeu peut ouvrir un deuxième programme. Depuis la 4.8, Godot demande qu'il sorte du « job » de Calque.
+	if OS.has_feature("windows"):
+		var programme := OS.execute_with_pipe("cmd.exe", ["/c", "exit"])
+		print("deuxième programme : ", "ouvert" if programme.has("pid") else "refusé")
 	var monde := WorldEnvironment.new()
 	monde.environment = Environment.new()
 	monde.environment.background_mode = Environment.BG_COLOR
