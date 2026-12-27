@@ -6,6 +6,7 @@
 //! propre place. Il se voit aussi remplacé sur place.
 
 use crate::depot::Genre;
+use crate::systeme;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::{File, TryLockError};
@@ -14,6 +15,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 /// Dit au programme qui prend la relève d'attendre que l'ancien se ferme.
 pub const RELEVE: &str = "--releve";
+/// Ouvre Calque dans la barre des tâches, sans rien montrer : un agent l'a réveillé.
+pub const REDUIT: &str = "--reduit";
 /// Combien de temps il attend : l'ancien peut avoir un niveau à fermer.
 const PATIENCE: Duration = Duration::from_secs(15);
 const VERROU: &str = "ouvert";
@@ -21,7 +24,7 @@ const VERROU: &str = "ouvert";
 const FENETRE: &str = "fenetre.txt";
 /// Le chemin de Calque. La skill des agents le lit.
 const OU: &str = "programme.txt";
-/// La vue qu'un agent demande de montrer.
+/// Ce qu'un agent demande de montrer.
 const MONTRER: &str = "montrer.json";
 /// Le temps qu'un Calque ouvert met au plus à prendre la demande.
 pub const REPONSE: Duration = Duration::from_secs(5);
@@ -56,6 +59,15 @@ fn prendre(dossier: &Path, patience: Duration) -> Place {
             Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
         }
     }
+}
+
+/// Ouvre Calque s'il est fermé, réduit et sans prendre la main : ce qu'un agent vient de livrer attend la
+/// personne sur l'accueil. Vrai s'il a fallu l'ouvrir.
+pub fn reveiller(dossier: &Path) -> std::io::Result<bool> {
+    if !matches!(prendre_la_place(dossier, false), Place::Libre(Some(_))) {
+        return Ok(false);
+    }
+    systeme::lancer_pour_un_agent(&std::env::current_exe()?, REDUIT).map(|()| true)
 }
 
 /// Retient la fenêtre, pour les lancements suivants.
@@ -102,9 +114,19 @@ pub fn fenetre_ouverte(dossier: &Path) -> Option<isize> {
         .ok()
 }
 
-/// Une vue à montrer, demandée par un agent.
+/// Ce qu'un agent demande de montrer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Demande {
+#[serde(rename_all = "lowercase")]
+pub enum Demande {
+    /// L'accueil, où l'on voit ce qui est nouveau.
+    Accueil,
+    #[serde(untagged)]
+    Vue(AVoir),
+}
+
+/// Une vue d'un sujet.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AVoir {
     pub sujet: String,
     pub vue: Genre,
     /// L'élément de la vue. Absent : celui que Calque montrerait.
@@ -112,7 +134,7 @@ pub struct Demande {
     pub rang: Option<usize>,
 }
 
-/// Demande au Calque ouvert de montrer une vue. Vrai s'il a pris la demande. Sinon elle attend : il la
+/// Demande au Calque ouvert de montrer quelque chose. Vrai s'il a pris la demande. Sinon elle attend : il la
 /// prendra en s'ouvrant.
 pub fn demander(dossier: &Path, demande: &Demande, patience: Duration) -> std::io::Result<bool> {
     std::fs::create_dir_all(dossier)?;
@@ -190,7 +212,7 @@ impl Programme {
         let arguments = std::env::args_os()
             .skip(1)
             // Le niveau demandé au premier lancement ne se relance pas.
-            .filter(|argument| argument != "--jouer" && argument != RELEVE);
+            .filter(|argument| argument != "--jouer" && argument != RELEVE && argument != REDUIT);
         std::process::Command::new(&self.chemin)
             .args(arguments)
             .arg(RELEVE)
@@ -321,20 +343,27 @@ mod tests {
         let dossier = tempfile::tempdir().unwrap();
         let profil = dossier.path().join("profil");
         assert_eq!(prendre_la_demande(&profil), None);
-        let demande = Demande {
+        let demande = Demande::Vue(AVoir {
             sujet: "aubepine".into(),
             vue: Genre::Carte,
             rang: Some(1),
-        };
+        });
         // Calque est fermé : elle attend, et la suivante la remplace.
         assert!(!demander(&profil, &demande, Duration::ZERO).unwrap());
-        let demande = Demande {
-            rang: None,
-            ..demande
-        };
+        let demande = Demande::Accueil;
         assert!(!demander(&profil, &demande, Duration::ZERO).unwrap());
         assert_eq!(prendre_la_demande(&profil), Some(demande.clone()));
         assert_eq!(prendre_la_demande(&profil), None, "une seule fois");
+        // Une vue s'écrit comme avant l'accueil : un Calque et une skill d'âges différents se comprennent.
+        let texte = r#"{"sujet":"aubepine","vue":"carte"}"#;
+        std::fs::write(profil.join(MONTRER), texte).unwrap();
+        let demande = Demande::Vue(AVoir {
+            sujet: "aubepine".into(),
+            vue: Genre::Carte,
+            rang: None,
+        });
+        assert_eq!(serde_json::to_string(&demande).unwrap(), texte);
+        assert_eq!(prendre_la_demande(&profil), Some(demande.clone()));
         // Calque est ouvert : il la prend.
         let ouvert = std::thread::spawn({
             let profil = profil.clone();

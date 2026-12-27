@@ -3,7 +3,7 @@
 
 use super::entete::{DansLEntete as _, Deplace as _, vide};
 use super::mode_d_emploi::Chapitre;
-use super::rayons::{Nommage, SujetTenu, Vise, compte};
+use super::rayons::{Nommage, Vise, avec_ses_nouveaux, compte, pastille};
 use super::{Fenetre, entete};
 use crate::apparence;
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
@@ -15,10 +15,10 @@ use gpui_kit::{
     Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use jiff::Timestamp;
+use ui::list_row::RowMetrics;
 use ui::tokens::{dot, radius, space, text};
 use ui::{
-    ActiveTheme as _, Button, ControlSize, Glyph, IconButton, IconName, ListRow, SectionLabel,
-    Status,
+    ActiveTheme as _, Button, ControlSize, IconButton, IconName, ListRow, SectionLabel, Status,
 };
 
 pub const LARGEUR: Pixels = px(280.);
@@ -100,6 +100,14 @@ impl Fenetre {
                         .child(self.champ_du_nom(cx)),
                 )
             })
+            .when(!biblio.sujets.is_empty(), |colonne| {
+                colonne.child(
+                    div()
+                        .flex_none()
+                        .px(space::SM)
+                        .child(self.ligne_de_l_accueil(biblio, cx)),
+                )
+            })
             .child(
                 div()
                     .id("liste")
@@ -150,7 +158,7 @@ impl Fenetre {
                     .into_any_element(),
             );
             for sujet in sujets {
-                lignes.push(self.ligne(sujet, false, maintenant, cx));
+                lignes.push(self.ligne(sujet, maintenant, cx));
             }
         }
         lignes
@@ -164,15 +172,45 @@ impl Fenetre {
         }
     }
 
-    /// Un sujet. `rangee` : la liste a des dossiers. Il dit alors lui-même où il en est, et se prend à la
-    /// souris.
-    pub(super) fn ligne(
-        &self,
-        sujet: &Sujet,
-        rangee: bool,
-        maintenant: Timestamp,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    pub(super) fn est_choisi(&self, sujet: &Sujet) -> bool {
+        self.mode_d_emploi.is_none() && self.ouvert.as_deref() == Some(sujet.cle.as_str())
+    }
+
+    /// Tout en haut : la page qui montre ce qui est nouveau.
+    fn ligne_de_l_accueil(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let sujets: Vec<&Sujet> = biblio.sujets.iter().collect();
+        let nouveaux = self.combien_de_nouveaux(&sujets, cx);
+        let ligne = ListRow::new("liste.accueil", "Accueil")
+            .announce(avec_ses_nouveaux("Accueil", nouveaux))
+            .metrics(RowMetrics {
+                min_height: px(36.),
+                ..RowMetrics::of(ControlSize::Medium)
+            })
+            .icon(IconName::House)
+            .emphasized(true)
+            .selected(self.mode_d_emploi.is_none() && self.ouvert.is_none())
+            .on_click(cx.listener(|this, _, _, cx| this.aller_a_l_accueil(cx)));
+        div()
+            .flex_none()
+            .child(if nouveaux > 0 {
+                ligne.accessory(pastille(nouveaux, &couleurs))
+            } else {
+                ligne
+            })
+            .child(
+                div()
+                    .h(px(1.))
+                    .mx(ControlSize::Medium.padding())
+                    .mt(px(9.))
+                    .mb(space::SM)
+                    .bg(couleurs.hairline()),
+            )
+            .into_any_element()
+    }
+
+    /// Un sujet, dans une liste sans dossier.
+    fn ligne(&self, sujet: &Sujet, maintenant: Timestamp, cx: &mut Context<Self>) -> AnyElement {
         let couleurs = cx.theme().colors;
         // Les fils dont on voit le travail, dans l'ordre des vues.
         let mut fils: Vec<&str> = Vec::new();
@@ -186,22 +224,12 @@ impl Fenetre {
             fils.extend(sujet.depots.first().map(|depot| depot.depot.fil.as_str()));
         }
         let detail = fils.join(", ");
-        let joue = self
-            .jeu
-            .as_ref()
-            .is_some_and(|jeu| jeu.cible.sujet == sujet.cle);
-        let etat = (self.groupe(sujet), rangee);
-        let marque = match etat {
-            (Etat::Note, true) => Some((IconName::StickyNote, Status::Waiting)),
-            (Etat::Bon, true) => Some((IconName::Check, Status::Success)),
-            _ => None,
-        };
+        let joue = (self.jeu.as_ref()).is_some_and(|jeu| jeu.cible.sujet == sujet.cle);
         let cle = sujet.cle.clone();
         let id = SharedString::from(format!("liste.sujet.{cle}"));
-        let icone = sujet.genre().map_or(IconName::File, |genre| genre.icone());
         let vise = Vise::Sujet(cle.clone());
         let ligne = ListRow::new(id.clone(), sujet.nom.clone())
-            .icon(icone)
+            .icon(sujet.genre().map_or(IconName::File, |genre| genre.icone()))
             .second_line(
                 div()
                     .flex()
@@ -221,34 +249,14 @@ impl Fenetre {
                                 .bg(couleurs.hue(Status::Success).solid),
                         )
                     })
-                    .children(
-                        marque.map(|(icone, statut)| {
-                            Glyph::MENU.icon(icone, couleurs.hue(statut).solid)
-                        }),
-                    )
                     .child(div().flex_1().min_w_0().truncate().child(detail)),
             )
             .trailing(temps::court(sujet.date(), maintenant))
             .actions(self.bouton_du_menu(&id, &sujet.nom, vise.clone(), cx))
             .unread(self.est_nouveau(sujet, cx))
-            .selected(
-                self.mode_d_emploi.is_none() && self.ouvert.as_deref() == Some(sujet.cle.as_str()),
-            )
+            .selected(self.est_choisi(sujet))
             .on_click(cx.listener(move |this, _, _, cx| this.ouvrir_sujet(&cle, cx)));
-        let ligne = self.avec_menu(&id, vise, ligne, cx);
-        if !rangee {
-            return ligne;
-        }
-        let tenu = SujetTenu {
-            cle: sujet.cle.clone(),
-            nom: sujet.nom.clone().into(),
-            icone,
-        };
-        div()
-            .id(SharedString::from(format!("{id}.prise")))
-            .on_drag(tenu, |tenu, prise, _, cx| tenu.etiquette(prise, cx))
-            .child(ligne)
-            .into_any_element()
+        self.avec_menu(&id, vise, ligne, cx)
     }
 
     /// Toujours là, sous les sujets. Un second clic revient à ce qu'on regardait.

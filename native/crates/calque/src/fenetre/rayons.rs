@@ -8,22 +8,24 @@ use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
 use crate::rayons::{ARCHIVES, RayonMontre, Rayons, cle_du_rayon, est_les_archives, nom_valable};
 use crate::reglages;
 use crate::signes::{self, Signe, Teinte};
+use crate::temps;
 use gpui_kit::component::input::InputEvent;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, AppContext as _, ClickEvent, Context, Div, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Point, Render, SharedString, Styled as _, Window, div, point, px,
+    AnyElement, AppContext as _, Bounds, ClickEvent, Context, Div, FontWeight,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, px, size,
 };
 use jiff::Timestamp;
 use std::sync::Arc;
-use ui::list_row::RowMetrics;
+use ui::list_row::{RowMetrics, RowType};
 use ui::menu::Action;
 use ui::motion;
 use ui::theme::Colors;
-use ui::tokens::{dot, glyph, radius, space, text};
+use ui::tokens::{dot, glyph, radius, row, space, text};
 use ui::{
     ActiveTheme as _, ControlSize, DisclosureMark, Elevate as _, Elevation, FieldSize, Glyph,
-    IconButton, IconName, ListRow, Menu, MenuItem, Placement, SectionLabel, Side, Status,
-    TextField,
+    IconButton, IconName, ListRow, Menu, MenuItem, Placement, Side, Status, TextField,
 };
 
 /// La tuile derrière l'icône d'un dossier.
@@ -98,28 +100,155 @@ pub(super) struct MenuDeLigne {
 
 /// L'icône d'un dossier, sur sa tuile.
 pub(super) fn tuile(signe: Signe, couleurs: &Colors) -> Div {
+    tuile_de(TUILE, signe, couleurs)
+}
+
+/// La même, à une autre taille.
+pub(super) fn tuile_de(cote: Pixels, signe: Signe, couleurs: &Colors) -> Div {
     div()
         .flex_none()
-        .size(TUILE)
+        .size(cote)
         .flex()
         .items_center()
         .justify_center()
         .rounded(radius::CONTROL)
         .bg(signe.teinte.voile())
-        .child(Glyph::ROW.icon(signe.icone, signe.teinte.encre(couleurs)))
+        .child(ui::icon(
+            signe.icone,
+            (cote * 0.6).round(),
+            signe.teinte.encre(couleurs),
+        ))
 }
 
-/// Une ligne de dossier : son icône est centrée sur celles des sujets, et son nom commence où commencent
-/// les leurs.
+/// La flèche d'un dossier, et ce qui la sépare de sa tuile.
+const FLECHE: (Pixels, Pixels) = (px(14.), space::MD);
+/// Avant la flèche.
+const MARGE: Pixels = px(5.);
+/// Où commence la ligne d'un sujet, dans son dossier.
+const DEDANS: Pixels = px(46.);
+/// Entre deux dossiers.
+const ENTRE_DOSSIERS: Pixels = px(7.);
+/// Le rond de ce qui est nouveau, et le vide que le trait laisse autour.
+const ROND: (Pixels, Pixels) = (px(7.), px(3.));
+
+/// Une ligne de dossier : un titre, avec sa flèche et sa tuile.
 fn mesures() -> RowMetrics {
     let ordinaires = RowMetrics::of(ControlSize::Medium);
-    let marge = ordinaires.padding_left - (TUILE - glyph::LG) / 2.;
     RowMetrics {
-        min_height: px(34.),
-        padding_left: marge,
+        min_height: px(32.),
+        padding_left: MARGE,
         padding_right: space::MD,
-        gap: ordinaires.padding_left + glyph::LG + ordinaires.gap - marge - TUILE,
+        gap: space::MD,
+        kind: RowType {
+            title: (text::LEAD.0, row::TITLE_LINE),
+            ..ordinaires.kind
+        },
         ..ordinaires
+    }
+}
+
+/// Un sujet dans son dossier : une ligne basse, sans icône, pour que le dossier reste ce qu'on voit
+/// d'abord.
+pub(super) fn mesures_d_un_sujet() -> RowMetrics {
+    RowMetrics {
+        min_height: px(28.),
+        padding_left: space::MD,
+        padding_right: space::MD,
+        ..RowMetrics::of(ControlSize::Medium)
+    }
+}
+
+/// Le bord gauche d'un sujet rangé : un trait gris qui descend sous la tuile de son dossier, et un rond
+/// sur ce trait s'il est nouveau. Les deux se placent au pixel de l'écran, l'un d'après l'autre : le rond
+/// est toujours au milieu du trait.
+fn attache(nouveau: bool) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |place, (), window, cx| {
+            let couleurs = cx.theme().colors;
+            let echelle = window.scale_factor();
+            let pixels = |cote: Pixels| (cote.as_f32() * echelle).round();
+            let Attache { trait_, rond } = Attache::a(echelle);
+            let milieu = pixels(place.origin.x + MARGE + FLECHE.0 + FLECHE.1 + TUILE / 2.);
+            // Le vide entre deux lignes appartient à celle du haut : le trait ne s'y coupe pas.
+            let (haut, bas) = (pixels(place.top()), pixels(place.bottom() + space::ROW_GAP));
+            let gauche = milieu - (trait_ / 2.).floor();
+            let mut poser = |x: f32, y: f32, large: f32, haut: f32, arrondi: f32, couleur| {
+                let coin = point(px(x / echelle), px(y / echelle));
+                let taille = size(px(large / echelle), px(haut / echelle));
+                let quad = gpui_kit::fill(Bounds::new(coin, taille), couleur);
+                window.paint_quad(quad.corner_radii(px(arrondi / echelle)));
+            };
+            let gris = couleurs.hairline();
+            if !nouveau {
+                poser(gauche, haut, trait_, bas - haut, 0., gris);
+                return;
+            }
+            let dessus = ((pixels(place.top()) + pixels(place.bottom()) - rond) / 2.).floor();
+            let vide = pixels(ROND.1);
+            poser(gauche, haut, trait_, dessus - vide - haut, 0., gris);
+            poser(
+                gauche - (rond - trait_) / 2.,
+                dessus,
+                rond,
+                rond,
+                rond / 2.,
+                couleurs.hue(Status::Progress).solid,
+            );
+            let reprise = dessus + rond + vide;
+            poser(gauche, reprise, trait_, bas - reprise, 0., gris);
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .w(DEDANS)
+    .h_full()
+}
+
+/// La largeur du trait et celle du rond, en pixels de l'écran.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Attache {
+    trait_: f32,
+    rond: f32,
+}
+
+impl Attache {
+    /// Tous les deux pairs, ou tous les deux impairs : sinon, le rond dépasserait d'un côté.
+    fn a(echelle: f32) -> Self {
+        let trait_ = echelle.floor().max(1.);
+        let rond = (ROND.0.as_f32() * echelle).round();
+        let decale = (rond - trait_) % 2. != 0.;
+        Self {
+            trait_,
+            rond: if decale { rond + 1. } else { rond },
+        }
+    }
+}
+
+/// Combien de nouveaux, au bout d'une ligne.
+pub(super) fn pastille(combien: usize, couleurs: &Colors) -> Div {
+    let bleu = couleurs.hue(Status::Progress);
+    div()
+        .flex_none()
+        .min_w(px(20.))
+        .px(space::SM)
+        .rounded(radius::PILL)
+        .bg(bleu.tint)
+        .text_center()
+        .text_size(text::LABEL.0)
+        .line_height(text::LABEL.1)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(bleu.solid)
+        .child(combien.to_string())
+}
+
+/// « Combat », ou « Combat, 2 nouveaux » : ce qu'entend quelqu'un qui ne voit pas la pastille.
+pub(super) fn avec_ses_nouveaux(nom: &str, combien: usize) -> String {
+    match combien {
+        0 => nom.to_string(),
+        1 => format!("{nom}, 1 nouveau"),
+        _ => format!("{nom}, {combien} nouveaux"),
     }
 }
 
@@ -132,9 +261,46 @@ pub(super) fn compte(combien: usize, couleurs: &Colors) -> Div {
         .child(combien.to_string())
 }
 
-/// Ce qui est à voir d'abord, puis le reste ; du plus récent au plus ancien.
-fn ce_qui_presse_devant(fenetre: &Fenetre, sujets: &mut [&Sujet]) {
-    sujets.sort_by_key(|sujet| fenetre.groupe(sujet) != Etat::AVoir);
+/// Ce qui est nouveau d'abord, puis le reste ; du plus récent au plus ancien.
+fn les_nouveaux_devant(fenetre: &Fenetre, sujets: &mut [&Sujet], cx: &Context<Fenetre>) {
+    sujets.sort_by_key(|sujet| !fenetre.est_nouveau(sujet, cx));
+}
+
+/// Ce qui n'est rangé nulle part a aussi son titre, qui ne se plie pas.
+fn tete_sans_dossier(nouveaux: usize, combien: usize, couleurs: &Colors) -> AnyElement {
+    let signe = Signe {
+        icone: IconName::Inbox,
+        teinte: Teinte::Gris,
+    };
+    div()
+        .flex_none()
+        .h(px(32.))
+        .pl(MARGE + FLECHE.0 + FLECHE.1)
+        .pr(space::MD)
+        .flex()
+        .items_center()
+        .gap(space::MD)
+        .child(tuile(signe, couleurs))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(text::LEAD.0)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("Sans dossier"),
+        )
+        .child(au_bout(nouveaux, combien, couleurs))
+        .into_any_element()
+}
+
+/// Au bout d'un titre : ce qu'il y a de nouveau dedans, sinon combien il y en a.
+fn au_bout(nouveaux: usize, combien: usize, couleurs: &Colors) -> Div {
+    if nouveaux > 0 {
+        pastille(nouveaux, couleurs)
+    } else {
+        compte(combien, couleurs)
+    }
 }
 
 impl Fenetre {
@@ -149,20 +315,18 @@ impl Fenetre {
     ) -> Vec<AnyElement> {
         let couleurs = cx.theme().colors;
         let mut libres: Vec<&Sujet> = biblio.sans_rayon().collect();
-        ce_qui_presse_devant(self, &mut libres);
+        les_nouveaux_devant(self, &mut libres, cx);
         let mut liste = Vec::new();
         if !libres.is_empty() {
+            let nouveaux = self.combien_de_nouveaux(&libres, cx);
             let combien = libres.len();
             let lignes: Vec<AnyElement> = (libres.into_iter())
-                .map(|sujet| self.ligne(sujet, true, maintenant, cx))
+                .map(|sujet| self.sujet_range(sujet, maintenant, cx))
                 .collect();
             liste.push(
                 self.zone_de_depot("liste.sans-dossier", None, cx)
-                    .pb(space::SM)
-                    .child(
-                        SectionLabel::new("liste.libres", "Sans dossier")
-                            .trailing(compte(combien, &couleurs)),
-                    )
+                    .pb(ENTRE_DOSSIERS)
+                    .child(tete_sans_dossier(nouveaux, combien, &couleurs))
                     .children(lignes)
                     .into_any_element(),
             );
@@ -220,13 +384,13 @@ impl Fenetre {
         // En se repliant, il montre encore ses sujets le temps du mouvement.
         let contenu = motion::reveal::draws(pli.clone(), ouvert, window, cx).then(|| {
             let mut sujets = rayon.sujets.clone();
-            ce_qui_presse_devant(self, &mut sujets);
+            les_nouveaux_devant(self, &mut sujets, cx);
             let lignes: Vec<AnyElement> = (sujets.into_iter())
-                .map(|sujet| self.ligne(sujet, true, maintenant, cx))
+                .map(|sujet| self.sujet_range(sujet, maintenant, cx))
                 .collect();
             let vide = lignes.is_empty().then(|| {
                 div()
-                    .pl(px(34.))
+                    .pl(DEDANS + space::MD)
                     .pr(space::MD)
                     .py(space::SM)
                     .text_size(text::SMALL.0)
@@ -238,7 +402,7 @@ impl Fenetre {
                 .flex()
                 .flex_col()
                 .gap(space::ROW_GAP)
-                .pb(space::SM)
+                .pb(space::XS)
                 .children(lignes)
                 .children(vide)
                 .into_any_element()
@@ -251,6 +415,7 @@ impl Fenetre {
             _ => self.tete_du_rayon(rayon, &cle, ouvert, cx),
         };
         self.zone_de_depot(format!("liste.rayon.{cle}"), Some(rayon.nom), cx)
+            .mb(ENTRE_DOSSIERS)
             .child(tete)
             .children(contenu)
             .into_any_element()
@@ -264,57 +429,113 @@ impl Fenetre {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
-        let nouveaux = (rayon.sujets.iter())
-            .filter(|sujet| self.est_nouveau(sujet, cx))
-            .count();
+        let nouveaux = self.combien_de_nouveaux(&rayon.sujets, cx);
         let dedans = self.mode_d_emploi.is_none()
             && (rayon.sujets.iter()).any(|sujet| self.ouvert.as_ref() == Some(&sujet.cle));
         let id = SharedString::from(format!("liste.dossier.{cle}"));
-        let chevron =
-            |nom: &'static str| DisclosureMark::new(nom, ouvert).color(couleurs.text_tertiary);
-        // Replié, il dit qu'il y a du nouveau à l'intérieur.
-        let point = (nouveaux > 0 && !ouvert).then(|| {
-            div()
-                .flex_none()
-                .size(dot::MEDIUM)
-                .rounded(radius::PILL)
-                .bg(couleurs.hue(Status::Progress).solid)
-        });
-        let annonce = match nouveaux {
-            0 => rayon.nom.to_string(),
-            1 => format!("{}, 1 nouveau", rayon.nom),
-            _ => format!("{}, {nouveaux} nouveaux", rayon.nom),
-        };
+        let tete = div()
+            .flex()
+            .items_center()
+            .gap(FLECHE.1)
+            .child(
+                div()
+                    .flex_none()
+                    .w(FLECHE.0)
+                    .flex()
+                    .justify_center()
+                    .child(DisclosureMark::new("fleche", ouvert).color(couleurs.text_tertiary)),
+            )
+            .child(tuile(signes::du_nom(rayon.nom), &couleurs));
         let (vise, plie) = (Vise::Rayon(cle.to_string()), cle.to_string());
         let ligne = ListRow::new(id.clone(), rayon.nom.to_string())
-            .announce(annonce)
+            .announce(avec_ses_nouveaux(rayon.nom, nouveaux))
             .metrics(mesures())
-            .leading(tuile(signes::du_nom(rayon.nom), &couleurs))
+            .leading(tete)
             .emphasized(true)
             .expanded(ouvert)
             .beside(dedans && !ouvert)
-            .accessory(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(space::SM)
-                    .children(point)
-                    .child(compte(rayon.sujets.len(), &couleurs))
-                    .child(chevron("chevron")),
-            )
-            .actions(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(space::XS)
-                    .child(self.bouton_du_menu(&id, rayon.nom, vise.clone(), cx))
-                    .child(chevron("chevron-survole")),
-            )
+            .accessory(au_bout(nouveaux, rayon.sujets.len(), &couleurs))
+            .actions(self.bouton_du_menu(&id, rayon.nom, vise.clone(), cx))
             .on_click(cx.listener(move |_, _, _, cx| {
                 basculer(&plie, cx);
                 cx.notify();
             }));
         self.avec_menu(&id, vise, ligne, cx)
+    }
+
+    /// Un sujet sous le nom de son dossier, attaché au trait. Il se prend à la souris.
+    fn sujet_range(
+        &self,
+        sujet: &Sujet,
+        maintenant: Timestamp,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let nouveau = self.est_nouveau(sujet, cx);
+        let joue = (self.jeu.as_ref()).is_some_and(|jeu| jeu.cible.sujet == sujet.cle);
+        let marque = match self.groupe(sujet) {
+            Etat::Note => Some((IconName::StickyNote, Status::Waiting)),
+            Etat::Bon => Some((IconName::Check, Status::Success)),
+            Etat::AVoir => None,
+        };
+        let age = temps::court(sujet.date(), maintenant);
+        let bout = div()
+            .flex()
+            .items_center()
+            .gap(space::MD)
+            // Son niveau est ouvert, même quand on regarde autre chose.
+            .when(joue, |bout| {
+                bout.child(
+                    div()
+                        .flex_none()
+                        .size(dot::MEDIUM)
+                        .rounded(radius::PILL)
+                        .bg(couleurs.hue(Status::Success).solid),
+                )
+            })
+            .children(
+                marque
+                    .map(|(icone, statut)| ui::icon(icone, glyph::XS, couleurs.hue(statut).solid)),
+            )
+            .child(age.clone());
+        let dernier = sujet.depots.first();
+        let dit = dernier.map_or_else(String::new, |depot| {
+            format!("{}, {}", depot.depot.titre, depot.depot.fil)
+        });
+        let id = SharedString::from(format!("liste.sujet.{}", sujet.cle));
+        let vise = Vise::Sujet(sujet.cle.clone());
+        let cle = sujet.cle.clone();
+        let ligne = ListRow::new(id.clone(), sujet.nom.clone())
+            .metrics(mesures_d_un_sujet())
+            .quiet(true)
+            .subtitle(dit)
+            .one_line()
+            .value(age)
+            .accessory(bout)
+            .actions(self.bouton_du_menu(&id, &sujet.nom, vise.clone(), cx))
+            .unread(nouveau)
+            .selected(self.est_choisi(sujet))
+            .on_click(cx.listener(move |this, _, _, cx| this.ouvrir_sujet(&cle, cx)));
+        let tenu = SujetTenu {
+            cle: sujet.cle.clone(),
+            nom: sujet.nom.clone().into(),
+            icone: sujet.genre().map_or(IconName::File, |genre| genre.icone()),
+        };
+        div()
+            .id(SharedString::from(format!("{id}.prise")))
+            .on_drag(tenu, |tenu, prise, _, cx| tenu.etiquette(prise, cx))
+            .relative()
+            .flex_none()
+            .pl(DEDANS)
+            .child(attache(nouveau))
+            .child(self.avec_menu(&id, vise, ligne, cx))
+            .into_any_element()
+    }
+
+    pub(super) fn combien_de_nouveaux(&self, sujets: &[&Sujet], cx: &Context<Self>) -> usize {
+        (sujets.iter())
+            .filter(|sujet| self.est_nouveau(sujet, cx))
+            .count()
     }
 
     /// Le bouton « … » d'une ligne, sous la souris.
@@ -470,7 +691,7 @@ impl Fenetre {
             .flex()
             .items_start()
             .gap(mesures.gap)
-            .pl(mesures.padding_left)
+            .pl(MARGE + FLECHE.0 + FLECHE.1)
             .pr(space::XS)
             .py(px(3.))
             .child(div().pt(px(3.)).child(tuile(signe, &couleurs)))
@@ -750,5 +971,24 @@ impl SujetTenu {
             icone: self.icone,
             prise,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn le_rond_est_au_milieu_du_trait_a_toutes_les_echelles() {
+        for echelle in [1., 1.1, 1.25, 1.5, 1.75, 2., 2.25, 2.5, 3.] {
+            let Attache { trait_, rond } = Attache::a(echelle);
+            let depasse = (rond - trait_) / 2.;
+            assert_eq!(
+                depasse,
+                depasse.floor(),
+                "à {echelle}, autant de chaque côté"
+            );
+            assert!(trait_ >= 1. && rond > trait_ * 2.);
+        }
     }
 }

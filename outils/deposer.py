@@ -140,6 +140,12 @@ def verifier(dossier):
             erreurs.append(f"{ou} : « {nom} » n'est pas dans un format que Calque montre ({', '.join(sortes)})")
         cites.add(nom)
 
+    # L'image de la livraison sur l'accueil de Calque.
+    if depot.get("image"):
+        citer(str(depot["image"]), "image", IMAGES)
+    elif not any(pathlib.PurePosixPath(nom).suffix.lower() in IMAGES for nom in presents):
+        remarques.append("aucune image à montrer sur l'accueil de Calque : en ajouter une, et la nommer dans « image »")
+
     vues = depot.get("vues") or []
     if not vues:
         erreurs.append("aucune vue : il n'y aurait rien à montrer")

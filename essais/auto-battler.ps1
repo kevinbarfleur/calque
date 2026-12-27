@@ -104,7 +104,8 @@ Ecrire "$livraison\depot.json" $json
 $dit = En-Bash $deposer
 Verifier 'un dossier complet est déposé, et rangé dans la liste' ($dit -match 'Déposé : .*\\un-auto-battler-d-essai\\.*-tools' -and $dit -match 'dans le dossier « Combat »\.' -and $dit -match 'code 0$') "`n$dit"
 Verifier 'le style des documents voyage avec lui' ([bool](Get-ChildItem "$range\*\calque\document.css"))
-Verifier 'il arrive dans la fenêtre' ([bool](Trouver $sujet '' 10)); Start-Sleep 1; Photo 'le-sujet'; Noms 'noms-sujet.txt'
+Verifier 'il arrive dans la liste, dans son dossier' ([bool](Trouver 'Combat, 1 nouveau' 'ListItem' 10))
+Verifier "et l'accueil le met en avant" ([bool](Trouver "Ouvrir « $sujet »" 'Button')); Start-Sleep 2; Photo 'l-accueil'; Noms 'noms-accueil-livre.txt'
 
 # --- L'agent amène Calque sur la page. Devant elle, il le propose seulement ; la fenêtre réduite, il y va
 $montrer = "$calque_sh`n`"`$CALQUE`" --montrer `"$sujet`" --vue page"
@@ -167,11 +168,20 @@ Verifier 'celle de la page porte la réponse, mot pour mot' ($dites.Count -eq 1 
 $dit = En-PowerShell (Exemple 'SKILL.md' 'powershell')
 Verifier "l'agent lit la réponse" ($dit -match '^2 notes attendent une suite\.' -and $dit -match "$([regex]::Escape($question))\s+→ $([regex]::Escape($reponse))")
 Verifier "l'agent lit la note" ($dit -match 'Les lames tombent trop vite\.' -and $dit -match 'Le jeu disait « combat 3, graine 7') "`n$dit"
+# Pendant ce temps, elle a réduit la fenêtre. Quand elle la rouvre, elle est sur l'accueil, et la suite l'y attend.
+[Win]::ShowWindow($fenetre, 6) | Out-Null; Start-Sleep 1
 $dit = En-Bash "$deposer && `"`$CALQUE`" --notes"
 Verifier "une suite déposée, plus aucune note n'attend" ($dit -match "Aucune note n'attend de suite") "`n$dit"
 $exe = Get-ChildItem "$range\*\jeu\MonJeu.exe" | Select-Object -First 1
 $noms = if ($exe) { @(fsutil hardlink list $exe.FullName).Count }
 Verifier "le même programme livré deux fois n'est gardé qu'une fois" ($noms -eq 2) "$noms noms pour un fichier"
+
+Start-Sleep 4
+Verifier 'une livraison ne rouvre pas la fenêtre réduite' ([Win]::Place($fenetre).G -lt -1000)
+[Win]::ShowWindow($fenetre, 9) | Out-Null; Start-Sleep 2; Photo 'retour-a-l-accueil'; Noms 'noms-retour.txt'
+Verifier "elle la rouvre sur l'accueil, avec la suite" ([bool](Trouver "Ouvrir « $sujet »" 'Button'))
+Verifier "et peut revenir d'où elle vient" ([bool](Trouver "Revenir à « $sujet »"))
+Verifier 'le jeu se cache pendant ce temps' ($vue -and -not [Win]::IsWindowVisible($vue))
 
 # --- Le jeu sans l'exporter, avec un éditeur de Godot : le plus ancien dont Calque ouvre les jeux
 $ancien = 'Godot_v4.4-stable_win64.exe'
@@ -209,9 +219,28 @@ foreach ($ton in 'clair', 'sombre') {
 # --- La suite de l'agent repart sans réponse. Puis le style change : la page déjà livrée le prend à la réouverture
 Cliquer $sujet 'ListItem'; Start-Sleep 1; Cliquer 'Page' 'RadioButton'
 Verifier 'un nouveau dépôt repose la question' ([bool](Dans-La-Page 'En attendant' 'Text')); Photo 'suite'
+$place = [Win]::Place($fenetre)
 $calque.CloseMainWindow() | Out-Null
 Verifier 'Calque se ferme' ($calque.WaitForExit(8000))
 if (-not $calque.HasExited) { $calque.Kill() }
+
+# --- Calque fermé, l'agent l'appelle : il s'ouvre réduit, sans rien prendre à personne
+$devant = [Win]::GetForegroundWindow(); $debut = Get-Date
+$dit = En-Bash "$calque_sh`n`"`$CALQUE`" --accueil; echo `"code `$?`""
+$duree = ((Get-Date) - $debut).TotalSeconds
+Verifier "la commande rend la main tout de suite" ($dit -match 'Calque était fermé' -and $dit -match 'code 0$' -and $duree -lt 8) ("en {0:0.0} s : {1}" -f $duree, $dit)
+$calque = Attendre { Get-Process Calque -ErrorAction SilentlyContinue | Where-Object Path -eq $programme | Select-Object -First 1 } 10
+$fenetre = if ($calque) { Attendre { [Win]::Fenetres($calque.Id) | Where-Object { [Win]::IsWindowVisible($_) -and [Win]::Place($_).G -lt -1000 } | Select-Object -First 1 } 30 }
+Start-Sleep 3; Photo 'ouvert-reduit'
+Verifier "il s'ouvre réduit" ($fenetre -and [Win]::Place($fenetre).G -lt -1000)
+Verifier 'sans passer devant' ($fenetre -and [Win]::GetForegroundWindow() -ne $fenetre) "devant : $devant, puis $([Win]::GetForegroundWindow())"
+if ($fenetre) {
+    [Win]::ShowWindow($fenetre, 9) | Out-Null; Start-Sleep 3; Photo 'rouvert'; Noms 'noms-rouvert.txt'
+    $la = [Win]::Place($fenetre)
+    Verifier 'elle le rouvre à sa place, à sa taille' (($la.G, $la.H, $la.D, $la.B -join ' ') -eq ($place.G, $place.H, $place.D, $place.B -join ' ')) "$($la.G),$($la.H) $($la.D),$($la.B), avant $($place.G),$($place.H) $($place.D),$($place.B)"
+    Verifier "sur l'accueil" ([bool](Trouver 'Dernières livraisons'))
+}
+if ($calque) { $calque.CloseMainWindow() | Out-Null; $calque.WaitForExit(8000) | Out-Null; if (-not $calque.HasExited) { $calque.Kill() } }
 $feuille = (Get-ChildItem "$range\*\calque\document.css" | Select-Object -Last 1).FullName
 # Un style plus récent que celui de ce Calque : il le laisse en place, comme il le doit.
 Ecrire $feuille (([IO.File]::ReadAllText($feuille) -replace 'numéro \d+', 'numéro 9999') + "`nbody { background: #1e6b3a !important }`n")

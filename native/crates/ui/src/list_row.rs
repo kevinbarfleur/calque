@@ -45,6 +45,7 @@
 //! | Beside | a weaker selected wash, in the share a background window gives the selection: the item is shown beside the selected one, such as the chat of the split view's other pane (LST-20) |
 //! | Focus visible | the focus ring, for keyboard focus only |
 //! | Emphasized | a semibold title at full ink, such as an unread chat |
+//! | Quiet | an item under a heading ([`ListRow::quiet`]): the secondary ink at rest, and medium instead of semibold when unread |
 //! | Dimmed | the whole row at [`DIMMED_OPACITY`], still clickable; full again while selected (ROW-08) |
 //! | Disabled | the whole row at the disabled opacity, inert and skipped by Tab |
 //! | Expanded | the chevron turned down |
@@ -461,6 +462,7 @@ pub struct ListRow {
     disclosure_lead: Option<(Pixels, Pixels)>,
     on_toggle: Option<ToggleHandler>,
     emphasized: bool,
+    quiet: bool,
     unread: bool,
     selected: bool,
     /// Ticked, for a choice (F-111): the caller draws the mark.
@@ -507,6 +509,7 @@ impl ListRow {
             disclosure_lead: None,
             on_toggle: None,
             emphasized: false,
+            quiet: false,
             unread: false,
             selected: false,
             checked: false,
@@ -685,6 +688,14 @@ impl ListRow {
         self
     }
 
+    /// An item under its folder's heading: its title rests in the secondary
+    /// ink whatever its metrics, and an unread one is medium at full ink, so
+    /// the semibold stays the heading's.
+    pub fn quiet(mut self, quiet: bool) -> Self {
+        self.quiet = quiet;
+        self
+    }
+
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
@@ -819,12 +830,13 @@ impl RenderOnce for ListRow {
         let metrics = self.metrics.unwrap_or_else(|| RowMetrics::of(self.size));
         let kind = metrics.kind;
         // A row of another anatomy, such as a chat's, reads at full ink.
-        let title_ink = if self.metrics.is_none() && title_rests_quiet(self.size, two_lines) {
-            let amount = emphasis(&id, "label", lit || emphasized, window, cx);
-            mix(colors.text_secondary, colors.text, amount)
-        } else {
-            colors.text
-        };
+        let title_ink =
+            if self.quiet || self.metrics.is_none() && title_rests_quiet(self.size, two_lines) {
+                let amount = emphasis(&id, "label", lit || emphasized, window, cx);
+                mix(colors.text_secondary, colors.text, amount)
+            } else {
+                colors.text
+            };
         let icon_amount = emphasis(&id, "icon", lit, window, cx);
         let icon_ink = mix(colors.text_secondary, colors.text, icon_amount);
         let value_ink = transition(
@@ -931,7 +943,9 @@ impl RenderOnce for ListRow {
         let title = div()
             .text_size(kind.title.0)
             .line_height(kind.title.1)
-            .font_weight(if emphasized {
+            .font_weight(if emphasized && self.quiet {
+                FontWeight::MEDIUM
+            } else if emphasized {
                 FontWeight::SEMIBOLD
             } else {
                 kind.title_weight

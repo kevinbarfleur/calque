@@ -9,12 +9,13 @@ pub use rangement::ARanger;
 use crate::bibliotheque::{self, Bibliotheque, Sujet, cle, nom_de, reste_dans_le_depot};
 use crate::depot::{self, Depot, Element, Genre};
 use crate::document;
-use crate::programme::{self, Demande};
+use crate::programme::{self, AVoir, Demande};
 use crate::rayons::{est_les_archives, nom_valable};
 use crate::reglages;
 use crate::retours::{Avis, Retour};
 use crate::systeme;
 use crate::temps;
+use crate::vignette;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
 use std::fs::File;
@@ -23,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Chaque commande, et ce qu'elle fait.
-pub const COMMANDES: [(&str, &str); 9] = [
+pub const COMMANDES: [(&str, &str); 10] = [
     (
         "--notes [sujet ou fil]",
         "donne les notes qui attendent une suite, et où sont leurs photos",
@@ -37,6 +38,11 @@ pub const COMMANDES: [(&str, &str); 9] = [
     (
         "--element <titre>",
         "après --montrer : sur ce dessin, ce plan ou ce chapitre, par son titre ou son numéro",
+    ),
+    (
+        "--accueil",
+        "amène Calque sur l'accueil, où l'on voit ce qui est nouveau, sans passer devant les autres \
+         fenêtres. Une livraison le fait toute seule",
     ),
     (
         "--rangement",
@@ -91,6 +97,7 @@ const SKILLS: [(&str, &str); 2] = [
         "pour Codex, Cursor, Copilot, Gemini CLI et presque tous les autres",
     ),
 ];
+const IMAGES: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp"];
 /// La fiche du projet, que l'agent écrit une fois et que la personne peut corriger.
 const FICHE: &str = "CALQUE.md";
 /// La première version de Godot dont un jeu exporté s'ouvre dans une autre fenêtre (`--wid`).
@@ -102,10 +109,22 @@ pub enum Commande {
     Deposer(PathBuf),
     Notes(Option<String>),
     Montrer(AMontrer),
+    Accueil,
     Rangement,
     Ranger(ARanger),
     Skill(PathBuf),
     Aide,
+}
+
+impl Commande {
+    /// Elle a quelque chose à montrer : si Calque est fermé, il s'ouvre dans la barre des tâches.
+    pub fn reveille(&self) -> bool {
+        match self {
+            Self::Deposer(_) | Self::Accueil => true,
+            Self::Montrer(voulu) => voulu.sujet.is_some(),
+            _ => false,
+        }
+    }
 }
 
 /// Ce qu'il faut montrer, dans les mots de l'agent.
@@ -139,7 +158,7 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
                     .map_err(|erreur| format!("Rien n'est déposé : {erreur}"))?;
                 let ou = rangement::ou_est(&bibliotheque::lire(livrables), &depot.sujet);
                 Ok(format!(
-                    "Déposé : {}\nCalque le montre dans les secondes qui suivent{ou}.",
+                    "Déposé : {}\nCalque le montre sur l'accueil dans les secondes qui suivent, et dans la liste{ou}.",
                     cible.display()
                 ))
             })
@@ -155,6 +174,7 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
             &reglages::dossier(),
             programme::REPONSE,
         ),
+        Commande::Accueil => aller_a_l_accueil(&reglages::dossier(), programme::REPONSE),
         Commande::Rangement => Ok(rangement::montrer(
             &bibliotheque::lire(livrables),
             Timestamp::now(),
@@ -274,6 +294,13 @@ impl Examen {
                 self.element(dossier, vue.genre, element, &ou);
             }
         }
+        match &depot.image {
+            Some(image) => self.fichier(dossier, image, IMAGES, "image"),
+            None if !vignette::en_a_une(dossier, &depot) => self.remarques.push(
+                "aucune image à montrer sur l'accueil : en nommer une dans « image »".to_string(),
+            ),
+            None => {}
+        }
         self.sans_style(dossier, &depot);
         self.inutiles(dossier, &depot);
         self.deja_la(&depot, livrables);
@@ -282,7 +309,6 @@ impl Examen {
     }
 
     fn element(&mut self, dossier: &Path, genre: Genre, element: &Element, ou: &str) {
-        const IMAGES: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp"];
         let formats: &[&str] = match genre {
             Genre::Carte | Genre::Dessins => IMAGES,
             Genre::Fiche => &["md", "txt"],
@@ -413,6 +439,7 @@ impl Examen {
             "dossier",
             "date",
             "titre",
+            "image",
             "change",
             "a_regarder",
             "vues",
@@ -481,6 +508,7 @@ impl Examen {
     /// Une page ou un jeu ont des fichiers que `depot.json` ne cite pas. Ailleurs, c'est un oubli.
     fn inutiles(&mut self, dossier: &Path, depot: &Depot) {
         let mut cites = vec![depot::FICHIER.to_string()];
+        cites.extend(depot.image.clone());
         for vue in &depot.vues {
             if matches!(vue.genre, Genre::Page | Genre::Jouer | Genre::Programme) {
                 return;
@@ -819,23 +847,31 @@ fn montrer(
         return Ok(ce_qui_se_montre(biblio));
     };
     let (demande, quoi) = trouver(biblio, nom, voulu)?;
-    let prise = programme::demander(profil, &demande, patience)
+    let prise = programme::demander(profil, &Demande::Vue(demande), patience)
         .map_err(|erreur| format!("Calque n'a pas pu être prévenu : {erreur}"))?;
     Ok(if prise {
         format!(
             "Calque y va : {quoi}. Si la personne est en train de s'en servir, il le lui propose d'abord."
         )
     } else {
-        format!("Calque ne répond pas : il est sans doute fermé. Il s'ouvrira là : {quoi}.")
+        format!("Calque ne répond pas : il est sans doute fermé. En s'ouvrant, il ira là : {quoi}.")
     })
 }
 
+/// Demande au Calque ouvert de revenir à l'accueil.
+fn aller_a_l_accueil(profil: &Path, patience: Duration) -> Result<String, String> {
+    let prise = programme::demander(profil, &Demande::Accueil, patience)
+        .map_err(|erreur| format!("Calque n'a pas pu être prévenu : {erreur}"))?;
+    let dit = if prise {
+        "Calque va sur l'accueil. Si la personne est en train de s'en servir, il attend qu'elle ait fini."
+    } else {
+        "Calque ne répond pas : il est sans doute fermé. Il s'ouvre toujours sur l'accueil."
+    };
+    Ok(dit.to_string())
+}
+
 /// Trouve ce que l'agent nomme, et le redit avec les noms que la personne voit.
-fn trouver(
-    biblio: &Bibliotheque,
-    nom: &str,
-    voulu: &AMontrer,
-) -> Result<(Demande, String), String> {
+fn trouver(biblio: &Bibliotheque, nom: &str, voulu: &AMontrer) -> Result<(AVoir, String), String> {
     let sujet = biblio.nomme(nom).ok_or_else(|| {
         let sujets = biblio.sujets.iter().map(|sujet| sujet.nom.as_str());
         format!(
@@ -875,7 +911,7 @@ fn trouver(
             Some(rang)
         }
     };
-    let demande = Demande {
+    let demande = AVoir {
         sujet: sujet.cle.clone(),
         vue: vue.genre,
         rang,
@@ -1034,7 +1070,7 @@ mod tests {
         );
         let deposer = Commande::Deposer(source.path().to_path_buf());
         let dit = faire(&deposer, &ici).unwrap();
-        assert!(dit.starts_with("Déposé : "), "{dit}");
+        assert!(dit.contains("Déposé : "), "{dit}");
         let biblio = bibliotheque::lire(&ici);
         let depot = &biblio.sujet("les-combats").unwrap().depots[0];
         assert!(depot.cle.ends_with("-regles"), "{}", depot.cle);
@@ -1108,7 +1144,8 @@ mod tests {
         );
         assert_eq!(
             dit.unwrap(),
-            "À savoir : aucune vue ne montre « b.png »\nTout est bon."
+            "À savoir : aucune image à montrer sur l'accueil : en nommer une dans « image »\nÀ savoir : \
+             aucune vue ne montre « b.png »\nTout est bon."
         );
         assert!(!vide.path().join("les-unites").exists());
     }
@@ -1296,16 +1333,16 @@ mod tests {
             montrer(&biblio, &voulu, &profil, Duration::ZERO)
         };
         let attend = |vue: Genre, rang| {
-            let demande = Demande {
+            let demande = Demande::Vue(AVoir {
                 sujet: "la-cabane".into(),
                 vue,
                 rang,
-            };
+            });
             assert_eq!(programme::prendre_la_demande(&profil), Some(demande));
         };
         let dit = demander("la cabane/carte/Le village").unwrap();
         assert!(
-            dit.contains("Il s'ouvrira là : « La cabane », vue Carte, « Le village »."),
+            dit.contains("il ira là : « La cabane », vue Carte, « Le village »."),
             "{dit}"
         );
         attend(Genre::Carte, Some(0));

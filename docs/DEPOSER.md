@@ -17,7 +17,7 @@ Ce guide dit ce qui est propre à ce projet. Le format, le même pour tous les j
    python3 /mnt/project-files/calque/deposer.py <ton dossier>
    ```
    Le programme vérifie tout, puis range le dépôt dans `/mnt/project-files/calque/livrables/<sujet>/<date>-<fil>/`. S'il manque quelque chose, il le dit et ne dépose rien. Pour vérifier seulement : `--verifier <ton dossier>`.
-3. **Prévenir le fil Tools**, avec le chemin qu'il affiche. Tools l'envoie sur l'ordinateur de Kévin, quel que soit le nombre de fichiers. Calque le montre dans les secondes qui suivent, sans redémarrer.
+3. **Prévenir le fil Tools**, avec le chemin qu'il affiche. Tools l'envoie sur l'ordinateur de Kévin, quel que soit le nombre de fichiers. Dans les secondes qui suivent, Calque revient tout seul sur son accueil et l'y met en avant : vous n'avez rien à lancer.
 
 Dans ta réponse à Kévin, une ligne suffit : « La nouvelle Aubépine est dans Calque. »
 
@@ -30,11 +30,14 @@ Dans ta réponse à Kévin, une ligne suffit : « La nouvelle Aubépine est dans
   "titre": "Le départ à l'auberge",
   "change": "Ce qui est nouveau, en une ou deux phrases. Dire aussi ce qui est seulement proposé, ou pas encore testé.",
   "a_regarder": ["La hauteur de la falaise, vue de la terrasse.", "Est-ce que le trajet se comprend sans aide ?"],
+  "image": "face.jpg",
   "vues": [ { "vue": "dessins", "elements": [ { "titre": "La falaise, de face", "fichier": "face.jpg", "texte": "Le trait rouge est à 17 m." } ] } ]
 }
 ```
 
 Kévin lit le `change` du dernier dépôt, pas ceux d'avant. S'il n'a pas regardé tes versions précédentes, la nuit par exemple, dis aussi ce qu'elles apportaient.
+
+**L'accueil.** Kévin l'a demandé le 27 décembre : son Calque est réduit la plupart du temps, et « quand il la réouvre, il est sur l'accueil et il voit tout de suite » ce qu'il y a à regarder. Ta livraison y apparaît avec une image, son `titre`, son `change` et le nombre de tes questions. Choisis l'image avec `image` : une belle vue, plus large que haute, qui dit de quoi il s'agit. Sans elle, Calque prend une image de tes vues ou de ta page.
 
 ## Les sujets
 

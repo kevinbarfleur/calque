@@ -8,6 +8,9 @@ POUR COMMENCER
 Ouvre Calque, clique sur « Copier le message », et colle-le à l'agent qui travaille sur ton projet, là où tu
 lui parles de ton jeu. Il fait le reste. Tout est expliqué dans Calque, en bas de la liste : « Mode d'emploi ».
 
+L'accueil montre ce qui est nouveau. Calque y revient tout seul quand un agent livre : laisse-le réduit dans la
+barre des tâches, et rouvre-le quand tu veux voir.
+
 Un jeu fait avec Godot 4.4 ou plus récent se joue dans la fenêtre. Les pages, les dessins, les films, les sons et
 les textes marchent avec n'importe quel projet.
 

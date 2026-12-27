@@ -39,15 +39,16 @@ $calque = Get-Content "$env:LOCALAPPDATA\Calque\programme.txt" -Encoding UTF8
 
 | Commande | Ce qu'elle fait |
 |---|---|
-| `--deposer <dossier>` | Vérifie le dossier, puis en range une copie. Calque la montre dans les secondes qui suivent. |
+| `--deposer <dossier>` | Vérifie le dossier, puis en range une copie. Calque revient tout seul sur son accueil et l'y montre. S'il était fermé, il s'ouvre, réduit dans la barre des tâches. |
 | `--verifier <dossier>` | Dit ce qui manque à un dépôt, sans rien ranger. |
 | `--notes [sujet ou fil]` | Donne les notes qui attendent une suite, et où sont leurs photos. |
 | `--montrer <sujet>` | Amène Calque sur ce sujet, sans passer devant les autres fenêtres. `--vue dessins` choisit la vue, et `--element "La boutique"` l'image, le plan ou le chapitre. Sans sujet, dit ce qu'il peut montrer. |
+| `--accueil` | Amène Calque sur son accueil, où la personne voit ce qui est nouveau et ce qui l'attend. Une livraison le fait déjà. |
 | `--rangement` | Donne la liste de gauche telle que la personne la voit : ses dossiers, et ce qu'il y a dans chacun. |
 | `--ranger <sujet> --dossier <nom>` | Met un ou plusieurs sujets dans un dossier de la liste. `Archives` les archive, `aucun` les en sort. |
 | `--skill .` | Remet cette skill à jour, après une nouvelle version de Calque. `CALQUE.md` ne change pas. |
 
-Aucune n'ouvre de fenêtre. Un nom qui contient une espace se met entre guillemets. Si `programme.txt` manque, cherche `Calque.exe` sur l'ordinateur, ou demande à la personne de l'ouvrir une fois. Si tu travailles sur une autre machine que la sienne, tu ne peux ni déposer ni lire ses notes : dis-le.
+Aucune ne passe devant les fenêtres de la personne, ni ne lui prend le clavier. Un nom qui contient une espace se met entre guillemets. Si `programme.txt` manque, cherche `Calque.exe` sur l'ordinateur, ou demande à la personne de l'ouvrir une fois. Si tu travailles sur une autre machine que la sienne, tu ne peux ni déposer ni lire ses notes : dis-le.
 
 ## Livrer un travail
 
@@ -55,10 +56,12 @@ Aucune n'ouvre de fenêtre. Un nom qui contient une espace se met entre guilleme
 2. **Choisis le sujet et la vue**, avec la fiche. Une livraison pose une ou deux questions, celles qui font avancer. Elle ne raconte pas ta journée.
 3. **Prépare un dossier hors du projet**, dans le dossier temporaire par exemple : tes fichiers et `depot.json`. Le format est dans [depot.md](depot.md). Lis aussi [document.md](document.md) pour ce qui se lit dans une page : Calque en fournit le style. Et [jeu.md](jeu.md) pour un jeu qui se joue dans la fenêtre.
 4. **Regarde-le comme elle le verra** : chaque image, la page à la largeur de Calque, en clair et en sombre, le jeu lancé sans fenêtre et ce qu'il écrit. Ce que tu n'as pas pu essayer, dis-le dans `change`.
-5. **Dépose.** La commande refuse un dossier incomplet et dit pourquoi. Lis aussi ses « À savoir », et où elle a rangé le sujet.
+5. **Dépose.** La commande refuse un dossier incomplet et dit pourquoi. Lis aussi ses « À savoir », et où elle a rangé le sujet. **Tu n'as rien d'autre à lancer** : Calque se met de lui-même sur l'accueil, et la personne y trouve ta livraison dès qu'elle rouvre la fenêtre.
 6. **Préviens en une phrase** : quoi essayer, dans quel sujet, et ce que tu veux savoir. « Le combat des deux soigneurs est dans Calque, sujet « Les combats » : est-ce qu'il traîne ? »
 
-`--montrer` sert quand la personne demande à voir quelque chose, ou quand elle attend cette livraison : elle n'a plus qu'à regarder sa fenêtre. Si elle se sert de Calque à ce moment-là, il le lui propose au lieu de changer sous ses yeux. N'en fais pas une façon d'attirer l'attention.
+**Dépose dès que tu as quelque chose à montrer**, sans attendre qu'on te le demande. L'accueil met ta livraison en avant avec son image, son `titre`, son `change` et le nombre de tes questions : ce sont eux qui donnent envie de l'ouvrir. Soigne-les, et choisis l'image avec `image` dans `depot.json`.
+
+`--montrer` amène sur un sujet précis. Il sert quand la personne demande à voir quelque chose, pas après chaque livraison : l'accueil s'en charge, et montre aussi le reste. Si elle se sert de Calque à ce moment-là, il attend, ou le lui propose, au lieu de changer sous ses yeux.
 
 ## Choisir la vue
 
@@ -110,5 +113,5 @@ C'est l'affaire d'un instant, au moment de livrer. Quand la personne dit « rang
 ## Ce qui ne change pas
 
 - Ne touche pas au dossier des livrables à la main. Un dépôt et une note déjà rangés ne se modifient pas et ne s'effacent pas : une correction est un nouveau dépôt.
-- N'ouvre ni Calque ni le jeu sur l'écran de la personne sans qu'elle l'ait demandé : une fenêtre qui surgit lui prend le clavier. Godot se lance sans fenêtre et sans bruit avec `--headless`.
+- Ne lance ni `Calque.exe` sans commande, ni le jeu, sur l'écran de la personne sans qu'elle l'ait demandé : une fenêtre qui surgit lui prend le clavier. Les commandes, elles, laissent Calque où il est. Godot se lance sans fenêtre et sans bruit avec `--headless`.
 - Dis ce qui est validé, ce que tu proposes, et ce qui n'est pas encore essayé.

@@ -73,6 +73,82 @@ pub fn est_devant(window: &Window) -> bool {
     window.is_window_active()
 }
 
+/// La fenêtre est dans la barre des tâches : personne ne la voit.
+#[cfg(windows)]
+pub fn est_reduite(window: &Window) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::IsIconic;
+    poignee(window).is_some_and(|fenetre| unsafe { IsIconic(fenetre as _) != 0 })
+}
+
+#[cfg(not(windows))]
+pub fn est_reduite(_: &Window) -> bool {
+    false
+}
+
+/// De quoi ranger dans la barre des tâches une fenêtre pas encore montrée, sans prendre la main. `cadre`
+/// est la place qu'elle prendra quand on l'ouvrira.
+#[cfg(windows)]
+pub fn place_reduite(
+    window: &Window,
+    cadre: Bounds<Pixels>,
+    agrandie: bool,
+) -> Option<impl FnOnce() + use<>> {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetSystemMetrics, GetWindowRect, HWND_BOTTOM, SM_CYVIRTUALSCREEN,
+        SM_YVIRTUALSCREEN, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+        SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
+    };
+    let fenetre = poignee(window)?;
+    let echelle = window.scale_factor();
+    let pixel = |cote: Pixels| (cote.as_f32() * echelle).round() as i32;
+    let mut dehors: RECT = unsafe { std::mem::zeroed() };
+    let mut dedans = dehors;
+    unsafe {
+        GetWindowRect(fenetre as _, &mut dehors);
+        GetClientRect(fenetre as _, &mut dedans);
+    }
+    // Les bords invisibles par où l'on tire la fenêtre : ils se partagent entre les deux côtés.
+    let large = (dehors.right - dehors.left) - (dedans.right - dedans.left);
+    let haut = (dehors.bottom - dehors.top) - (dedans.bottom - dedans.top);
+    let place = WINDOWPLACEMENT {
+        length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+        flags: if agrandie { WPF_RESTORETOMAXIMIZED } else { 0 },
+        showCmd: SW_SHOWMINNOACTIVE as u32,
+        rcNormalPosition: RECT {
+            left: pixel(cadre.left()) - large / 2,
+            top: pixel(cadre.top()) - haut / 2,
+            right: pixel(cadre.right()) + large - large / 2,
+            bottom: pixel(cadre.bottom()) + haut - haut / 2,
+        },
+        ..unsafe { std::mem::zeroed() }
+    };
+    // À la première apparition d'une fenêtre, Windows lui redit deux fois ce qu'elle est. Deux fois
+    // « réduite », et le moteur perd de quoi dessiner : elle resterait vide en se rouvrant. Elle apparaît
+    // donc d'abord à sa taille, sous l'écran, où personne ne la voit.
+    let sous_l_ecran =
+        unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) + GetSystemMetrics(SM_CYVIRTUALSCREEN) } + 100;
+    Some(move || unsafe {
+        let normale = place.rcNormalPosition;
+        SetWindowPos(
+            fenetre as _,
+            HWND_BOTTOM,
+            normale.left,
+            sous_l_ecran,
+            normale.right - normale.left,
+            normale.bottom - normale.top,
+            SWP_NOACTIVATE,
+        );
+        ShowWindow(fenetre as _, SW_SHOWNOACTIVATE);
+        SetWindowPlacement(fenetre as _, &place);
+    })
+}
+
+#[cfg(not(windows))]
+pub fn place_reduite(_: &Window, _: Bounds<Pixels>, _: bool) -> Option<fn()> {
+    None
+}
+
 /// Une zone de la fenêtre, en pixels de l'écran.
 #[cfg(windows)]
 pub fn sur_ecran(window: &Window, zone: Bounds<Pixels>) -> Option<ScreenRect> {
@@ -287,6 +363,56 @@ pub fn lancer_a_part(programme: &Path, arguments: &[String]) -> std::io::Result<
         .stderr(std::process::Stdio::null())
         .spawn()
         .map(drop)
+}
+
+/// Lance Calque pour un agent, sans rien lui faire garder : ni la sortie du terminal, qui attendrait la
+/// fermeture de Calque pour se refermer, ni le dossier où l'agent travaille, ni sa fin s'il s'arrête.
+#[cfg(windows)]
+pub fn lancer_pour_un_agent(programme: &Path, argument: &str) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        CREATE_BREAKAWAY_FROM_JOB, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
+    };
+    let large = |texte: &std::ffi::OsStr| -> Vec<u16> { texte.encode_wide().chain([0]).collect() };
+    let dossier = large(programme.parent().unwrap_or(Path::new(".")).as_os_str());
+    let ligne = format!("\"{}\" {argument}", programme.display());
+    let mut erreur = None;
+    // Tous les terminaux ne laissent pas un programme leur survivre : à défaut, il s'ouvre quand même.
+    for drapeaux in [CREATE_BREAKAWAY_FROM_JOB, 0] {
+        let mut ligne = large(ligne.as_ref());
+        let mut lance: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
+        let mut depart: STARTUPINFOW = unsafe { std::mem::zeroed() };
+        depart.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
+        let fait = unsafe {
+            CreateProcessW(
+                large(programme.as_os_str()).as_ptr(),
+                ligne.as_mut_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+                drapeaux,
+                std::ptr::null(),
+                dossier.as_ptr(),
+                &depart,
+                &mut lance,
+            )
+        };
+        if fait != 0 {
+            unsafe {
+                CloseHandle(lance.hThread);
+                CloseHandle(lance.hProcess);
+            }
+            return Ok(());
+        }
+        erreur = Some(std::io::Error::last_os_error());
+    }
+    Err(erreur.unwrap_or_else(std::io::Error::last_os_error))
+}
+
+#[cfg(not(windows))]
+pub fn lancer_pour_un_agent(_: &Path, _: &str) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 #[cfg(test)]

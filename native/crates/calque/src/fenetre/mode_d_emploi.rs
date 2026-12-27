@@ -178,8 +178,8 @@ impl Fenetre {
                             .child(legende(
                                 1,
                                 "Les sujets",
-                                "Une ligne par chose qu'on suit : un combat, un lieu, un écran. En gras, \
-                                 ce que tu n'as pas encore ouvert.",
+                                "Une ligne par chose qu'on suit : un combat, un lieu, un écran. Un point \
+                                 bleu marque ce que tu n'as pas encore ouvert.",
                             ))
                             .child(legende(
                                 2,
@@ -205,9 +205,14 @@ impl Fenetre {
                          quel agent qui travaille sur cet ordinateur peut s'en servir.",
                     ))
                     .child(paragraphe(
+                        "Quand une livraison arrive, Calque revient tout seul sur l'accueil, où tout ce qui \
+                         est nouveau t'attend, avec tes notes restées sans suite. S'il était fermé, il s'ouvre \
+                         réduit dans la barre des tâches. Il ne passe jamais devant tes autres fenêtres, et si \
+                         tu es en train de t'en servir, il attend que tu aies fini.",
+                    ))
+                    .child(paragraphe(
                         "Chaque livraison est gardée. Pour chaque sorte de vue, Calque montre la plus \
-                         récente ; les anciennes sont en bas à droite, sous « Versions ». Une livraison qui \
-                         arrive pendant que tu joues ou que tu écris ne change rien sous tes yeux.",
+                         récente ; les anciennes sont en bas à droite, sous « Versions ».",
                     )),
             )
             .child(
@@ -215,8 +220,8 @@ impl Fenetre {
                     .child(dossiers(&couleurs))
                     .child(paragraphe(
                         "Un clic droit sur un livrable le met dans un dossier ; tu peux aussi l'y glisser. \
-                         Tu n'écris que le nom : Calque en tire l'icône et la couleur. Un point bleu dit \
-                         qu'il y a du nouveau dans un dossier replié.",
+                         Tu n'écris que le nom : Calque en tire l'icône et la couleur. Le nombre en bleu, à \
+                         droite d'un dossier, dit combien de livrables tu n'y as pas encore ouverts.",
                     ))
                     .child(paragraphe(
                         "Ton agent range aussi : il nomme un dossier à chaque livraison, et met dans \

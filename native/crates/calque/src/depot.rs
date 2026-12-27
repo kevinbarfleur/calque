@@ -250,6 +250,8 @@ pub struct Depot {
     pub a_regarder: Vec<String>,
     /// Le dossier de la liste où ranger le sujet. Vide, il n'en demande aucun.
     pub dossier: String,
+    /// L'image qui le montre sur l'accueil. Sans elle, Calque en cherche une dans ce qu'il apporte.
+    pub image: Option<String>,
     pub vues: Vec<Vue>,
     /// La vue écrite en premier : c'est elle qui s'ouvre.
     pub premiere: Option<Genre>,
@@ -271,6 +273,8 @@ struct DepotBrut {
     a_regarder: Vec<String>,
     #[serde(default)]
     dossier: String,
+    #[serde(default)]
+    image: Option<String>,
     #[serde(default)]
     vues: Vec<serde_json::Value>,
     #[serde(default)]
@@ -314,6 +318,8 @@ impl Depot {
                 change: brut.change.trim().to_string(),
                 a_regarder: brut.a_regarder,
                 dossier: brut.dossier.trim().to_string(),
+                image: (brut.image.map(|image| image.trim().to_string()))
+                    .filter(|image| !image.is_empty()),
                 vues,
                 premiere,
                 paquet: brut.paquet,

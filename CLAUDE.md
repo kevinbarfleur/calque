@@ -16,6 +16,9 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse 
 - Un mode d'emploi « inclus dans le logiciel, une documentation sur la manière dont le logiciel est conçu et les commandes qui lui sont fournies » ; un installeur ; et un message à coller à n'importe quel agent, « marqué dans le GitHub » aussi : « ça peut être installé n'importe où, donc l'application se débrouillera ».
 - Des dossiers dans la liste, « pour une belle organisation bien simple » : « l'utilisateur pourra le faire lui s'il veut, mais l'agent pourra le faire lui » ; « il faut qu'il y ait une CLI pour contrôler la sidebar » ; Calque « gère les icônes lui-même des dossiers pour que ce soit cohérent » ; l'agent « a la responsabilité de garder l'espace de travail cohérent et bien rangé ».
 - Avec tout ça, « on sera bon pour la 1.0 ». Ensuite, « à part peut-être des fixes de bugs, je sais pas ce qu'on pourra rajouter avant que je lui envoie pour qu'il teste de son côté » : corriger d'abord, ajouter seulement ce qu'il demande.
+- L'accueil (27 décembre) : « il faudrait un home un peu tout en haut », avec « les éléments qui sont à regarder » et « éventuellement certains KPIs ». Et tout seul : « dès qu'un agent a quelque chose à montrer […] il devrait trigger automatiquement l'application. Pour qu'elle se mette automatiquement sur l'accueil et qu'elle sorte de là où l'utilisateur était avant » ; « la plupart du temps, son application sera minifiée […]. Comme ça, quand il la réouvre, il est sur l'accueil et il voit tout de suite ».
+- Ses chiffres, en petits schémas, étaient « un peu ridicule » : « je pense qu'il y a un moyen plus artistique de faire ça ». D'où la pile de calques.
+- Dans la liste, un dossier et ce qu'il contient se distinguent « au premier coup d'œil ». Le trait le long d'un dossier est « en gris assez fin et assez discret », pas en couleur, et le rond bleu est centré dessus.
 
 ## Sur son ordinateur
 
@@ -32,6 +35,8 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse 
 - `document.rs` met le style de `skill/document/` à côté d'une page qui le demande. La page dit ce qu'on y répond par messages (`web.rs`) ; `fenetre/reponses.rs` le garde dans la note, et le lui redit quand elle se rouvre.
 - Une note par vue et par dépôt : `retours.rs` la lit et l'écrit, `fenetre/note.rs` la dessine. Elle est récrite au même endroit une demi-seconde après la dernière lettre. `note` est le mot de l'application ; sur le disque, le dossier s'appelle toujours `retours`, comme dans les livraisons d'avant.
 - Les dossiers de la liste s'appellent `rayons` dans le code, parce que « dossier » y veut déjà dire un dossier du disque. `rayons.rs` tient `livrables/dossiers.json`, `signes.rs` donne l'icône et la couleur d'après le nom, `fenetre/rayons.rs` dessine et range à la souris.
+- `fenetre/accueil.rs` dessine l'accueil, et décide quand y revenir : `vouloir_l_accueil` quand un livrable arrive, `revenir_seul` dès que personne ne se sert de Calque. `vignette.rs` choisit l'image de chaque livraison et la prépare à côté.
+- Une commande qui livre ouvre Calque s'il est fermé, réduit dans la barre des tâches (`--reduit`, `systeme::place_reduite`), et rend la main tout de suite (`systeme::lancer_pour_un_agent`). Pas avec `--livrables` : les essais ne doivent rien ouvrir.
 - `commandes.rs` répond aux agents sans ouvrir de fenêtre. La liste est dans `COMMANDES`, d'où viennent `--aide` et la page « Mode d'emploi » ; `cargo test` vérifie que la skill les nomme toutes, et que le README donne le même message que l'application. `outils/deposer.py` fait la même vérification pour les fils de The Last Guest, qui n'ont pas Calque sous la main.
 - `installeur/calque.iss` écrit `%LOCALAPPDATA%\Calque\programme.txt`, et Calque le récrit à chaque ouverture : c'est par là qu'un agent le trouve. Le numéro `AppId` ne change jamais.
 - Le format des dépôts est dans [skill/depot.md](skill/depot.md), et nulle part ailleurs. Un champ ajouté doit rester facultatif : les anciens dépôts se relisent toujours. `cargo test` relit chaque exemple de la skill.
@@ -43,6 +48,8 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse 
 - `essais/niveau/calque.gd` et `essais/combat/calque.gd` sont des copies de `godot/calque.gd` : changer les trois ensemble.
 - `docs/DEPOSER.md`, `skill/`, `godot/calque.gd` et les outils des fils ont une copie dans le dossier partagé du projet, `/mnt/project-files/calque/`, que les fils lisent : la refaire quand on les change.
 - `Calque.exe` lancé sans rien ouvre sa fenêtre et ne rend pas la main au terminal : un essai lui passe toujours une demande.
+- Une fenêtre réduite dès sa première apparition reste noire en se rouvrant : Windows lui dit deux fois qu'elle est réduite, et GPUI y perd de quoi dessiner. `systeme::place_reduite` la montre d'abord sous l'écran.
+- GPUI n'arrondit pas une image aux coins de son cadre : l'image a les siens (`arrondir`, dans l'accueil).
 - Un grand plan montré en petit scintille et perd ses traits fins : passer par `images.rs`, qui prépare chaque image en plusieurs tailles.
 - Le programme se fabrique sous Linux grâce aux programmes graphiques de `native/shaders`. Changer de version de `gpui-kit` oblige à les refaire sous Windows.
 - Chaque bouton doit avoir un nom (`accessibility_label`, `aria_label`) : l'essai sur Windows les trouve par leur nom.
