@@ -2,7 +2,7 @@
 
 L'application Windows où l'on essaie ce que ses agents livrent, et où on leur laisse ses notes. Elle a été faite pour The Last Guest, et c'est la même pour n'importe quel jeu.
 
-Un agent range son travail dans un dossier, et Calque le montre dans sa fenêtre : un niveau s'y joue, un document s'y lit et s'y tranche, un dessin s'y regarde de près, un film et une musique s'y passent. À gauche, les sujets, rangés en dossiers. En haut, un bouton par vue du même sujet : du jeu à sa carte, de la carte aux nombres. À droite, une note, qui s'enregistre pendant qu'on l'écrit et reste accrochée à ce qu'on regarde. Quand on a fini, on dit à son agent de la lire.
+Un agent range son travail dans un dossier, et Calque le montre dans sa fenêtre : un niveau s'y joue, un document s'y lit et s'y tranche, un dessin s'y regarde de près, un film et une musique s'y passent. L'accueil met en avant ce qui est nouveau, et Calque y revient tout seul à chaque livraison. À gauche, les sujets, rangés en dossiers. En haut, un bouton par vue du même sujet : du jeu à sa carte, de la carte aux nombres. À droite, une note, qui s'enregistre pendant qu'on l'écrit et reste accrochée à ce qu'on regarde. Quand on a fini, on dit à son agent de la lire.
 
 ![À gauche, les sujets rangés en dossiers. Au centre, un document à lire et à trancher. À droite, ce qui a changé et la note.](docs/calque.png)
 
@@ -31,7 +31,7 @@ ordinateur : tu y déposes ce que tu fais, je l'essaie, et j'y laisse mes notes.
 
 L'application ne sait rien d'aucun jeu : elle montre des dossiers. Ce qui change d'un jeu à l'autre tient dans `CALQUE.md`, à la racine du projet. L'agent l'écrit une fois et la relit avant chaque livraison ; la personne la corrige à la main. Un exemple : [essais/combat/CALQUE.md](essais/combat/CALQUE.md).
 
-Le reste, l'agent le trouve dans [la skill](skill/SKILL.md), qui est dans `Calque.exe` : `--skill` la pose dans un projet, à l'endroit où les agents cherchent leurs modes d'emploi. Elle dit comment livrer, quelle vue choisir, comment lire les notes et comment garder la liste rangée. [Toutes les commandes](skill/SKILL.md#les-commandes) y sont ; aucune n'ouvre de fenêtre, et `--aide` les donne aussi.
+Le reste, l'agent le trouve dans [la skill](skill/SKILL.md), qui est dans `Calque.exe` : `--skill` la pose dans un projet, à l'endroit où les agents cherchent leurs modes d'emploi. Elle dit comment livrer, quelle vue choisir, comment lire les notes et comment garder la liste rangée. [Toutes les commandes](skill/SKILL.md#les-commandes) y sont ; aucune ne passe devant les fenêtres de la personne, et `--aide` les donne aussi.
 
 ## Où est quoi
 

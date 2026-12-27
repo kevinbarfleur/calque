@@ -28,6 +28,7 @@ mod retours;
 mod signes;
 mod systeme;
 mod temps;
+mod vignette;
 mod web;
 
 use commandes::{AMontrer, ARanger, Commande};
@@ -50,6 +51,8 @@ pub struct Demandes {
     pub muet: bool,
     /// `--releve` : une ancienne version se ferme, et celle-ci prend sa place.
     pub releve: bool,
+    /// `--reduit` : s'ouvrir dans la barre des tâches, sans prendre la main.
+    pub reduit: bool,
     /// Ce qui se fait sans ouvrir de fenêtre.
     pub commande: Option<Commande>,
 }
@@ -87,6 +90,8 @@ impl Demandes {
                 "--jouer" => demandes.jouer = true,
                 "--muet" => demandes.muet = true,
                 programme::RELEVE => demandes.releve = true,
+                programme::REDUIT => demandes.reduit = true,
+                "--accueil" => demandes.commande = Some(Commande::Accueil),
                 "--verifier" => {
                     demandes.commande = Some(avec(&mut arguments, Commande::Verifier));
                 }
@@ -133,6 +138,20 @@ fn main() {
         let fait = commandes::faire(commande, &reglages::livrables(demandes.livrables.clone()));
         let (Ok(dit) | Err(dit)) = &fait;
         let _ = writeln!(std::io::stdout(), "{dit}");
+        // Un autre dossier de livrables n'est pas celui que la personne regarde.
+        if fait.is_ok() && commande.reveille() && demandes.livrables.is_none() {
+            let _ = match programme::reveiller(&reglages::dossier()) {
+                Ok(false) => Ok(()),
+                Ok(true) => writeln!(
+                    std::io::stdout(),
+                    "Calque était fermé : il s'ouvre, réduit dans la barre des tâches."
+                ),
+                Err(erreur) => writeln!(
+                    std::io::stdout(),
+                    "Calque est fermé, et n'a pas pu s'ouvrir : {erreur}"
+                ),
+            };
+        }
         std::process::exit(i32::from(fait.is_err()));
     }
     let dossier = reglages::dossier();
@@ -188,6 +207,8 @@ mod tests {
             )
         );
         assert_eq!(lire("--rangement").0, Some(Commande::Rangement));
+        assert_eq!(lire("--accueil").0, Some(Commande::Accueil));
+        assert_eq!(lire("--reduit").0, None);
         let ranger = |quoi: &[&str], dossier: Option<&str>| {
             Some(Commande::Ranger(ARanger {
                 quoi: quoi.iter().map(|nom| nom.to_string()).collect(),

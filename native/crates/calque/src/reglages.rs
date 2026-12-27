@@ -46,8 +46,6 @@ pub struct Reglages {
     pub livrables: Option<PathBuf>,
     pub liste: bool,
     pub avis: bool,
-    /// Le dernier sujet ouvert.
-    pub sujet: Option<String>,
     /// Les dossiers de la liste ouverts (`true`) ou repliés à la main.
     pub rayons: BTreeMap<String, bool>,
     /// Le dernier dépôt ouvert, par sujet.
@@ -64,7 +62,6 @@ impl Default for Reglages {
             livrables: None,
             liste: true,
             avis: true,
-            sujet: None,
             rayons: BTreeMap::new(),
             vus: BTreeMap::new(),
             vus_depuis: None,
@@ -222,7 +219,6 @@ mod tests {
         let reglages = Reglages {
             couleurs: Couleurs::Sombre,
             avis: false,
-            sujet: Some("aubepine".into()),
             ..Reglages::default()
         };
         poser(&fichier, &reglages).unwrap();

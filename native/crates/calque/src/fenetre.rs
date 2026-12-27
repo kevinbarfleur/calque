@@ -8,6 +8,7 @@
 //! données dans les pages), `planche` (les images), `pages` (les pages, les films, la musique), `vues` (le
 //! reste), `rayons` (les dossiers de la liste), `entete` (le haut de la fenêtre).
 
+mod accueil;
 mod entete;
 mod liste;
 mod mode_d_emploi;
@@ -25,11 +26,12 @@ use crate::depot::Genre;
 use crate::images::{self, Images, Lecture};
 use crate::jeu::{Cible, Jeu};
 use crate::paquet;
-use crate::programme::{self, Demande, Programme, Veille};
+use crate::programme::{self, AVoir, Demande, Programme, Veille};
 use crate::raccourcis::Raccourci;
 use crate::reglages::{self, Cadre};
 use crate::systeme;
 use crate::web::{Parole, Web};
+use accueil::Accueil;
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -53,7 +55,8 @@ use std::sync::atomic::AtomicU64;
 use std::time::{Duration, Instant};
 use ui::tokens::{space, text};
 use ui::{
-    ActiveTheme as _, Anchor, Button, ControlSize, IconButton, IconName, Segment, Segmented, Status,
+    ActiveTheme as _, Anchor, Button, ButtonVariant, ControlSize, IconButton, IconName, Segment,
+    Segmented, Status,
 };
 
 use entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, vide};
@@ -119,8 +122,9 @@ pub struct Fenetre {
     biblio: Arc<Bibliotheque>,
     /// L'empreinte de ce qui est montré. `None` tant que rien n'a été lu.
     empreinte: Option<Empreinte>,
+    /// Le sujet ouvert. Aucun : l'accueil.
     ouvert: Option<String>,
-    /// Le mode d'emploi, quand il a pris la place du sujet ouvert.
+    /// Le mode d'emploi, quand il a pris la place du sujet ouvert ou de l'accueil.
     mode_d_emploi: Option<Chapitre>,
     /// La page de la skill qu'on y lit.
     page_de_la_skill: usize,
@@ -203,7 +207,10 @@ pub struct Fenetre {
     /// Une nouvelle version de Calque attend ici.
     nouvelle_version: Option<PathBuf>,
     /// Une vue qu'un agent voudrait montrer, demandée pendant qu'on se servait de Calque.
-    proposee: Option<Demande>,
+    proposee: Option<AVoir>,
+    accueil: Accueil,
+    /// Quand les âges affichés ont été comptés : ils changent d'une minute à l'autre.
+    ages_comptes: Instant,
 }
 
 /// Un niveau demandé : il part dès qu'on sait où il s'ouvre, donc tout de suite à sa place.
@@ -251,10 +258,14 @@ impl<'a> Montre<'a> {
     }
 }
 
-/// Ouvre la fenêtre là où elle était.
+/// Ouvre la fenêtre là où elle était, ou dans la barre des tâches si c'est un agent qui l'ouvre.
 pub fn ouvrir(demandes: Demandes, cx: &mut App) {
+    let place = place(reglages::lus(cx).cadre, cx);
+    let reduite = demandes.reduit;
     let options = WindowOptions {
-        window_bounds: Some(place(reglages::lus(cx).cadre, cx)),
+        window_bounds: Some(place),
+        show: !reduite,
+        focus: !reduite,
         window_background: WindowBackgroundAppearance::Blurred,
         window_min_size: Some(size(px(TAILLE_MINIMALE.0), px(TAILLE_MINIMALE.1))),
         ..TitleBar::window_options()
@@ -265,9 +276,23 @@ pub fn ouvrir(demandes: Demandes, cx: &mut App) {
         cx.new(|cx| Fenetre::new(demandes, window, cx))
     });
     cx.spawn(async move |cx| {
-        if let Err(erreur) = ouverte.await {
-            log::error!("la fenêtre ne s'est pas ouverte : {erreur:#}");
-            cx.update(|cx| cx.quit());
+        let (fenetre, _) = match ouverte.await {
+            Ok(ouverte) => ouverte,
+            Err(erreur) => {
+                log::error!("la fenêtre ne s'est pas ouverte : {erreur:#}");
+                cx.update(|cx| cx.quit());
+                return;
+            }
+        };
+        if reduite {
+            let agrandie = matches!(place, WindowBounds::Maximized(_));
+            let reduire = fenetre.update(cx, |_, window, _| {
+                systeme::place_reduite(window, place.get_bounds(), agrandie)
+            });
+            // Windows prévient la fenêtre pendant qu'il la range : elle doit être libre de l'écouter.
+            if let Ok(Some(reduire)) = reduire {
+                reduire();
+            }
         }
     })
     .detach();
@@ -314,8 +339,7 @@ impl Focusable for Fenetre {
 
 impl Fenetre {
     fn new(demandes: Demandes, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let reglages = reglages::lus(cx).clone();
-        let ouvert = demandes.sujet.or(reglages.sujet);
+        let ouvert = demandes.sujet;
         let mut genres = HashMap::new();
         if let (Some(sujet), Some(vue)) = (&ouvert, demandes.vue) {
             genres.insert(sujet.clone(), vue);
@@ -342,10 +366,11 @@ impl Fenetre {
         })
         .detach();
         // Réduite, ou laissée sur un autre bureau de Windows : personne ne voit plus le niveau.
-        cx.observe_window_visibility(window, |this, fenetre, _, _| {
+        cx.observe_window_visibility(window, |this, visible, window, cx| {
             if let Some(jeu) = &mut this.jeu {
-                jeu.a_l_ecran(fenetre.is_visible());
+                jeu.a_l_ecran(visible.is_visible());
             }
+            this.revenir_seul(window, cx);
         })
         .detach();
         cx.subscribe(&champ, |this, _, evenement: &InputEvent, cx| {
@@ -421,6 +446,8 @@ impl Fenetre {
             programme: Programme::en_marche(),
             nouvelle_version: None,
             proposee: None,
+            accueil: Accueil::default(),
+            ages_comptes: Instant::now(),
         };
         log::info!("livrables : {}", this.racine.display());
         this.relire(window, cx);
@@ -462,6 +489,11 @@ impl Fenetre {
                     if let Some(demande) = demande {
                         this.repondre_a_l_agent(demande, en_ouvrant, window, cx);
                     }
+                    this.revenir_seul(window, cx);
+                    if this.ages_comptes.elapsed() >= Duration::from_secs(60) {
+                        this.ages_comptes = Instant::now();
+                        cx.notify();
+                    }
                     if nouvelle != this.nouvelle_version {
                         this.nouvelle_version = nouvelle;
                         cx.notify();
@@ -473,7 +505,7 @@ impl Fenetre {
         .detach();
     }
 
-    /// Un agent demande de montrer une vue. Si on est en train de se servir de Calque, il ne fait que le
+    /// Un agent demande de montrer une vue, ou l'accueil. Si on est en train de se servir de Calque, il ne fait que le
     /// proposer : rien ne bouge sous les yeux de quelqu'un qui joue, qui lit ou qui écrit.
     fn repondre_a_l_agent(
         &mut self,
@@ -482,6 +514,10 @@ impl Fenetre {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        let Demande::Vue(demande) = demande else {
+            self.vouloir_l_accueil();
+            return;
+        };
         let biblio = self.biblio.clone();
         let existe = (biblio.sujet(&demande.sujet))
             .is_some_and(|sujet| (sujet.vues(None).iter()).any(|vue| vue.genre == demande.vue));
@@ -500,9 +536,7 @@ impl Fenetre {
             cx.notify();
             return;
         }
-        let ecrit = (self.derniere_ecriture).is_some_and(|quand| quand.elapsed() < REPIT);
-        let on_s_en_sert = ecrit || self.en_jeu().is_some() || systeme::est_devant(window);
-        if on_s_en_sert && !en_ouvrant {
+        if self.on_s_en_sert(window) && !en_ouvrant {
             self.proposee = Some(demande);
             cx.notify();
         } else {
@@ -510,8 +544,9 @@ impl Fenetre {
         }
     }
 
-    fn montrer_la_demande(&mut self, demande: &Demande, cx: &mut Context<Self>) {
+    fn montrer_la_demande(&mut self, demande: &AVoir, cx: &mut Context<Self>) {
         self.proposee = None;
+        self.ne_plus_vouloir_l_accueil();
         // L'agent parle de la dernière version.
         self.versions.remove(&demande.sujet);
         self.deplier_le_rayon_de(&demande.sujet, cx);
@@ -584,25 +619,27 @@ impl Fenetre {
             return;
         }
         self.garder_ce_qu_on_fait(&biblio);
-        self.biblio = Arc::new(biblio);
+        let avant = std::mem::replace(&mut self.biblio, Arc::new(biblio));
+        let biblio = self.biblio.clone();
+        // Un livrable vient d'arriver, et Calque était déjà là pour le voir.
+        let arrive = |sujet: &&Sujet| {
+            let dernier = |sujet: &Sujet| sujet.depots.first().map(|depot| depot.cle.clone());
+            avant.sujet(&sujet.cle).and_then(dernier) != dernier(sujet)
+        };
+        if connue.is_some()
+            && (biblio.sujets.iter().filter(arrive)).any(|sujet| self.est_nouveau(sujet, cx))
+        {
+            self.vouloir_l_accueil();
+        }
+        self.accueil.vignettes.trier(&biblio.sujets, cx);
         self.groupe_garde = None;
         if connue.is_none() {
             self.reprendre_les_brouillons();
         }
         self.fiches.clear();
         self.images.vider(Some(window), cx);
-        if self
-            .ouvert
-            .as_ref()
-            .is_none_or(|cle| self.biblio.sujet(cle).is_none())
-        {
-            self.ouvert = self
-                .biblio
-                .sujets
-                .iter()
-                .min_by_key(|sujet| sujet.etat())
-                .map(|sujet| sujet.cle.clone());
-            self.message = None;
+        if (self.ouvert.as_ref()).is_some_and(|cle| biblio.sujet(cle).is_none()) {
+            self.aller_a_l_accueil(cx);
         }
         self.deplier(cx);
         if std::mem::take(&mut self.a_jouer) {
@@ -775,8 +812,7 @@ impl Fenetre {
         self.mode_d_emploi = None;
         self.message = None;
         self.lieu = None;
-        let garde = self.ouvert.clone();
-        reglages::changer(cx, |reglages| reglages.sujet = garde);
+        self.accueil.d_ou = None;
         cx.notify();
     }
 
@@ -1322,7 +1358,8 @@ impl Fenetre {
         let contenu = match (self.mode_d_emploi, montre) {
             (Some(chapitre), _) => self.vue_mode_d_emploi(chapitre, cx),
             (None, Some(montre)) => self.vue(montre, window, cx),
-            (None, None) => self.accueil(biblio, cx),
+            (None, None) if biblio.sujets.is_empty() => self.rien_a_voir(biblio, cx),
+            (None, None) => self.vue_accueil(biblio, liste, window, cx),
         };
         div()
             .flex_1()
@@ -1331,7 +1368,7 @@ impl Fenetre {
             .flex()
             .flex_col()
             .bg(couleurs.surface)
-            .child(self.entete(montre, liste, note, cx))
+            .child(self.entete(biblio, montre, liste, note, cx))
             .children(self.proposition(biblio, cx))
             .child(contenu)
             .into_any_element()
@@ -1376,6 +1413,7 @@ impl Fenetre {
 
     fn entete(
         &self,
+        biblio: &Bibliotheque,
         montre: Option<&Montre>,
         liste: bool,
         note: bool,
@@ -1384,7 +1422,8 @@ impl Fenetre {
         let couleurs = cx.theme().colors;
         let nom = match (self.mode_d_emploi, montre) {
             (Some(_), _) => Some(SharedString::from("Mode d'emploi")),
-            (None, montre) => montre.map(|montre| montre.sujet.nom.clone().into()),
+            (None, Some(montre)) => Some(montre.sujet.nom.clone().into()),
+            (None, None) => (!biblio.sujets.is_empty()).then(|| "Accueil".into()),
         };
         let genres: Vec<Genre> = montre
             .iter()
@@ -1411,9 +1450,22 @@ impl Fenetre {
                 )
         });
         let bouton = match self.mode_d_emploi {
-            Some(chapitre) => Some(self.chapitres(chapitre, cx)),
-            None => vues,
+            Some(chapitre) => Some(self.chapitres(chapitre, cx).into_any_element()),
+            None => vues.map(IntoElement::into_any_element),
         };
+        // L'accueil est venu tout seul : ce qu'on regardait reste à un clic.
+        let d_ou = (self.mode_d_emploi.is_none() && montre.is_none())
+            .then(|| self.d_ou_l_on_vient(biblio))
+            .flatten();
+        let bouton = bouton.or_else(|| {
+            let (cle, nom) = d_ou?;
+            let revenir = Button::new("accueil.revenir", format!("Revenir à « {nom} »"))
+                .variant(ButtonVariant::Ghost)
+                .size(ControlSize::Small)
+                .icon(IconName::ArrowLeft)
+                .on_click(cx.listener(move |this, _, _, cx| this.ouvrir_sujet(&cle, cx)));
+            Some(revenir.into_any_element())
+        });
         let retour = self.mode_d_emploi.map(|_| {
             IconButton::new(
                 "mode-d-emploi.fermer",

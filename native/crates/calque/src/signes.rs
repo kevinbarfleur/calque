@@ -31,7 +31,7 @@ impl Teinte {
     /// Celles que prend un nom inconnu.
     const LIBRES: [Self; 8] = [Vert, Turquoise, Bleu, Violet, Rose, Rouge, Orange, Ambre];
 
-    fn couleur(self) -> Hsla {
+    pub fn couleur(self) -> Hsla {
         rgb(match self {
             Gris => 0x8d8d96,
             Vert => 0x56ae6c,

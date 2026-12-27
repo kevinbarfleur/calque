@@ -611,7 +611,7 @@ impl Fenetre {
 
     /// Le centre sans sujet : pas encore lu, ou rien dedans. C'est là qu'on apprend à un agent à s'en
     /// servir.
-    pub(super) fn accueil(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn rien_a_voir(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> AnyElement {
         if self.empreinte.is_none() {
             return self.dire("Lecture des livrables…", None, cx);
         }

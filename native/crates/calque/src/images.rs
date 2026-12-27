@@ -36,6 +36,13 @@ impl Tailles {
     pub fn vignette(&self, largeur: f32) -> &Arc<RenderImage> {
         self.pour(largeur / self.largeur.max(1) as f32)
     }
+
+    /// Rend la place qu'elle prend dans la carte graphique : plus personne ne la montre.
+    pub fn rendre(&self, cx: &mut App) {
+        for niveau in &self.niveaux {
+            cx.drop_image(niveau.clone(), None);
+        }
+    }
 }
 
 /// Le rang de la plus petite version encore assez grande.
@@ -153,7 +160,11 @@ fn decoder(chemin: &Path) -> Result<Tailles, String> {
     if image.width().max(image.height()) > PLUS_GRAND_COTE {
         image = image.thumbnail(PLUS_GRAND_COTE, PLUS_GRAND_COTE);
     }
-    let mut pixels = image.into_rgba8();
+    preparer(image.into_rgba8())
+}
+
+/// Prépare toutes les tailles d'une image déjà lue.
+pub fn preparer(mut pixels: image::RgbaImage) -> Result<Tailles, String> {
     let (largeur, hauteur) = pixels.dimensions();
     if largeur == 0 || hauteur == 0 {
         return Err("l'image est vide".to_string());

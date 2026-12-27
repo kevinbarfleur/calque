@@ -10,6 +10,7 @@ Un dépôt est un dossier : tes fichiers, et un `depot.json` qui les décrit. Ce
   "titre": "Les archers visent le plus faible",
   "change": "Les archers changent de cible quand la leur recule. Essayé sur 1 000 combats, pas encore avec trois soigneurs.",
   "a_regarder": ["Est-ce qu'on comprend pourquoi l'archer change de cible ?", "Le deuxième combat traîne-t-il ?"],
+  "image": "archers.png",
   "vues": [ { "vue": "fiche", "fichier": "regle.md" } ]
 }
 ```
@@ -22,6 +23,7 @@ Un dépôt est un dossier : tes fichiers, et un `depot.json` qui les décrit. Ce
 | `titre` | Cette livraison en quelques mots. |
 | `change` | Ce qui est nouveau, en une ou deux phrases. Ce qui est seulement proposé, ou pas essayé, se dit ici. |
 | `a_regarder` | Les questions auxquelles tu veux une réponse. Une ou deux ; quatre au plus. |
+| `image` | L'image qui représente cette livraison sur l'accueil de Calque : un fichier du dossier, en PNG, JPG ou WebP, plus large que haut, 1280 pixels de large si possible. Elle se voit en grand, sans texte à lire dedans. Sans elle, Calque prend une image de tes vues, ou de ta page. |
 | `vues` | Ce qu'il y a à voir. La première est celle qui s'ouvre. |
 | `date` | En temps universel, `2026-12-24T22:10:00Z`. Calque l'écrit pour toi si elle manque. |
 
