@@ -235,10 +235,17 @@ Start-Sleep 3; Photo 'ouvert-reduit'
 Verifier "il s'ouvre réduit" ($fenetre -and [Win]::Place($fenetre).G -lt -1000)
 Verifier 'sans passer devant' ($fenetre -and [Win]::GetForegroundWindow() -ne $fenetre) "devant : $devant, puis $([Win]::GetForegroundWindow())"
 if ($fenetre) {
-    [Win]::ShowWindow($fenetre, 9) | Out-Null; Start-Sleep 3; Photo 'rouvert'; Noms 'noms-rouvert.txt'
+    [Win]::ShowWindow($fenetre, 9) | Out-Null; Start-Sleep 3; Photo 'rouvert'
     $la = [Win]::Place($fenetre)
     Verifier 'elle le rouvre à sa place, à sa taille' (($la.G, $la.H, $la.D, $la.B -join ' ') -eq ($place.G, $place.H, $place.D, $place.B -join ' ')) "$($la.G),$($la.H) $($la.D),$($la.B), avant $($place.G),$($place.H) $($place.D),$($place.B)"
-    Verifier "sur l'accueil" ([bool](Trouver 'Dernières livraisons'))
+    # Un titre n'a pas de nom pour Windows. Mais seul l'accueil redit un livrable à droite de la liste.
+    $redit = Attendre {
+        $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $sujet
+        [System.Windows.Automation.AutomationElement]::FromHandle($fenetre).FindAll([System.Windows.Automation.TreeScope]::Descendants, $c) |
+            Where-Object { $_.Current.BoundingRectangle.X -gt $la.G + 300 } | Select-Object -First 1
+    } 10
+    Noms 'noms-rouvert.txt'
+    Verifier "sur l'accueil" ([bool]$redit)
 }
 if ($calque) { $calque.CloseMainWindow() | Out-Null; $calque.WaitForExit(8000) | Out-Null; if (-not $calque.HasExited) { $calque.Kill() } }
 $feuille = (Get-ChildItem "$range\*\calque\document.css" | Select-Object -Last 1).FullName
