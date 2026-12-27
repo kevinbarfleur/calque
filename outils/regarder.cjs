@@ -198,6 +198,7 @@ async function main() {
       }
     }
   }
+  console.log("À savoir : seul le premier écran de chaque page a été ouvert. Si un clic en ouvre d'autres, essaie-les toi-même.");
   await navigateur.close();
   process.exitCode = mauvais ? 1 : 0;
 }

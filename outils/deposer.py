@@ -71,6 +71,15 @@ def fichiers_de(dossier):
     )
 
 
+def raccourcis_perdus(dossier):
+    """Les raccourcis qui ne mènent pas à un fichier : ce qu'il y a derrière ne serait pas copié."""
+    return sorted(
+        chemin.relative_to(dossier).as_posix()
+        for chemin in dossier.rglob("*")
+        if chemin.is_symlink() and not chemin.is_file() and not any(part.startswith(".") for part in chemin.relative_to(dossier).parts)
+    )
+
+
 def dossier_du_style(dossier, page):
     """Où cette page cherche le style des documents, dans le dossier du dépôt. Rien si elle ne le demande pas."""
     demande = DEMANDE.search((dossier / page).read_text(encoding="utf-8", errors="replace"))
@@ -97,6 +106,8 @@ def verifier(dossier):
     for champ in ("sujet", "fil"):
         if not str(depot.get(champ, "")).strip():
             erreurs.append(f"depot.json ne dit pas « {champ} »")
+    for raccourci in raccourcis_perdus(dossier):
+        erreurs.append(f"« {raccourci} » est un raccourci, et ce qu'il montre ne serait pas copié : mets le vrai dossier à la place")
     if depot.get("date"):
         try:
             lire_date(depot["date"])
