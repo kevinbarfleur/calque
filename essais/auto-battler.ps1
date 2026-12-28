@@ -106,6 +106,11 @@ Verifier 'un dossier complet est déposé, et rangé dans la liste' ($dit -match
 Verifier 'le style des documents voyage avec lui' ([bool](Get-ChildItem "$range\*\calque\document.css"))
 Verifier 'il arrive dans la liste, dans son dossier' ([bool](Trouver 'Combat, 1 nouveau' 'ListItem' 10))
 Verifier "et l'accueil le met en avant" ([bool](Trouver "Ouvrir « $sujet »" 'Button')); Start-Sleep 2; Photo 'l-accueil'; Noms 'noms-accueil-livre.txt'
+# Un « Vu » de trop se reprend.
+Cliquer 'Vu' 'Button'
+Verifier 'vu, il quitte l''accueil' ([bool](Trouver 'Combat' 'ListItem') -and [bool](Trouver 'Annuler' 'Button')); Photo 'vu'
+Cliquer 'Annuler' 'Button'
+Verifier 'et il y revient' ([bool](Trouver 'Combat, 1 nouveau' 'ListItem') -and [bool](Trouver "Ouvrir « $sujet »" 'Button'))
 
 # --- L'agent amène Calque sur la page. Devant elle, il le propose seulement ; la fenêtre réduite, il y va
 $montrer = "$calque_sh`n`"`$CALQUE`" --montrer `"$sujet`" --vue page"
