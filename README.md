@@ -58,7 +58,9 @@ Le reste, l'agent le trouve dans [la skill](skill/SKILL.md), qui est dans `Calqu
 
 ## Fabriquer
 
-Pousser suffit : `.github/workflows/windows.yml` fabrique `Calque.exe` et son installeur, les essaie sur un vrai Windows, et garde les deux, avec une image de chaque étape, dans les fichiers du passage. Changer la skill refabrique le programme, puisqu'il la contient.
+Pousser ne lance rien : les minutes gratuites de GitHub sont comptées. Pour une version à installer, ouvrir [« Windows »](https://github.com/kevinbarfleur/calque/actions/workflows/windows.yml), puis « Run workflow ». Ce passage fabrique `Calque.exe` et son installeur, les essaie sur un vrai Windows, et garde les deux, avec une image de chaque étape, dans ses fichiers. Changer la skill refabrique le programme, puisqu'il la contient.
+
+Tous les jours, on fabrique et on essaie sous Linux, sans rien dépenser.
 
 Depuis Linux, avec `gcc-mingw-w64-x86-64` et la cible `x86_64-pc-windows-gnu` :
 
