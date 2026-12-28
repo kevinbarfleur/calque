@@ -9,6 +9,7 @@ use crate::bibliotheque::{Bibliotheque, Etat, Sujet, a_ouvrir};
 use crate::depot::Genre;
 use crate::paquet;
 use crate::rayons::est_les_archives;
+use crate::reglages;
 use crate::retours::{Avis, Retour};
 use crate::signes::{self, Signe, Teinte};
 use crate::systeme;
@@ -30,7 +31,9 @@ use ui::list_row::{RowMetrics, RowType};
 use ui::motion;
 use ui::theme::Colors;
 use ui::tokens::{glyph, radius, row, space, text};
-use ui::{ActiveTheme as _, Button, ButtonVariant, ControlSize, IconName, ListRow, Status};
+use ui::{
+    ActiveTheme as _, Button, ButtonVariant, ControlSize, IconButton, IconName, ListRow, Status,
+};
 
 /// La largeur de la page, marges comprises.
 const LARGEUR: Pixels = px(1140.);
@@ -54,6 +57,8 @@ pub(super) struct Accueil {
     attend: bool,
     /// Ce qu'on regardait quand l'accueil est venu tout seul.
     pub d_ou: Option<String>,
+    /// Ce qu'on vient de marquer comme vu, avec ce que les réglages en disaient : de quoi l'annuler.
+    pub juste_vus: Vec<(String, Option<String>)>,
 }
 
 /// Un livrable à regarder.
@@ -119,6 +124,7 @@ impl Fenetre {
     fn quitter_pour_l_accueil(&mut self, cx: &mut Context<Self>) {
         self.accueil.attend = false;
         self.accueil.survolee = None;
+        self.accueil.juste_vus.clear();
         // Déjà sur l'accueil, on garde le chemin du retour.
         if let Some(cle) = self.ouvert.take() {
             self.accueil.d_ou = Some(cle);
@@ -189,12 +195,43 @@ impl Fenetre {
         Vignette::EnCours
     }
 
-    fn marquer_comme_vus(&mut self, cles: &[String], cx: &mut Context<Self>) {
+    pub(super) fn marquer_comme_vus(&mut self, cles: &[String], cx: &mut Context<Self>) {
         let biblio = self.biblio.clone();
+        let vus = &reglages::lus(cx).vus;
+        self.accueil.juste_vus = (cles.iter())
+            .map(|cle| (cle.clone(), vus.get(cle).cloned()))
+            .collect();
         for sujet in cles.iter().filter_map(|cle| biblio.sujet(cle)) {
             self.retenir_ce_qu_on_voit(sujet, cx);
         }
         self.accueil.survolee = None;
+        cx.notify();
+    }
+
+    /// Le dernier « Vu » n'a pas eu lieu.
+    fn annuler_les_vus(&mut self, cx: &mut Context<Self>) {
+        let avant = std::mem::take(&mut self.accueil.juste_vus);
+        reglages::changer(cx, |reglages| {
+            for (cle, vu) in avant {
+                match vu {
+                    Some(vu) => reglages.vus.insert(cle, vu),
+                    None => reglages.vus.remove(&cle),
+                };
+            }
+        });
+        cx.notify();
+    }
+
+    /// Fait revenir un livrable sur l'accueil. S'il est ouvert, on y va aussi : resté sous les yeux, il
+    /// redeviendrait vu tout de suite.
+    pub(super) fn marquer_comme_non_vu(&mut self, cle: &str, cx: &mut Context<Self>) {
+        reglages::changer(cx, |reglages| reglages.marquer_non_vu(cle));
+        self.accueil.juste_vus.clear();
+        if self.ouvert.as_deref() == Some(cle) {
+            self.aller_a_l_accueil(cx);
+        }
+        // En haut de l'accueil, là où il revient.
+        (self.accueil.defilement).set_offset(Point::default());
         cx.notify();
     }
 
@@ -264,21 +301,30 @@ impl Fenetre {
                 if !autres.is_empty() {
                     page = page.child(self.fiches(autres, large, maintenant, window, cx));
                 }
-                let cles: Vec<String> =
-                    nouveaux.iter().map(|neuf| neuf.sujet.cle.clone()).collect();
-                if cles.len() > 1 {
-                    page = page.child(
-                        div().flex().pt(space::XL).child(
+            }
+        }
+        let cles: Vec<String> = nouveaux.iter().map(|neuf| neuf.sujet.cle.clone()).collect();
+        let annuler = self.de_quoi_annuler(biblio, cx);
+        if cles.len() > 1 || annuler.is_some() {
+            page = page.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(space::MD)
+                    .pt(space::XL)
+                    .when(cles.len() > 1, |ligne| {
+                        ligne.child(
                             Button::new("accueil.tout-vu", "Tout marquer comme vu")
                                 .variant(ButtonVariant::Ghost)
                                 .icon(IconName::CheckCheck)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.marquer_comme_vus(&cles, cx);
                                 })),
-                        ),
-                    );
-                }
-            }
+                        )
+                    })
+                    .children(annuler),
+            );
         }
         let cote_a_cote = large >= px(760.);
         let livraisons = self.livraisons(biblio, &archive, maintenant, cx);
@@ -312,6 +358,35 @@ impl Fenetre {
                     .child(page.child(deux)),
             )
             .into_any_element()
+    }
+
+    /// Après un « Vu », ce qui a quitté l'accueil et le bouton pour le rappeler.
+    fn de_quoi_annuler(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> Option<Div> {
+        let couleurs = cx.theme().colors;
+        let dit = match self.accueil.juste_vus.as_slice() {
+            [] => return None,
+            [(cle, _)] => format!("« {} » est marqué comme vu.", biblio.sujet(cle)?.nom),
+            plusieurs => format!("{} livrables sont marqués comme vus.", plusieurs.len()),
+        };
+        Some(
+            div()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap(space::MD)
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(couleurs.text_secondary)
+                        .child(dit),
+                )
+                .child(
+                    Button::new("accueil.annuler", "Annuler")
+                        .icon(IconName::RotateCcw)
+                        .on_click(cx.listener(|this, _, _, cx| this.annuler_les_vus(cx))),
+                ),
+        )
     }
 
     /// Ce qui attend, en une phrase ; à droite, la pile dessinée et ce qu'elle dit.
@@ -863,7 +938,22 @@ impl Fenetre {
         let couleurs = cx.theme().colors;
         let (signe, _) = self.signe_de(biblio, sujet);
         let cle = sujet.cle.clone();
-        ListRow::new(id, sujet.nom.clone())
+        let non_vu = (self.peut_redevenir_nouveau(sujet, cx)).then(|| {
+            let cle = cle.clone();
+            IconButton::new(
+                format!("{id}.non-vu"),
+                IconName::CircleDot,
+                format!("Marquer « {} » comme non vu", sujet.nom),
+            )
+            .size(ControlSize::Small)
+            .on_click(cx.listener(move |this, _, _, cx| this.marquer_comme_non_vu(&cle, cx)))
+        });
+        let ligne = ListRow::new(id, sujet.nom.clone());
+        let ligne = match non_vu {
+            Some(bouton) => ligne.actions(bouton),
+            None => ligne,
+        };
+        ligne
             .metrics(RowMetrics {
                 padding_left: space::MD,
                 padding_right: space::MD,

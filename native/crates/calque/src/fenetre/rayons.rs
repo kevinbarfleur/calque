@@ -619,7 +619,11 @@ impl Fenetre {
         let contenu = match vise {
             Vise::Sujet(cle) => (biblio.sujet(cle)).map(|sujet| {
                 let ou = biblio.rayon_de(sujet).map(cle_du_rayon);
-                (sujet.nom.clone(), menu_d_un_sujet(cle, ou, rayons, cx))
+                let mut entrees = menu_d_un_sujet(cle, ou, rayons, cx);
+                if let Some(vu) = self.vu_ou_pas(sujet, cx) {
+                    entrees.insert(0, MenuItem::section("vu", None, vec![vu.into()]));
+                }
+                (sujet.nom.clone(), entrees)
             }),
             Vise::Rayon(cle) => (rayons.iter().find(|rayon| rayon.cle() == *cle))
                 .map(|rayon| (rayon.nom.to_string(), menu_d_un_rayon(rayon, cx))),
@@ -628,6 +632,27 @@ impl Fenetre {
             Some((nom, entrees)) => (menu.trigger(par.clone())).content("liste.menu", nom, entrees),
             None => menu,
         }
+    }
+
+    /// Marquer un sujet comme vu, ou le faire revenir sur l'accueil. Rien pour ce qui est archivé.
+    fn vu_ou_pas(&self, sujet: &Sujet, cx: &mut Context<Self>) -> Option<Action> {
+        let (ici, cle) = (cx.weak_entity(), sujet.cle.clone());
+        if self.est_nouveau(sujet, cx) {
+            return Some(
+                Action::new("vu", "Marquer comme vu").on_select(move |_, cx| {
+                    let _ = ici.update(cx, |this, cx| {
+                        this.marquer_comme_vus(std::slice::from_ref(&cle), cx);
+                    });
+                }),
+            );
+        }
+        (self.peut_redevenir_nouveau(sujet, cx)).then(|| {
+            Action::new("non-vu", "Marquer comme non vu")
+                .subtitle("Il revient sur l'accueil.")
+                .on_select(move |_, cx| {
+                    let _ = ici.update(cx, |this, cx| this.marquer_comme_non_vu(&cle, cx));
+                })
+        })
     }
 
     /// Demande un nom, pour un nouveau dossier ou pour un dossier à renommer.
@@ -824,14 +849,16 @@ impl Fenetre {
         let Some(dernier) = sujet.depots.first() else {
             return false;
         };
-        if (self.biblio.rayon_de(sujet)).is_some_and(est_les_archives) {
-            return false;
-        }
-        let reglages = reglages::lus(cx);
-        match reglages.vus.get(&sujet.cle) {
-            Some(vu) => *vu != dernier.cle,
-            None => (reglages.vus_depuis).is_some_and(|depuis| dernier.date > depuis),
-        }
+        !self.est_archive(sujet) && !reglages::lus(cx).a_vu(&sujet.cle, &dernier.cle, dernier.date)
+    }
+
+    fn est_archive(&self, sujet: &Sujet) -> bool {
+        (self.biblio.rayon_de(sujet)).is_some_and(est_les_archives)
+    }
+
+    /// Il a été vu, et peut redevenir nouveau.
+    pub(super) fn peut_redevenir_nouveau(&self, sujet: &Sujet, cx: &Context<Self>) -> bool {
+        !sujet.depots.is_empty() && !self.est_archive(sujet) && !self.est_nouveau(sujet, cx)
     }
 
     /// Le dossier du sujet ouvert s'ouvre avec lui, sauf si on l'a replié à la main.
@@ -854,7 +881,7 @@ impl Fenetre {
             return;
         }
         reglages::changer(cx, |reglages| {
-            reglages.vus.insert(sujet.cle.clone(), dernier.cle.clone());
+            reglages.marquer_vu(&sujet.cle, &dernier.cle);
         });
     }
 }

@@ -813,6 +813,7 @@ impl Fenetre {
         self.message = None;
         self.lieu = None;
         self.accueil.d_ou = None;
+        self.accueil.juste_vus.clear();
         cx.notify();
     }
 

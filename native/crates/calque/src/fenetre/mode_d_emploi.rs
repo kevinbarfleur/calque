@@ -211,6 +211,10 @@ impl Fenetre {
                          tu es en train de t'en servir, il attend que tu aies fini.",
                     ))
                     .child(paragraphe(
+                        "Un livrable quitte l'accueil quand tu l'ouvres, ou d'un clic sur « Vu ». Pour l'y \
+                         remettre, fais un clic droit sur lui dans la liste, puis « Marquer comme non vu ».",
+                    ))
+                    .child(paragraphe(
                         "Chaque livraison est gardée. Pour chaque sorte de vue, Calque montre la plus \
                          récente ; les anciennes sont en bas à droite, sous « Versions ».",
                     )),

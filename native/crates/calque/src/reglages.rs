@@ -48,7 +48,7 @@ pub struct Reglages {
     pub avis: bool,
     /// Les dossiers de la liste ouverts (`true`) ou repliés à la main.
     pub rayons: BTreeMap<String, bool>,
-    /// Le dernier dépôt ouvert, par sujet.
+    /// Le dernier dépôt ouvert, par sujet. Vide pour un sujet remis en non vu.
     pub vus: BTreeMap<String, String>,
     /// Un sujet jamais ouvert est nouveau si son dernier dépôt est arrivé après ce moment.
     pub vus_depuis: Option<Timestamp>,
@@ -66,6 +66,25 @@ impl Default for Reglages {
             vus: BTreeMap::new(),
             vus_depuis: None,
         }
+    }
+}
+
+impl Reglages {
+    /// Ce dépôt, le dernier de son sujet, a déjà été vu.
+    pub fn a_vu(&self, sujet: &str, depot: &str, arrive: Timestamp) -> bool {
+        match self.vus.get(sujet) {
+            Some(vu) => vu == depot,
+            None => self.vus_depuis.is_none_or(|depuis| arrive <= depuis),
+        }
+    }
+
+    pub fn marquer_vu(&mut self, sujet: &str, depot: &str) {
+        self.vus.insert(sujet.to_string(), depot.to_string());
+    }
+
+    /// Le sujet redevient nouveau, quel que soit l'âge de son dernier dépôt.
+    pub fn marquer_non_vu(&mut self, sujet: &str) {
+        self.vus.insert(sujet.to_string(), String::new());
     }
 }
 
@@ -229,5 +248,27 @@ mod tests {
         assert!(lus.liste, "un réglage absent garde sa valeur de départ");
         std::fs::write(&fichier, "{").unwrap();
         assert_eq!(lire(&fichier), Reglages::default());
+    }
+
+    #[test]
+    fn un_sujet_remis_en_non_vu_le_reste_jusqu_a_ce_qu_on_le_rouvre() {
+        let jour = |jour: &str| -> Timestamp { format!("{jour}T12:00:00Z").parse().unwrap() };
+        let mut reglages = Reglages {
+            vus_depuis: Some(jour("2026-12-20")),
+            ..Reglages::default()
+        };
+        let (vieux, neuf) = (jour("2026-12-10"), jour("2026-12-25"));
+        assert!(reglages.a_vu("cabane", "un", vieux));
+        assert!(!reglages.a_vu("cabane", "un", neuf));
+        reglages.marquer_vu("cabane", "un");
+        assert!(reglages.a_vu("cabane", "un", neuf));
+        // Même un vieux livrable, d'avant le premier jour de Calque.
+        reglages.marquer_non_vu("cabane");
+        assert!(!reglages.a_vu("cabane", "un", vieux));
+        let relus: Reglages =
+            serde_json::from_str(&serde_json::to_string(&reglages).unwrap()).unwrap();
+        assert!(!relus.a_vu("cabane", "un", vieux));
+        reglages.marquer_vu("cabane", "un");
+        assert!(reglages.a_vu("cabane", "un", vieux));
     }
 }
