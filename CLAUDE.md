@@ -26,6 +26,7 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse 
 - Ne jamais ouvrir une fenêtre depuis un outil, ni celle de Calque, ni celle d'un niveau : elle passerait devant les siennes. On essaie sous Linux (`essais/wine/`), ou sur le Windows de GitHub.
 - `essais/windows.ps1`, `essais/auto-battler.ps1` et `essais/installeur.ps1` prennent la souris et le clavier. Ils refusent de tourner ailleurs que chez GitHub.
 - Ses icônes ouvrent le Calque installé dans `%LOCALAPPDATA%\Programs\Calque`. Une nouvelle version se pose à côté du dossier `livrables` : le Calque installé la propose, et se remplace lui-même.
+- Kévin ne veut rien payer à GitHub (28 décembre). Aucun essai n'y part tout seul : ne jamais remettre `push`, `pull_request` ou `schedule` dans `.github/workflows/`. On essaie d'abord sous Linux. Pour une version à installer, lui demander de lancer « Windows » : les agents n'en ont pas le droit.
 - Fabriquer passe par `native/build.ps1`, qui laisse de la place aux autres agents.
 
 ## Comment c'est monté

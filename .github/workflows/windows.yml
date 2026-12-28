@@ -2,19 +2,9 @@
 # Dans les fichiers de chaque passage : « Installeur », le seul fichier à donner ; « Calque », ce qu'il pose ; et
 # les images de chaque essai.
 name: Windows
+# Rien ne part tout seul : les minutes gratuites de GitHub sont communes à tous les dépôts, une machine Windows
+# en coûte le double, et on ne veut rien payer. Un passage se lance à la main, pour une version à installer.
 on:
-  push:
-    branches: [main, "claude/**"]
-    paths:
-      - native/**
-      - branding/**
-      - skill/**
-      - godot/**
-      - essais/**
-      - outils/**
-      - installeur/**
-      - docs/LISEZ-MOI.txt
-      - .github/workflows/windows.yml
   workflow_dispatch:
 
 permissions:
