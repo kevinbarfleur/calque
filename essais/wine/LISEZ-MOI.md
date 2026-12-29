@@ -6,7 +6,7 @@ Wine imite Windows sous Linux. De quoi voir une fenêtre en quelques secondes, a
 
 - Wine **12** ou plus récent, le paquet `winehq-devel` de WineHQ. Wine 9, celui d'Ubuntu, s'arrête au démarrage ; Wine 11 ouvre les niveaux, mais pas Calque.
 - `apt-get install xvfb openbox xdotool x11-utils imagemagick mesa-vulkan-drivers gcc-mingw-w64-x86-64`
-- Un `Calque.exe` : fabriqué ici (voir le [README](../../README.md)), ou pris dans un passage de GitHub.
+- Un `Calque.exe` : fabriqué ici (voir [DEVELOPING](../../docs/DEVELOPING.md)), ou pris dans un passage de GitHub.
 
 ## Ouvrir
 

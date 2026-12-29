@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 262" role="img" aria-label="Your agent delivers its work into Calque. You try it there and leave notes. Your agent reads them, and delivers the next version.">
+<style>
+  text { font-family: ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .card { fill: #fff; stroke: #d9dade; } .t { fill: #17181b; font-size: 17px; font-weight: 600; } .d { fill: #5d6068; font-size: 14px; }
+  .w { stroke: #8a8d96; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .l { fill: #5d6068; font-size: 13px; } .i { stroke: #17181b; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  @media (prefers-color-scheme: dark) { .card { fill: #1b1c20; stroke: #3a3c44; } .t { fill: #f1f1f3; } .d, .l { fill: #a5a8b1; } .w { stroke: #7d808a; } .i { stroke: #f1f1f3; } }
+</style>
+<rect class="card" x="8" y="24" width="244" height="132" rx="14"/>
+<rect class="card" x="328" y="24" width="244" height="132" rx="14"/>
+<rect class="card" x="648" y="24" width="244" height="132" rx="14"/>
+<g class="i"><path d="M32 52l6 6-6 6M43 64h9"/><path d="M362 46l13 6.500-13 6.500-13-6.500zM349 58.500l13 6.500 13-6.500" transform="translate(3 0)"/><path d="M672 47h20v14h-11l-5 5v-5h-4zM677 52h10M677 56h6"/></g>
+<text class="t" x="62" y="65">Your agent works</text><text class="t" x="390" y="65">Calque shows it</text><text class="t" x="704" y="65">You try and answer</text>
+<text class="d" x="32" y="98">A build, a map, a report,</text><text class="d" x="32" y="119">a sound: it puts the files in</text><text class="d" x="32" y="140">a folder and runs a command.</text>
+<text class="d" x="352" y="98">On the home screen, with</text><text class="d" x="352" y="119">what changed and what it</text><text class="d" x="352" y="140">needs you to decide.</text>
+<text class="d" x="672" y="98">You play, read, listen, and</text><text class="d" x="672" y="119">leave notes on the exact</text><text class="d" x="672" y="140">spot. They save themselves.</text>
+<g class="w"><path d="M262 90h54M309 84l7 6-7 6"/><path d="M582 90h54M629 84l7 6-7 6"/><path d="M770 166v32a14 14 0 0 1-14 14H144a14 14 0 0 1-14-14v-32M124 173l6-7 6 7"/></g>
+<text class="l" x="450" y="236" text-anchor="middle">“I left you notes.” It reads them, and delivers the next version of the same subject.</text>
+</svg>

@@ -1,6 +1,6 @@
 # Travailler sur Calque
 
-L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse ses notes. Commencer par [README.md](README.md). Ce que lit quelqu'un qui se sert de Calque est en anglais : la fenêtre, les réponses des commandes, l'installeur, `skill/`, `README.md`, `docs/README.txt`, et les phrases que `calque.gd` écrit à l'écran. Le reste est en français simple : ce fichier, `docs/DEPOSER.md`, les commentaires du code, les commits. `native/crates/ui` et `native/crates/live`, venus de Hideout, sont en anglais. Les noms des fichiers, des commandes, des champs et des sortes de vues ne se traduisent pas : des dépôts et des agents s'en servent déjà.
+L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse ses notes. Commencer par [README.md](README.md), écrit pour quelqu'un qui découvre Calque, puis [docs/DEVELOPING.md](docs/DEVELOPING.md) : ce qu'il y a où, et comment fabriquer. Ce que lit quelqu'un qui se sert de Calque est en anglais : la fenêtre, les réponses des commandes, l'installeur, `skill/`, `README.md`, `docs/DEVELOPING.md`, `docs/README.txt`, et les phrases que `calque.gd` écrit à l'écran. Le reste est en français simple : ce fichier, `docs/DEPOSER.md`, les commentaires du code, les commits. `native/crates/ui` et `native/crates/live`, venus de Hideout, sont en anglais. Les noms des fichiers, des commandes, des champs et des sortes de vues ne se traduisent pas : des dépôts et des agents s'en servent déjà.
 
 ## Ce que Kévin en veut, dans ses mots (24 décembre 2026)
 

@@ -360,11 +360,7 @@ impl Fenetre {
         if let (Some(sujet), Some(vue)) = (&ouvert, demandes.vue) {
             genres.insert(sujet.clone(), vue);
         }
-        let champ = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(4, 14)
-                .placeholder("What works, what doesn't…")
-        });
+        let champ = cx.new(|cx| TextareaState::new(window, cx).auto_grow(4, 14));
         let champ_du_bloc = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10));
         cx.subscribe(&champ_du_bloc, |this, _, evenement: &InputEvent, cx| {
             if matches!(evenement, InputEvent::Change) {
