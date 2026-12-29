@@ -74,10 +74,10 @@ $calque_sh = (Exemple 'SKILL.md' 'bash').Split("`n")[0]
 
 # --- Il exporte le jeu, puis l'essaie sans fenêtre, comme jeu.md le dit
 Copy-Item -Force "$projet\.claude\skills\calque\calque.gd" $projet
-$livraison = "$env:TEMP\livraison"
+$livraison = "$env:TEMP\delivery"
 $godot_sh = "godot() { '$Godot/Godot_v4.8-stable_win64_console.exe' `"`$@`" 2>&1; }`n".Replace('\', '/')
 $debut = Get-Date
-$dit = En-Bash ($godot_sh + (Exemple 'jeu.md' 'bash').Replace('Windows Desktop', 'Windows'))
+$dit = En-Bash ($godot_sh + (Exemple 'jeu.md' 'bash').Replace('Windows Desktop', 'Windows').Replace('MyGame', 'MonJeu'))
 $exporte = (Test-Path "$livraison\jeu\MonJeu.exe") -and (Test-Path "$livraison\jeu\MonJeu.pck")
 Verifier "l'export de la skill marche" $exporte ("en {0:0} s{1}" -f ((Get-Date) - $debut).TotalSeconds, $(if (-not $exporte) { "`n$dit" }))
 $dit = En-Bash ($godot_sh + (Exemple 'jeu.md' 'bash' 1))
@@ -96,7 +96,7 @@ $json = [IO.File]::ReadAllText("$livraison\depot.json").Replace('["--"', "[$pilo
 $sujet = "Un auto-battler d'essai"
 $cle = 'un-auto-battler-d-essai'
 $range = "$livrables\$cle"
-$deposer = "$calque_sh`n`"`$CALQUE`" --deposer `"`$TEMP/livraison`"; echo `"code `$?`""
+$deposer = "$calque_sh`n`"`$CALQUE`" --deposer `"`$TEMP/delivery`"; echo `"code `$?`""
 Ecrire "$livraison\depot.json" $json.Replace('jeu/MonJeu.exe', 'jeu/Oubli.exe')
 $dit = En-Bash $deposer
 Verifier 'un dossier incomplet est refusé' ($dit -match 'To fix:' -and $dit -match '“jeu/Oubli\.exe” does not exist' -and $dit -match 'code 1$' -and -not (Test-Path $range)) "`n$dit"
@@ -222,9 +222,10 @@ if (Trouver 'Le chantier' 'ListItem' 10) {
 Copy-Item -Recurse "$projet\.claude\skills\calque\document" "$livraison\calque"
 $dit = En-Bash (Exemple 'depot.md' 'bash').Replace('index.html', 'equilibrage.html') $livraison
 $fonds = @{ clair = 'ffffffff'; sombre = 'ff131316' }
+$nom = @{ clair = 'light'; sombre = 'dark' }
 foreach ($ton in 'clair', 'sombre') {
     foreach ($large in 852, 1280) {
-        $photo = "$livraison\.vue-$ton-$large.png"
+        $photo = "$livraison\.view-$($nom[$ton])-$large.png"
         $image = if (Test-Path $photo) { [System.Drawing.Bitmap]::FromFile($photo) }
         # Le bord gauche de la page, à côté de tout le reste, ne montre que son fond.
         $bord = if ($image) { $image.GetPixel(4, 700).Name }
