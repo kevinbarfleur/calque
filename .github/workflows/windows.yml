@@ -2,10 +2,14 @@
 # Dans les fichiers de chaque passage : « Installeur », le seul fichier à donner ; « Calque », ce qu'il pose ; et
 # les images de chaque essai. Lancé sur main, et si tout passe, l'installeur va sur la page de téléchargement.
 name: Windows
-# Rien ne part tout seul : un passage se lance à la main, pour une version à installer. Ces machines sont
-# gratuites tant que le dépôt est public ; s'il devenait privé, elles compteraient dans les minutes du compte.
+# Un passage part seul quand une pull request qui change Calque est fusionnée, et seulement là : jamais à chaque
+# envoi d'une branche. Ces machines sont gratuites parce que le dépôt est public ; s'il devenait privé, plus rien
+# ne partirait (« if » de « fabriquer », dont tout le reste dépend).
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['native/**', 'installeur/**', 'branding/**', 'skill/**', 'godot/**', 'essais/**', 'outils/licences.py', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
@@ -16,6 +20,7 @@ concurrency:
 
 jobs:
   fabriquer:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

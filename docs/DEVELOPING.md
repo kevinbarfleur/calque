@@ -29,7 +29,7 @@ The code, its comments and its names are in French. What the application says is
 
 ## Building
 
-Pushing starts nothing. For a version to install, open [“Windows”](https://github.com/kevinbarfleur/calque/actions/workflows/windows.yml), then “Run workflow”. This run builds `Calque.exe` and its installer, and tries them on a real Windows, with an image of each step in its files. On `main`, if everything passes, it then puts the installer on the [releases page](https://github.com/kevinbarfleur/calque/releases), under the number written in `native/Cargo.toml`. Changing the skill rebuilds the program, since the program contains it.
+Merging a change of Calque into `main` starts [“Windows”](https://github.com/kevinbarfleur/calque/actions/workflows/windows.yml) by itself; pushing a branch starts nothing, and “Run workflow” starts it by hand. This run builds `Calque.exe` and its installer, and tries them on a real Windows, with an image of each step in its files. On `main`, if everything passes, it then puts the installer on the [releases page](https://github.com/kevinbarfleur/calque/releases), under the number written in `native/Cargo.toml`. Changing the skill rebuilds the program, since the program contains it.
 
 From Linux, with `gcc-mingw-w64-x86-64` and the `x86_64-pc-windows-gnu` target:
 
