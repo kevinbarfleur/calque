@@ -27,6 +27,8 @@ import zipfile
 LIVRABLES = pathlib.Path(os.environ.get("CALQUE_LIVRABLES", "/mnt/project-files/calque/livrables"))
 # Les paquets prêts à partir, à côté des livrables.
 ENVOIS = LIVRABLES.with_name("envois")
+# La page qui ouvre Calque, la même que dans native/crates/calque/src/programme.rs.
+PAGE = "https://kevinbarfleur.github.io/calque/"
 SUR_LE_PC = "C:\\Users\\kbarf\\Documents\\GitHub\\calque\\livrables"
 VUES = ("jouer", "carte", "dessins", "fiche", "page", "film", "musique", "programme")
 IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
@@ -127,6 +129,9 @@ def verifier(dossier):
         remarques.append("« dossier » manque : ce nouveau sujet arrivera en dehors des dossiers de la liste. "
                          "Ceux du projet sont dans DEPOSER.md")
 
+    if not erreurs:
+        comparer(depot, erreurs, remarques)
+
     presents = set(fichiers_de(dossier))
     cites = {"depot.json"}
 
@@ -196,6 +201,42 @@ def verifier(dossier):
         if inutiles:
             remarques.append(f"{len(inutiles)} fichiers ne servent à aucune vue, dont « {inutiles[0]} »")
     return depot, erreurs, remarques
+
+
+def comparer(depot, erreurs, remarques):
+    """Ce que Kévin a déjà : ce que la livraison remplace, et ce qu'il y a dans le même dossier."""
+    sujets = {}
+    for ici in sorted(LIVRABLES.glob("*/")):
+        depots = sorted((json.loads(f.read_text(encoding="utf-8")) for f in ici.glob("*/depot.json")), key=lambda d: d["date"])
+        if depots:
+            sujets[ici.name] = depots
+    remplace = depot.get("remplace", [])
+    remplace = [remplace] if isinstance(remplace, str) else remplace
+    if not (isinstance(remplace, list) and all(isinstance(nom, str) for nom in remplace)):
+        erreurs.append("« remplace » : une liste de noms de sujets")
+        return
+    ici = cle(depot["sujet"])
+    for nom in remplace:
+        if cle(nom) == ici:
+            erreurs.append(f"« remplace » : « {nom} » est le sujet de cette livraison, elle remplace déjà ses vues")
+        elif cle(nom) not in sujets:
+            erreurs.append(f"« remplace » : « {nom} » n'est pas un sujet déjà déposé")
+
+    def rayon(depots):
+        return next((d["dossier"] for d in reversed(depots) if d.get("dossier")), "")
+    ou = depot.get("dossier") or rayon(sujets.get(ici, []))
+    # Un sujet qu'une livraison plus récente remplace est déjà dans les archives.
+    partis = {cle(nom) for nom in remplace}
+    for autres in sujets.values():
+        for d in autres:
+            vises = d.get("remplace", [])
+            partis |= {c for c in map(cle, [vises] if isinstance(vises, str) else vises)
+                       if c in sujets and sujets[c][-1]["date"] < d["date"]}
+    voisins = [f"\n  - {d[-1]['sujet']} ({d[-1]['date'][:10]}) : {d[-1].get('titre', '')}" for c, d in sujets.items()
+               if ou and c != ici and c not in partis and cle(rayon(d)) == cle(ou)]
+    if voisins:
+        remarques.append(f"dans « {ou} », Kévin a aussi ceci. Ce que ton travail rend périmé se nomme dans « remplace », "
+                         f"et part dans les archives :{''.join(voisins)}")
 
 
 def deja_deposes(depot, dossier):
@@ -299,10 +340,6 @@ def deposer(dossier):
     cible, rang = sujet / nom, 2
     while cible.exists():
         cible, rang = sujet / f"{nom}-{rang}", rang + 1
-    fils = LIVRABLES / "fils.json"
-    if not fils.is_file() or depot["fil"] not in json.loads(fils.read_text(encoding="utf-8")):
-        print(f"À savoir : le fil « {depot['fil']} » n'est pas dans fils.json. Dis-le à Tools.")
-
     copier([nom for nom in fichiers_de(dossier) if nom != "depot.json"], dossier, cible)
     # Le style des documents voyage avec eux : ils se lisent pareil hors de Calque.
     for ou in {dossier_du_style(dossier, page) for page in pages(depot)} - {None}:
@@ -314,6 +351,7 @@ def deposer(dossier):
     print(f"Déposé : {cible}")
     print(f"{len(fichiers_de(cible))} fichiers, {octets / 1e6:.1f} Mo.")
     print("Préviens le fil Tools avec ce chemin : il le copie sur l'ordinateur de Kévin.")
+    print(f"Le lien qui l'ouvre dans Calque, à donner à Kévin une fois copié : {PAGE}#{cle(depot['sujet'])}/{depot['vues'][0]['vue']}")
 
 
 def emballer(depot):
@@ -350,8 +388,7 @@ def emballer(depot):
 def reste():
     """Les dépôts pas encore copiés, en envois prêts à faire."""
     envois, total = [[]], 0
-    fils = LIVRABLES / "fils.json"
-    a_envoyer = [(fils, fils.name)] if fils.is_file() else []
+    a_envoyer = []
     for fichier in sorted(LIVRABLES.glob("*/*/depot.json")):
         if not (fichier.parent / MARQUE).exists():
             a_envoyer += [(c, c.relative_to(ENVOIS).as_posix()) for c in emballer(fichier.parent)]

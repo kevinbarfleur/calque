@@ -37,29 +37,31 @@ function Le-Calque($sauf = 0) { Attendre { Get-Process Calque -ErrorAction Silen
 # --- Elle choisit un dossier, et l'installe
 Dire ("l'installeur pèse {0:0.0} Mo" -f ((Get-Item $Installeur).Length / 1MB))
 Ouvrir-L-Installeur; Photo 'dossier'; Noms 'noms-dossier.txt'
-Cliquer-A ([Win]::Place($fenetre).G + 200) ((Trouver 'Mettre aussi un raccourci sur le Bureau').Y - 40)
+Cliquer-A ([Win]::Place($fenetre).G + 200) ((Trouver 'Also put a shortcut on the Desktop').Y - 40)
 [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait($dossier); Start-Sleep 1; Photo 'dossier-choisi'
-Cliquer 'Installer'
-Verifier "il s'installe" ([bool](Trouver 'Terminer' '' 60)); Start-Sleep 1; Photo 'fini'; Noms 'noms-fini.txt'
+Cliquer 'Install'
+Verifier "il s'installe" ([bool](Trouver 'Finish' '' 60)); Start-Sleep 1; Photo 'fini'; Noms 'noms-fini.txt'
 Verifier 'dans le dossier choisi' (Test-Path $programme) $programme
 Verifier 'il écrit où il est' ((Get-Content "$profil\programme.txt" -Raw -Encoding UTF8) -ceq $programme)
+$suivre = (Get-ItemProperty 'HKCU:\Software\Classes\calque\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+Verifier 'un lien calque:// ouvrira ce programme' ($suivre -eq "`"$programme`" --ouvrir `"%1`"") $suivre
 Verifier 'ses deux raccourcis sont là' (@($raccourcis | Where-Object { Test-Path $_ }).Count -eq 2)
 $connue = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'Calque'
-Verifier 'Windows la compte parmi ses applications' ((Split-Path -Leaf $Installeur) -eq "Installer-Calque-$($connue.DisplayVersion).exe") "version $($connue.DisplayVersion)"
-Cliquer 'Terminer'
+Verifier 'Windows la compte parmi ses applications' ((Split-Path -Leaf $Installeur) -eq "Calque-Setup-$($connue.DisplayVersion).exe") "version $($connue.DisplayVersion)"
+Cliquer 'Finish'
 $calque = Le-Calque
 Verifier "Terminer ouvre Calque" ([bool]$calque)
 if (-not $calque) { Photo 'sans-calque'; exit 1 }
 $fenetre = LaFenetre $calque.Id
-Verifier 'sur le message à donner à son agent' ([bool](Trouver 'Copier le message')); Start-Sleep 2; Photo 'calque'
+Verifier 'sur le message à donner à son agent' ([bool](Trouver 'Copy the message')); Start-Sleep 2; Photo 'calque'
 
 # --- Une nouvelle version arrive pendant qu'il est ouvert
 Ouvrir-L-Installeur; Photo 'nouvelle-version'; Noms 'noms-nouvelle.txt'
-if (Trouver 'Installer' '' 1) { Cliquer 'Installer' }
-Verifier 'la nouvelle version se pose' ([bool](Trouver 'Terminer' '' 60)); Start-Sleep 1; Photo 'nouvelle-finie'
+if (Trouver 'Install' '' 1) { Cliquer 'Install' }
+Verifier 'la nouvelle version se pose' ([bool](Trouver 'Finish' '' 60)); Start-Sleep 1; Photo 'nouvelle-finie'
 Verifier 'après avoir fermé Calque' ($calque.WaitForExit(2000))
 Verifier "sans laisser l'ancien" ((Test-Path $programme) -and -not (Test-Path "$dossier\Calque-avant.exe")) ((Get-ChildItem $dossier).Name -join ', ')
-Cliquer 'Terminer'
+Cliquer 'Finish'
 $calque = Le-Calque $calque.Id
 Verifier 'et Calque revient' ([bool]$calque)
 
@@ -73,12 +75,13 @@ $calque = Start-Process $programme -PassThru
 $fenetre = Attendre { LaFenetre $calque.Id } 30; Start-Sleep 2
 $garde = @(Get-ChildItem -Recurse -File $profil | Where-Object Name -ne 'programme.txt').Count
 $enlever = Start-Process "$dossier\unins000.exe" -PassThru
-$fenetre = Attendre { (Get-Process | Where-Object MainWindowTitle -eq 'Enlever Calque' | Select-Object -First 1).MainWindowHandle } 20
+$fenetre = Attendre { (Get-Process | Where-Object MainWindowTitle -eq 'Remove Calque' | Select-Object -First 1).MainWindowHandle } 20
 Start-Sleep 1; Photo 'enlever'
-Cliquer 'Oui'; Start-Sleep 4; Photo 'enleve'
-$fenetre = Attendre { (Get-Process | Where-Object MainWindowTitle -eq 'Enlever Calque' | Select-Object -First 1).MainWindowHandle } 20
+Cliquer 'Yes'; Start-Sleep 4; Photo 'enleve'
+$fenetre = Attendre { (Get-Process | Where-Object MainWindowTitle -eq 'Remove Calque' | Select-Object -First 1).MainWindowHandle } 20
 Cliquer 'OK'; Start-Sleep 2
 Verifier "enlevé, il ne reste rien du programme" (-not (Test-Path $dossier) -and -not (Test-Path "$profil\programme.txt") -and -not ($raccourcis | Where-Object { Test-Path $_ }) -and $calque.HasExited) $(if (Test-Path $dossier) { (Get-ChildItem $dossier).Name -join ', ' })
+Verifier "ni du lien" (-not (Test-Path 'HKCU:\Software\Classes\calque'))
 Verifier 'et ses réglages sont gardés' (@(Get-ChildItem -Recurse -File $profil).Count -ge $garde) "$garde fichiers"
 
 Dire $(if ($rates) { "$rates essais ratés" } else { 'tout est bon' })

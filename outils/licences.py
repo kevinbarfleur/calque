@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Écrit les licences de ce que Calque.exe contient et que nous n'avons pas écrit.
 
-    python3 outils/licences.py LICENCES.txt
+    python3 outils/licences.py LICENSES.txt
 
 Elles accompagnent le programme quand on le donne à quelqu'un. À lancer après une fabrication : les textes
 sont lus dans les paquets que cargo a téléchargés.
@@ -35,8 +35,8 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 # Ce qui entre dans le programme sans passer par cargo.
 A_PART = [
-    ("Geist et Geist Mono, les polices", "OFL-1.1", "native/crates/ui/assets/fonts/OFL.txt"),
-    ("WebView2Loader, de Microsoft", "BSD-3-Clause", "native/webview2/LICENSE.txt"),
+    ("Geist and Geist Mono, the fonts", "OFL-1.1", "native/crates/ui/assets/fonts/OFL.txt"),
+    ("WebView2Loader, by Microsoft", "BSD-3-Clause", "native/webview2/LICENSE.txt"),
 ]
 
 
@@ -100,7 +100,7 @@ if __name__ == "__main__":
     corps, qui = {}, defaultdict(dict)
     entrees = [(f"{p['name']} {p['version']}", textes(p)) for p in TOUS]
     entrees += [(nom, [(DEPOT / fichier).read_text(encoding="utf-8")]) for nom, _, fichier in A_PART]
-    entrees += [("La bibliothèque standard de Rust", ["Copyright (c) The Rust Project Contributors\n\n" + MIT])]
+    entrees += [("The Rust standard library", ["Copyright (c) The Rust Project Contributors\n\n" + MIT])]
     for nom, lus in entrees:
         for texte in lus:
             droits, reste = separer(texte)
@@ -109,10 +109,10 @@ if __name__ == "__main__":
             qui[cle].setdefault(nom, [])
             qui[cle][nom] += [ligne for ligne in droits if ligne not in qui[cle][nom]]
     trait = "=" * 100
-    dit = ["LICENCES", "", "Calque.exe contient du code, des icônes et des polices écrits par d'autres. Voici la liste,",
-           "puis chaque licence avec les noms de ceux qui les ont écrits.", "", trait, ""]
-    dit += [f"{nom} : {licence}" for nom, licence, _ in A_PART] + ["La bibliothèque standard de Rust : MIT OR Apache-2.0"]
-    dit += [f"{p['name']} {p['version']} : {p['license'] or 'voir son texte'}, {p['repository'] or 'https://crates.io/crates/' + p['name']}" for p in TOUS]
+    dit = ["LICENSES", "", "Calque.exe contains code, icons and fonts written by others. Here is the list,",
+           "then each licence, with the names of those who wrote them.", "", trait, ""]
+    dit += [f"{nom}: {licence}" for nom, licence, _ in A_PART] + ["The Rust standard library: MIT OR Apache-2.0"]
+    dit += [f"{p['name']} {p['version']}: {p['license'] or 'see its text'}, {p['repository'] or 'https://crates.io/crates/' + p['name']}" for p in TOUS]
     for cle, noms in sorted(qui.items(), key=lambda entree: -len(entree[1])):
         dit += ["", trait, ""]
         for nom, droits in noms.items():

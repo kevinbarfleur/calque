@@ -39,6 +39,12 @@ Kévin lit le `change` du dernier dépôt, pas ceux d'avant. S'il n'a pas regard
 
 **L'accueil.** Kévin l'a demandé le 27 décembre : son Calque est réduit la plupart du temps, et « quand il la réouvre, il est sur l'accueil et il voit tout de suite » ce qu'il y a à regarder. Ta livraison y apparaît avec une image, son `titre`, son `change` et le nombre de tes questions. Choisis l'image avec `image` : une belle vue, plus large que haute, qui dit de quoi il s'agit. Sans elle, Calque prend une image de tes vues ou de ta page.
 
+**Le lien.** Quand tu l'invites à lire, essayer ou répondre, donne-lui le lien que `deposer.py` écrit, pas une page Claude : il l'a demandé le 29 décembre, car ce qu'il répond dans une page Claude n'arrive pas dans Calque. Un clic ouvre Calque au bon livrable. Il faut que le dépôt soit déjà copié sur son ordinateur ; sinon, Calque dit qu'il va arriver.
+
+**La langue.** À partir de la 1.3, la fenêtre de Calque est en anglais. Tes livraisons, elles, restent en français, la langue dans laquelle il te parle : titres, textes, documents. Mets `lang="fr"` dans `<html>` : les mots que le style des documents ajoute lui-même suivent cette langue.
+
+**La sorte.** Calque montre d'un petit signe si ta livraison est un jeu, une question, un document, un film, un son ou des images. Il le trouve tout seul, d'après tes vues : tu n'as rien à écrire. Un jeu passe en premier dans son dossier.
+
 ## Les sujets
 
 Un sujet est ce que Kévin choisit dans la liste : un lieu, un film, une musique, une interface. Plusieurs fils déposent dans le même sujet, sous le même nom (« Aubépine »). Calque réunit leurs vues derrière un bouton : World apporte la carte, les dessins et la fiche, Levels apporte le niveau.
@@ -62,7 +68,11 @@ Kévin a demandé des dossiers le 26 décembre : la liste devenait « le bordel 
 | `Cinématiques` | L'ouverture, les scènes, les films |
 | `Outils` | Calque et ce qui l'entoure |
 
-Le sujet s'y range en arrivant. S'il est déjà dans un dossier, il y reste : c'est peut-être Kévin qui l'y a mis. Il en manque un ? Demande à Tools. Un sujet qui a fini de servir va dans « Archives » : dis-le à Tools, qui l'y met. Rien ne s'efface, et une nouvelle livraison l'en ressort toute seule.
+Le sujet s'y range en arrivant. S'il est déjà dans un dossier, il y reste : c'est peut-être Kévin qui l'y a mis. Il en manque un ? Demande à Tools.
+
+**Dis ce que tu remplaces.** Kévin, le 28 décembre : « On se retrouve avec […] un mélange de pages de présentations qui sont toujours d'actualité, mélangées avec des présentations qui sont plus d'actualité. » Quand ta livraison rend un autre sujet périmé, nomme-le dans `depot.json` : `"remplace": ["Le vieil essai"]`. Il part dans « Archives ». `deposer.py --verifier` te donne ce qu'il y a déjà dans le même dossier. Une nouvelle version du même sujet n'en a pas besoin. Rien ne s'efface, et une nouvelle livraison ressort un sujet des archives toute seule.
+
+L'ensemble de la liste se passe en revue avec `--revue`, comme `skill/SKILL.md` l'explique à « L'agent maître ». Dans ce projet, c'est Tools qui la lance, puisque lui seul atteint l'ordinateur de Kévin. Il te demandera peut-être si ton sujet est encore vrai.
 
 ## Un niveau
 
@@ -104,11 +114,11 @@ Le programme l'ouvre aux deux largeurs, en clair et en sombre, dit ce qui manque
 
 ## Lire ses notes
 
-Dans Calque, Kévin écrit une note à côté de ce qu'il regarde, avec des photos s'il veut, ou dit « C'est bon ». Elle s'enregistre toute seule et reste accrochée à cette vue. **Rien ne vous est envoyé** : il vient vous dire de les lire, quand il a fini.
+Dans Calque, Kévin écrit une note à côté de ce qu'il regarde, avec des photos s'il veut, ou dit « C'est bon » (« All good » depuis la 1.3). Elle s'enregistre toute seule et reste accrochée à cette vue. **Rien ne vous est envoyé** : il vient vous dire de les lire, quand il a fini.
 
 Elles sont sur son ordinateur, dans son dossier `Documents\GitHub\calque`, sous `livrables\<sujet>\retours\<date>\`. Prends-les avec `device_list_dir`, puis `device_stage_files`. Si ce dossier ne t'est pas encore ouvert, demande-le une fois avec `device_request_folder_access`, en lecture seule. Tu n'y arrives pas ? Demande-les à Tools.
 
-- `retour.json` : la vue et le dépôt dont il parle, son texte (`texte`), ce qu'il a répondu dans ta page, chaque question avec sa réponse mot pour mot (`reponses`), et `"avis": "bon"` s'il a dit que c'est bon. Chaque ligne garde l'endroit du niveau, le dessin ou le moment du film qu'il regardait en l'écrivant.
+- `retour.json` : la vue et le dépôt dont il parle, son texte (`texte`), ce qu'il a répondu dans ta page, chaque question avec sa réponse mot pour mot (`reponses`), ce qu'il a écrit sur un bloc de ta page, avec les premiers mots de ce bloc (`blocs`, depuis la 1.3), et `"avis": "bon"` s'il a dit que c'est bon. Chaque ligne garde l'endroit du niveau, le dessin ou le moment du film qu'il regardait en l'écrivant.
 - Ses photos, à côté. Regarde-les avant de répondre.
 - `niveau.txt` : ce que le niveau a écrit pendant sa visite, erreurs comprises.
 

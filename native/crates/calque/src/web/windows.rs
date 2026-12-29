@@ -7,7 +7,7 @@
 //! `WebView2Loader.dll`, voyage avec Calque (`native/webview2`). Il est écrit à côté des réglages au
 //! premier besoin, pour que Calque reste un seul fichier.
 
-use super::{Chez, Etat, Evenement, Ordre, Raccourci, Teintes};
+use super::{Chez, Dit, Etat, Evenement, Ordre, Raccourci, Teintes};
 use live::ScreenRect;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -42,6 +42,8 @@ use windows::core::{BOOL, HRESULT, HSTRING, Interface as _, PCWSTR, PWSTR, Resul
 
 /// Le programme qui trouve le moteur de Windows. Sa licence est à côté de lui.
 const CHARGEUR: &[u8] = include_bytes!("../../../../webview2/WebView2Loader.dll");
+/// Les notes sur les blocs, ajoutées à chaque page.
+const ANNOTER: &str = include_str!("annoter.js");
 /// Réveille le fil : des ordres l'attendent.
 const DES_ORDRES: u32 = WM_APP + 1;
 
@@ -56,7 +58,7 @@ type EtatPartage = Arc<Mutex<Etat>>;
 
 fn noter(etat: &EtatPartage, nouveau: Etat) {
     if let Etat::Rate(raison) | Etat::Absent(raison) = &nouveau {
-        log::error!("page : {raison}");
+        log::error!("page: {raison}");
     }
     let mut etat = etat.lock().unwrap_or_else(PoisonError::into_inner);
     // Sans moteur, aucune page ne réussira.
@@ -298,7 +300,7 @@ unsafe fn creer_le_moteur(ici: &Rc<Hote>, profil: &Path, debut: std::time::Insta
                         });
                         match fini {
                             Ok(()) => log::info!(
-                                "moteur de pages prêt en {} ms",
+                                "page engine ready in {} ms",
                                 debut.elapsed().as_millis()
                             ),
                             Err(erreur) => noter(&encore.etat, Etat::Absent(dire(&erreur))),
@@ -337,6 +339,7 @@ impl Hote {
             reglages.SetIsStatusBarEnabled(false)?;
             reglages.SetAreHostObjectsAllowed(false)?;
             reglages.SetIsWebMessageEnabled(true)?;
+            vue.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(ANNOTER), None)?;
             let mut jeton = 0;
 
             let ici = self.clone();
@@ -364,6 +367,10 @@ impl Hote {
                         if let Some(parole) =
                             chez.and_then(|chez| chez.entendre(&adresse, &message))
                         {
+                            // On va écrire dans la colonne : le clavier y passe.
+                            if matches!(parole.dit, Dit::Annoter { .. }) {
+                                let _ = SetForegroundWindow(ici.demande.proprietaire);
+                            }
                             (ici.demande.prevenir)(Evenement::Parole(parole));
                         }
                     }
@@ -374,7 +381,12 @@ impl Hote {
 
             let ici = self.clone();
             vue.add_NavigationCompleted(
-                &NavigationCompletedEventHandler::create(Box::new(move |_, resultat| {
+                &NavigationCompletedEventHandler::create(Box::new(move |vue, resultat| {
+                    // La toute première page a pu s'ouvrir avant que le moteur ne retienne ce programme.
+                    // Il ne s'installe qu'une fois.
+                    if let Some(vue) = vue {
+                        let _ = vue.ExecuteScript(&HSTRING::from(ANNOTER), None);
+                    }
                     if let Some(resultat) = resultat {
                         ici.arriver(&resultat)?;
                     }
@@ -428,15 +440,12 @@ impl Hote {
                     if sorte != COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
                         && sorte != COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
                     {
-                        log::warn!(
-                            "page : un programme du moteur a eu un accident ({})",
-                            sorte.0
-                        );
+                        log::warn!("page: a program of the engine crashed ({})", sorte.0);
                         return Ok(());
                     }
                     noter(
                         &ici.etat,
-                        Etat::Rate("le moteur de pages de Windows s'est arrêté".to_string()),
+                        Etat::Rate("the Windows page engine stopped".to_string()),
                     );
                     ici.prete.set(false);
                     ici.montrer_ou_cacher();
@@ -489,10 +498,7 @@ impl Hote {
             self.prete.set(false);
             noter(
                 &self.etat,
-                Etat::Rate(format!(
-                    "la page ne s'est pas chargée (erreur {})",
-                    erreur.0
-                )),
+                Etat::Rate(format!("the page did not load (error {})", erreur.0)),
             );
         }
         self.montrer_ou_cacher();
@@ -549,7 +555,7 @@ impl Hote {
                 if let Some(vue) = vue
                     && let Err(erreur) = unsafe { self.dire(&vue, &chez, message) }
                 {
-                    log::warn!("la page n'a pas reçu ses réponses : {}", dire(&erreur));
+                    log::warn!("the page did not receive its answers: {}", dire(&erreur));
                 }
             }
             Ordre::Recharger => {
@@ -559,7 +565,7 @@ impl Hote {
                 if let Some(vue) = vue
                     && let Err(erreur) = unsafe { vue.Reload() }
                 {
-                    log::warn!("la page ne s'est pas rechargée : {}", dire(&erreur));
+                    log::warn!("the page did not reload: {}", dire(&erreur));
                 }
             }
             Ordre::Poser(zone) => self.poser(zone),
@@ -640,7 +646,7 @@ impl Hote {
                 .and_then(|profil| profil.SetPreferredColorScheme(couleurs))
         };
         if let Err(erreur) = fait {
-            log::warn!("la page garde les couleurs de Windows : {}", dire(&erreur));
+            log::warn!("the page keeps the Windows colours: {}", dire(&erreur));
         }
     }
 
@@ -660,7 +666,7 @@ impl Hote {
             )
         };
         if let Err(erreur) = pose {
-            log::warn!("la page ne s'est pas posée : {}", dire(&erreur));
+            log::warn!("the page was not put in place: {}", dire(&erreur));
         }
     }
 
@@ -715,15 +721,15 @@ impl Hote {
             Ok(()) => {
                 self.silence.set(Some(silence));
                 log::info!(
-                    "page : {}",
+                    "page: {}",
                     if silence {
-                        "elle se tait"
+                        "it goes quiet"
                     } else {
-                        "elle s'entend"
+                        "it can be heard"
                     }
                 );
             }
-            Err(erreur) => log::warn!("le son de la page n'a pas changé : {}", dire(&erreur)),
+            Err(erreur) => log::warn!("the page's sound did not change: {}", dire(&erreur)),
         }
     }
 }
@@ -750,7 +756,7 @@ unsafe fn raccourci(
 /// Ouvre une adresse dans le navigateur, et rien d'autre qu'une adresse.
 fn ouvrir_dehors(adresse: &str) {
     if !adresse.starts_with("https://") && !adresse.starts_with("http://") {
-        log::warn!("adresse refusée : {adresse}");
+        log::warn!("address refused: {adresse}");
         return;
     }
     unsafe {

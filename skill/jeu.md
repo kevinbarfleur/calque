@@ -1,60 +1,61 @@
-# Un jeu dans la fenêtre de Calque
+# A game in Calque's window
 
-La vue `jouer` lance un jeu Godot à l'intérieur de Calque. Le jeu n'a rien à prévoir pour s'ouvrir. Quelques lignes suffisent ensuite pour qu'il se juge bien : un départ par situation, et des mots pour dire où on en est.
+The `jouer` view runs a Godot game inside Calque. The game has nothing to prepare in order to open. A few lines are then enough for it to be judged properly: a start for each situation, and words to say how far it is.
 
-## Le préparer
+## Preparing it
 
-Il faut Godot 4.4 ou plus récent : les versions d'avant ne savent pas s'ouvrir dans une autre fenêtre.
+It takes Godot 4.4 or later: earlier versions cannot open inside another window.
 
-**L'exporter pour Windows**, sans ouvrir l'éditeur :
+**Export it for Windows**, without opening the editor:
 
 ```bash
-LIVRAISON="$TEMP/livraison"
-mkdir -p "$LIVRAISON/jeu"
-godot --headless --path . --export-release "Windows Desktop" "$LIVRAISON/jeu/MonJeu.exe"
+DELIVERY="$TEMP/delivery"
+mkdir -p "$DELIVERY/jeu"
+godot --headless --path . --export-release "Windows Desktop" "$DELIVERY/jeu/MyGame.exe"
 ```
 
-Le dossier est hors du projet : Godot importerait ce qu'on y met. Le nom entre guillemets est celui du préréglage, dans `export_presets.cfg`. S'il n'y en a pas pour Windows, ajoutes-en un, avec `embed_pck=false` : le programme et ses données restent alors dans deux fichiers, et d'une livraison à l'autre Calque ne garde qu'une fois ce qui n'a pas changé. L'export demande les modèles d'export de cette version de Godot, dans `%APPDATA%\Godot\export_templates`.
+The folder is outside the project: Godot would import whatever is put there. The name in quotation marks is the one of the preset, in `export_presets.cfg`. If there is none for Windows, add one, with `embed_pck=false`: the program and its data then stay in two files, and from one delivery to the next Calque keeps what has not changed only once. The export needs the export templates of this version of Godot, in `%APPDATA%\Godot\export_templates`.
 
 ```json
 { "vue": "jouer", "elements": [
-  { "titre": "Le mur et les archers", "texte": "Les archers visent maintenant le plus faible.",
-    "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "1", "--graine", "7"], "affiche": "mur.jpg" },
-  { "titre": "Deux soigneurs", "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "2", "--graine", "7"] } ] }
+  { "titre": "The wall and the archers", "texte": "Archers now aim at the weakest.",
+    "programme": "jeu/MyGame.exe", "arguments": ["--", "--combat", "1", "--seed", "7"], "affiche": "wall.jpg" },
+  { "titre": "Two healers", "programme": "jeu/MyGame.exe", "arguments": ["--", "--combat", "2", "--seed", "7"] } ] }
 ```
 
-**Sans export**, pour un essai rapide, avec l'éditeur Godot et le dossier du projet :
+**Without an export**, for a quick try, with the Godot editor and the project folder:
 
 ```json
-{ "vue": "jouer", "programme": "D:/Godot/Godot_v4.8-stable_win64.exe", "projet": "D:/jeux/mon-jeu", "arguments": ["--", "--combat", "1"] }
+{ "vue": "jouer", "programme": "D:/Godot/Godot_v4.8-stable_win64.exe", "projet": "D:/games/my-game", "arguments": ["--", "--combat", "1"] }
 ```
 
-Calque montre alors le projet tel qu'il est au moment où l'on joue, chantier compris. Pour un travail à juger, exporte : le dépôt reste tel que tu l'as livré.
+Calque then shows the project as it is at the moment it is played, building site included. For work to be judged, export: the delivery stays as you made it.
 
-- `programme` : un chemin dans le dossier du dépôt, ou un chemin complet. Une liste est permise : le premier qui existe est lancé. `%LOCALAPPDATA%` et les autres variables de Windows sont comprises.
-- `arguments` : ceux de Godot d'abord, puis `--`, puis ceux du jeu.
-- `affiche` : une image montrée avant de jouer, en 1920 × 1080 de préférence.
+- `programme`: a path in the delivery folder, or a full path. A list is allowed: the first one that exists is run. `%LOCALAPPDATA%` and the other Windows variables are understood.
+- `arguments`: Godot's own first, then `--`, then the game's.
+- `affiche`: an image shown before playing, preferably 1920 × 1080.
 
-## Un départ par situation
+## A start for each situation
 
-Chaque élément de la vue est un bouton. C'est ce qui fait la différence entre « lance une partie et débrouille-toi pour arriver à la vague 8 » et « appuie ici, regarde la vague 8 ». Le jeu lit ses arguments au départ :
+Each element of the view is a button. That is the difference between “start a game and find your way to wave 8” and “press here, look at wave 8”. The game reads its arguments when it starts:
 
 ```gdscript
 func _ready() -> void:
-	var mots := OS.get_cmdline_user_args()
-	var rang := mots.find("--combat")
-	if rang >= 0 and rang + 1 < mots.size():
-		commencer_le_combat(int(mots[rang + 1]))
+	var words := OS.get_cmdline_user_args()
+	var rank := words.find("--combat")
+	if rank >= 0 and rank + 1 < words.size():
+		start_the_fight(int(words[rank + 1]))
 ```
 
-- **Une situation se rejoue à l'identique.** Donne une graine au hasard (`RandomNumberGenerator.seed`), et écris-la dans les arguments. Sans ça, la personne ne juge pas ce que tu as vu.
-- **Trois à cinq boutons**, chacun nommé par ce qu'on y voit, pas par son numéro.
-- **Avant et après** : quand une règle change, un bouton pour chacune, sur la même situation.
-- Des boutons dans le jeu pour aller plus vite, mettre en pause ou recommencer aident beaucoup à juger un combat qui se joue tout seul.
+- **A situation replays identically.** Give randomness a seed (`RandomNumberGenerator.seed`), and write it in the arguments. Without it, the person does not judge what you saw.
+- **Three to five buttons**, each named by what is seen there, not by its number.
+- **Before and after**: when a rule changes, one button for each, on the same situation.
+- **These starts are part of the game.** When it changes program, starting scene or way of opening, they change with it, the same day. Otherwise, nothing can be played in Calque any more, and nobody notices.
+- Buttons in the game to go faster, pause or start over help a lot to judge a fight that plays by itself.
 
-## Dire où on en est
+## Saying how far it is
 
-Copie [calque.gd](calque.gd) dans le projet, et ajoute-le aux chargements automatiques sous le nom `Calque` :
+Copy [calque.gd](calque.gd) into the project, and add it to the autoloads under the name `Calque`:
 
 ```ini
 [autoload]
@@ -62,42 +63,42 @@ Copie [calque.gd](calque.gd) dans le projet, et ajoute-le aux chargements automa
 Calque="*res://calque.gd"
 ```
 
-Le script ne fait rien quand le jeu est lancé sans Calque : il peut rester dans le projet.
+The script does nothing when the game is run without Calque: it can stay in the project.
 
-**Un jeu sans personnage à suivre** (auto-battler, cartes, stratégie, menus) dit où il en est, dans ses mots, chaque fois que ça change :
-
-```gdscript
-Calque.dire("manche 5, combat 2, graine 7, à 14 s")
-```
-
-Sa note dit alors où la personne en était en l'écrivant, « Le jeu disait « manche 5, combat 2, graine 7, à 14 s » », et chaque photo porte les mots du moment où elle a été prise. Mets-y ce qu'il te faut pour retrouver la même image : la situation, la graine, le temps, l'équipe.
-
-**Un jeu où l'on se promène**, en 2D ou en 3D, n'a rien à écrire. Calque trouve le personnage (le `CharacterBody2D` ou `CharacterBody3D` qui porte la caméra ; sinon, `Calque.suivre(noeud)`), le montre sur la vue `carte`, et l'y emmène quand on choisit un lieu. Il faut que la carte et le jeu comptent pareil : voir `repere` dans [depot.md](depot.md). Vers un lieu qui n'existe pas encore dans le jeu, le personnage reste où il est, et le jeu l'écrit à l'écran.
-
-Pendant que la personne regarde une autre vue, ou que la fenêtre de Calque est réduite, le jeu ne dessine plus et se tait, mais il continue. S'il se joue tout seul, mets-le en pause, pour qu'elle ne rate rien :
+**A game with no character to follow** (auto-battler, cards, strategy, menus) says how far it is, in its own words, each time it changes:
 
 ```gdscript
-Calque.montre.connect(func(oui: bool) -> void: get_tree().paused = not oui)
+Calque.dire("round 5, fight 2, seed 7, at 14 s")
 ```
 
-En C#, le même script s'appelle ainsi : `GetNode("/root/Calque").Call("dire", "manche 5");`.
+The note then says where the person was when writing it, “The game said “round 5, fight 2, seed 7, at 14 s””, and each photo carries the words of the moment it was taken. Put in what you need to find the same image again: the situation, the seed, the time, the team. In the person's language, since they read it too.
 
-## Dans la fenêtre
+**A game where you walk around**, in 2D or 3D, has nothing to write. Calque finds the character (the `CharacterBody2D` or `CharacterBody3D` that carries the camera; otherwise, `Calque.suivre(node)`), shows it on the `carte` view, and takes it there when a place is chosen. The map and the game must count the same way: see `repere` in [depot.md](depot.md). Towards a place that does not exist in the game yet, the character stays where it is, and the game writes so on the screen.
 
-- Calque lance `<programme> --wid <fenêtre> --windowed --position <x>,<y> --resolution <L>x<H> --print-fps`, puis tes arguments.
-- La zone est presque carrée quand Calque s'ouvre, environ 850 × 835, et plus large en plein écran, environ 1280 × 990 sur un écran de 1920. Le jeu doit accepter de changer de taille : en 2D, l'étirement `canvas_items` avec l'aspect `expand` ou `keep` suffit. Vérifie que rien d'important ne sort de l'image dans la plus petite.
-- Le jeu ne demande pas le plein écran lui-même.
-- Ctrl + Tab, Ctrl + P et Maj + Échap appartiennent à Calque : changer de vue, prendre une photo, rendre le clavier.
-- Si le jeu prend la souris, Échap la rend au lieu de quitter, et un clic la reprend. Il ne la rend pas de lui-même quand la fenêtre perd le clavier : Ctrl + Tab ramène au jeu, qui doit la retrouver sans clic.
-- Une ouverture de plus de deux secondes montre qu'elle avance.
-- Calque affiche les images par seconde à côté du jeu, et les joint à la note.
+While the person looks at another view, or Calque's window is minimised, the game no longer draws and goes quiet, but it carries on. If it plays by itself, pause it, so that they miss nothing:
 
-## L'essayer sans ouvrir de fenêtre
+```gdscript
+Calque.montre.connect(func(yes: bool) -> void: get_tree().paused = not yes)
+```
+
+In C#, the same script is called this way: `GetNode("/root/Calque").Call("dire", "round 5");`.
+
+## In the window
+
+- Calque runs `<program> --wid <window> --windowed --position <x>,<y> --resolution <W>x<H> --print-fps`, then your arguments.
+- The area is almost square when Calque opens, about 850 × 835, and wider in full screen, about 1280 × 990 on a 1920 screen. The game must accept a change of size: in 2D, the `canvas_items` stretch with the `expand` or `keep` aspect is enough. Check that nothing important leaves the image in the smallest one.
+- The game does not ask for full screen itself.
+- Ctrl + Tab, Ctrl + P and Shift + Esc belong to Calque: change view, take a photo, give the keyboard back.
+- If the game captures the mouse, Esc releases it instead of quitting, and a click takes it back. It does not release it by itself when the window loses the keyboard: Ctrl + Tab comes back to the game, which must find it again without a click.
+- An opening of more than two seconds shows that it is moving forward.
+- Calque displays the frames per second next to the game, and attaches them to the note.
+
+## Trying it without opening a window
 
 ```bash
-godot --headless --path . --fixed-fps 60 --quit-after 1200 -- --combat 1 --graine 7
+godot --headless --path . --fixed-fps 60 --quit-after 1200 -- --combat 1 --seed 7
 ```
 
-Vingt secondes de jeu y passent en un instant. Fais-le pour chaque bouton, et cherche `ERROR` et `WARNING` dans ce qu'il écrit. Un jeu dont les règles tournent sans image sait aussi se jouer mille fois tout seul : c'est de là que viennent les nombres d'une page d'équilibrage.
+Twenty seconds of play go by in an instant. Do it for each button, and look for `ERROR` and `WARNING` in what it writes. A game whose rules run without an image can also play itself a thousand times: that is where the numbers of a balancing page come from.
 
-Sans fenêtre, Godot ne dessine rien : ce que tu as vérifié ainsi est la règle, pas l'image. Dis-le.
+Without a window, Godot draws nothing: what you checked this way is the rule, not the image. Say so.

@@ -64,7 +64,7 @@ impl Fenetre {
         });
         match etat {
             Some(Etat::Rate(raison) | Etat::Absent(raison)) => {
-                let raison = format!("Elle ne peut pas se montrer ici : {raison}.");
+                let raison = format!("It cannot be shown here: {raison}.");
                 self.a_ouvrir(vue, element, Some(raison.into()), cx)
             }
             etat => self.page_montree(vue, element, etat == Some(Etat::Pret), cx),
@@ -81,7 +81,7 @@ impl Fenetre {
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let titre: SharedString = match (prete, element.titre.is_empty()) {
-            (false, _) => "Ouverture…".into(),
+            (false, _) => "Opening…".into(),
             // Avec plusieurs éléments, leurs boutons disent déjà lequel est montré.
             (true, false) if vue.elements.len() == 1 => element.titre.clone().into(),
             _ => element
@@ -130,7 +130,7 @@ impl Fenetre {
                             .child(titre),
                     )
                     .children(se_joue.then(|| {
-                        Button::new("page.moment", "Noter le moment")
+                        Button::new("page.moment", "Note the moment")
                             .icon(IconName::Clock)
                             .disabled(!prete)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -138,7 +138,7 @@ impl Fenetre {
                             }))
                     }))
                     .child(
-                        Button::new("page.photo", "Photo pour ta note")
+                        Button::new("page.photo", "Photo for your note")
                             .icon(IconName::Camera)
                             .disabled(!prete)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -146,7 +146,7 @@ impl Fenetre {
                             })),
                     )
                     .children(est_une_page.then(|| {
-                        Button::new("page.recharger", "Recharger")
+                        Button::new("page.recharger", "Reload")
                             .icon(IconName::RotateCcw)
                             .on_click(cx.listener(|this, _, _, _| {
                                 if let Some(web) = &this.web {
@@ -177,9 +177,9 @@ impl Fenetre {
         let chemin = element.fichier.as_ref().map(|nom| vue.depot.chemin(nom));
         let adresse = element.adresse.clone();
         let nom = match vue.genre {
-            Genre::Page => "Ouvrir dans ton navigateur",
-            Genre::Film => "Ouvrir dans ton lecteur",
-            _ => "Écouter dans ton lecteur",
+            Genre::Page => "Open in your browser",
+            Genre::Film => "Open in your player",
+            _ => "Listen in your player",
         };
         Button::new("ouvrir", nom)
             .icon(IconName::ExternalLink)
@@ -211,13 +211,13 @@ impl Fenetre {
         let rate = pourquoi.is_some();
         let sous = pourquoi.unwrap_or_else(|| {
             match (present, vue.genre) {
-                (false, _) => "Le fichier n'est pas encore sur cet ordinateur.",
+                (false, _) => "The file is not on this computer yet.",
                 (_, Genre::Page) if element.adresse.is_some() => {
-                    "Elle est en ligne : elle s'ouvre dans ton navigateur."
+                    "It is online: it opens in your browser."
                 }
-                (_, Genre::Page) => "Elle s'ouvre dans ton navigateur.",
-                (_, Genre::Film) => "Il s'ouvre dans ton lecteur de films.",
-                _ => "Elle s'ouvre dans ton lecteur de musique.",
+                (_, Genre::Page) => "It opens in your browser.",
+                (_, Genre::Film) => "It opens in your film player.",
+                _ => "It opens in your music player.",
             }
             .into()
         });
@@ -226,7 +226,7 @@ impl Fenetre {
             .size(ControlSize::Large)
             .disabled(!present);
         let boutons = if rate {
-            let encore = Button::new("page.reessayer", "Réessayer")
+            let encore = Button::new("page.reessayer", "Try again")
                 .variant(ButtonVariant::Primary)
                 .size(ControlSize::Large)
                 .icon(IconName::RotateCcw)

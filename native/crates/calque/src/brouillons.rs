@@ -177,7 +177,7 @@ mod tests {
         );
         assert_eq!(
             dessins.ou_des_photos["photo-1.png"].to_string(),
-            "« Le crabe »"
+            "“Le crabe”"
         );
         let page = relue.sujets[0].note("deux", Genre::Page).unwrap();
         assert_eq!(page.reponses[0].reponse, "Les archers");

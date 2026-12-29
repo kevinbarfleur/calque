@@ -1,92 +1,99 @@
-# Écrire la fiche du projet
+# Writing the project sheet
 
-`CALQUE.md`, à la racine du projet, dit comment on se sert de Calque **ici**. Elle tient en une page. Tu l'écris une fois, tu la relis avant chaque livraison, et la personne la corrige à la main quand elle veut. C'est par elle qu'un combat, une boutique ou une falaise ne se montrent pas de la même façon.
+`CALQUE.md`, at the root of the project, says how Calque is used **here**. It fits on one page. You write it once, you read it again before each delivery, and the person corrects it by hand whenever they want. It is what makes a fight, a shop or a cliff not be shown the same way.
 
-## D'où elle vient
+Write it in the person's language, since they read and correct it.
 
-Du projet, pas de tes habitudes. Lis ce qu'il dit déjà : `CLAUDE.md` ou `AGENTS.md`, le `README`, les documents de conception, `project.godot` (2D ou 3D, scène de départ, taille de la fenêtre), les scènes et les scripts principaux, les derniers commits. Lance le jeu sans fenêtre pour savoir ce qui marche aujourd'hui.
+## Where it comes from
 
-Ne pose pas une question dont la réponse est dans le projet. Ce que tu as dû deviner va dans « À trancher », avec ce que tu fais en attendant : la personne corrige plus vite qu'elle ne répond.
+From the project, not from your habits. Read what it already says: `CLAUDE.md` or `AGENTS.md`, the `README`, the design documents, `project.godot` (2D or 3D, starting scene, window size), the main scenes and scripts, the latest commits. Run the game without a window to know what works today.
 
-## Ce qu'elle dit
+Don't ask a question whose answer is in the project. What you had to guess goes under “To decide”, with what you are doing in the meantime: the person corrects faster than they answer.
 
-1. **Le jeu**, en deux ou trois phrases : ce que fait le joueur, comment on voit la scène, où en est le projet.
-2. **Ce qui se juge** : les trois à cinq questions qui reviennent sans cesse dans ce jeu-là. C'est le cœur de la fiche. Une bonne question serait absurde pour un autre genre de jeu.
-3. **Les sujets**, avec leurs noms exacts, et le dossier où chacun se range. Un sujet est une chose du jeu qu'on suit de version en version, pas une tâche ni une date. Entre trois et huit pour commencer. Un dossier est un domaine du jeu.
-4. **Quand je travaille sur… je montre…** : pour chaque sorte de travail, le sujet, la vue, et ce qu'elle doit contenir pour qu'on puisse décider.
-5. **Comment le jeu s'ouvre** : la commande d'export, les arguments qui mènent droit à une situation, ce que `Calque.dire` écrit. S'il manque de quoi partir d'une situation précise, c'est la première chose à ajouter au jeu : [jeu.md](jeu.md) explique comment.
-6. **Le style du jeu** : ses couleurs, sa police et ses mots, pour ce qui le montre. Les documents ont déjà le leur, celui de Calque : [document.md](document.md). Dis seulement d'où viennent leurs images, et l'`--ambiance` de chaque sujet.
-7. **Ce que la personne veut**, dans ses mots, avec la date. Rien que tu aies déduit.
-8. **À trancher**.
+## What it says
 
-Avant de la garder, relis-la comme si tu ne connaissais rien au projet : saurais-tu quoi déposer demain ? Enlève chaque phrase qui serait vraie pour n'importe quel jeu.
+1. **The game**, in two or three sentences: what the player does, how the scene is seen, how far the project is.
+2. **What is judged**: the three to five questions that keep coming back in this particular game. This is the heart of the sheet. A good question would be absurd for another kind of game.
+3. **The subjects**, with their exact names, and the folder each one goes in. A subject is a thing in the game that is followed from version to version, not a task or a date. Between three and eight to start with. A folder is an area of the game.
+4. **When I work on… I show…**: for each kind of work, the subject, the view, and what it must contain so that a decision can be made.
+5. **How the game opens**: the export command, the arguments that lead straight to a situation, what `Calque.dire` writes. If there is no way to start from a precise situation, that is the first thing to add to the game: [jeu.md](jeu.md) explains how.
+6. **The style of the game**: its colours, its font and its words, for whatever shows the game. Documents already have their own, Calque's: [document.md](document.md). Only say where their images come from, and the `--ambiance` of each subject.
+7. **Who reviews the list**, and when: the lead agent, the one that coordinates the others. [SKILL.md](SKILL.md) says how, under “Keeping the list tidy”.
+8. **What the person wants**, in their words, with the date. Nothing that you deduced. And the language of the deliveries, if several people read them.
+9. **To decide**.
 
-## Un exemple : un auto-battler en 2D
+Before keeping it, read it as if you knew nothing about the project: would you know what to deliver tomorrow? Remove every sentence that would be true for any game.
 
-Le jeu est inventé. Prends-en la forme et la précision, pas le contenu.
+## An example: a 2D auto-battler
+
+The game is invented. Take its form and its precision, not its content.
 
 ```markdown
-# Calque, dans ce projet
+# Calque, in this project
 
-**Le jeu.** Un auto-battler en 2D, vu de dessus. Entre deux combats, on achète des unités et on les place sur
-un plateau de 9 cases sur 5. Le combat se joue ensuite tout seul, en une trentaine de secondes. Dix-huit
-unités sur trente se battent, la boutique marche, il n'y a pas encore de son.
+**The game.** A 2D auto-battler, seen from above. Between two fights, you buy units and place them on a board
+of 9 by 5 squares. The fight then plays by itself, in about thirty seconds. Eighteen units out of thirty can
+fight, the shop works, there is no sound yet.
 
-## Ce qui se juge
-- Est-ce qu'on comprend pourquoi on a gagné ou perdu, sans relire les règles ?
-- Est-ce qu'une équipe gagne trop souvent, ou jamais ?
-- Est-ce qu'on a envie de changer son équipe après une défaite ?
-- Est-ce que le combat traîne ?
+## What is judged
+- Do you understand why you won or lost, without reading the rules again?
+- Does one team win too often, or never?
+- Do you want to change your team after a defeat?
+- Does the fight drag?
 
-## Les sujets
-- Dossier Combat : « Les combats », « L'équilibrage », « Les règles ».
-- Dossier Unités : « Les unités ».
-- Dossier Interfaces : « La boutique », « L'interface ».
+## The subjects
+- Folder Combat: “Fights”, “Balancing”, “Rules”.
+- Folder Units: “Units”.
+- Folder Interfaces: “The shop”, “The interface”.
 
-## Quand je travaille sur… je montre…
-| Travail | Sujet | Vue | Ce qu'il y a dedans |
+## When I work on… I show…
+| Work | Subject | View | What is in it |
 |---|---|---|---|
-| Une unité, un pouvoir, une règle de combat | Les combats | `jouer` | Trois combats au plus, graine 7, chacun choisi parce que le changement s'y voit. Quand une règle change, le même combat avec l'ancienne. |
-| L'équilibrage | L'équilibrage | `page` | Équipe contre équipe, la part de victoires sur 1 000 combats, avant et après. En couleur ce qui dépasse 60 %. Sous le tableau, la durée des combats. |
-| | L'équilibrage | `jouer` | Le combat le plus injuste des mille, avec sa graine. |
-| L'or, les prix, les manches | La boutique | `jouer` | Un départ à la manche 1, un autre à la manche 6 avec 20 pièces. |
-| | La boutique | `page` | L'or gagné et dépensé, manche par manche, pour trois façons de jouer. |
-| Le dessin d'une unité | Les unités | `dessins` | Sur le vrai plateau, à sa taille, dans les deux couleurs d'équipe, à côté de trois unités déjà validées. |
-| Une animation, un effet | Les unités | `film` | Dans un vrai combat, puis quatre fois plus lent. |
-| Un écran | L'interface | `dessins` | Un dessin par état : vide, plein, survolé, trop cher. Dès que ça marche, `jouer`. |
-| Une règle à décider | Les règles | `fiche` | Ce qui change, puis un combat raconté coup par coup, avec les nombres. |
+| A unit, a power, a combat rule | Fights | `jouer` | Three fights at most, seed 7, each chosen because the change shows in it. When a rule changes, the same fight with the old one. |
+| Balancing | Balancing | `page` | Team against team, the share of wins over 1,000 fights, before and after. In colour, what goes above 60%. Under the table, how long the fights last. |
+| | Balancing | `jouer` | The most unfair fight of the thousand, with its seed. |
+| Gold, prices, rounds | The shop | `jouer` | One start at round 1, another at round 6 with 20 coins. |
+| | The shop | `page` | Gold earned and spent, round by round, for three ways of playing. |
+| The drawing of a unit | Units | `dessins` | On the real board, at its size, in both team colours, next to three units already approved. |
+| An animation, an effect | Units | `film` | In a real fight, then four times slower. |
+| A screen | The interface | `dessins` | One drawing per state: empty, full, hovered, too expensive. As soon as it works, `jouer`. |
+| A rule to decide | Rules | `fiche` | What changes, then a fight told blow by blow, with the numbers. |
 
-## Comment le jeu s'ouvre
-- Export : préréglage « Windows ». `godot --headless --path . --export-release "Windows" <dossier>/jeu/Jeu.exe`
-- `-- --combat <1 à 12> --graine <nombre>` : un combat, tout de suite. `-- --manche <nombre> --or <nombre>` : la boutique.
-- `--headless -- --simuler 1000` : mille combats de chaque sorte sans image, le bilan en JSON.
-- `Calque.dire` écrit : « manche 6, combat 2, graine 7, à 14 s, l'équipe bleue gagne ».
+## How the game opens
+- Export: “Windows” preset. `godot --headless --path . --export-release "Windows" <folder>/jeu/Game.exe`
+- `-- --combat <1 to 12> --seed <number>`: a fight, right away. `-- --round <number> --gold <number>`: the shop.
+- `--headless -- --simulate 1000`: a thousand fights of each kind with no image, the results in JSON.
+- `Calque.dire` writes: “round 6, fight 2, seed 7, at 14 s, blue team is winning”.
 
-## Le style du jeu
-Fond `#17161c`, équipe orange `#e58a5c`, équipe bleue `#62a9d8`. Police : `interface/polices/`.
-On dit « manche », « unité », « graine ». Pas de rouge et vert pour comparer : ce sont déjà les dégâts et les soins.
-Un document s'ouvre sur le plateau, redessiné avec les images de `unites/`, au moment dont il parle. `--ambiance: #4a4560`.
+## The style of the game
+Background `#17161c`, orange team `#e58a5c`, blue team `#62a9d8`. Font: `interface/fonts/`.
+We say “round”, “unit”, “seed”. No red and green to compare: those are already damage and healing.
+A document opens on the board, redrawn with the images from `units/`, at the moment it talks about. `--ambiance: #4a4560`.
 
-## Ce que la personne veut
-- « Montre-moi le combat, pas un paragraphe sur le combat. » (12 mars)
-- Aucune fenêtre ouverte pendant qu'elle travaille. (12 mars)
+## Who tidies
+The “Production” conversation, which hands out the work: `--revue` at the end of each stage, and after each
+export that changes the game's arguments.
 
-## À trancher
-- Une égalité au bout de 60 secondes : comptée comme une défaite des deux côtés, en attendant.
+## What the person wants
+- “Show me the fight, not a paragraph about the fight.” (12 March)
+- No window opened while they are working. (12 March)
+
+## To decide
+- A draw after 60 seconds: counted as a defeat for both sides, in the meantime.
 ```
 
-## Pour un autre genre de jeu
+## For another kind of game
 
-La forme reste, ce qui se juge change :
+The form stays, what is judged changes:
 
-- **On explore, en 2D ou en 3D.** Sait-on où aller, a-t-on envie d'aller voir ? La `carte`, où chaque lieu dit pourquoi il est là, et `jouer` avec un départ par endroit important. Le jeu et la carte se parlent.
-- **Adresse, plateforme.** Est-ce que le geste est agréable ? `jouer`, un bouton par passage, et deux réglages du même saut à essayer l'un après l'autre.
-- **Cartes, tour par tour.** Est-ce qu'il y a un vrai choix ? `jouer` à partir d'une main ou d'une position donnée, et une `page` qui montre ce qui se joue vraiment sur des milliers de parties.
-- **Gestion.** Est-ce que la partie s'essouffle ? `jouer` à la dixième puis à la quarantième minute, et une `page` qui déroule une partie entière.
-- **Récit.** Est-ce qu'on a envie de la suite ? `jouer` à partir de la scène, et une `fiche` avec le texte seul.
+- **Exploring, in 2D or 3D.** Do you know where to go, do you want to go and see? The `carte`, where each place says why it is there, and `jouer` with a start for each important place. The game and the map talk to each other.
+- **Skill, platforming.** Does the gesture feel good? `jouer`, one button per passage, and two settings of the same jump to try one after the other.
+- **Cards, turn-based.** Is there a real choice? `jouer` from a given hand or position, and a `page` showing what is really played over thousands of games.
+- **Management.** Does the game run out of breath? `jouer` at the tenth then at the fortieth minute, and a `page` that unrolls a whole game.
+- **Story.** Do you want to know what happens next? `jouer` from the scene, and a `fiche` with the text alone.
 
-## Une fois écrite
+## Once written
 
-Dépose-la dans Calque : sujet « La fiche du projet », dossier « Documents », vue `fiche`, et les questions de « À trancher » dans `a_regarder`. Continue ton travail sans attendre la réponse.
+Deliver it to Calque: subject “The project sheet”, folder “Documents”, view `fiche`, and the questions from “To decide” in `a_regarder`. Go on with your work without waiting for the answer.
 
-Corrige-la dès qu'une note porte sur ta façon de montrer, qu'un sujet naît, que la liste change de dossiers, ou que le jeu sait s'ouvrir autrement. Si elle dépasse une page, c'est qu'elle raconte : coupe.
+Correct it as soon as a note is about your way of showing, a subject is born, the folders of the list change, or the game learns to open another way. If it goes over one page, it is telling a story: cut.

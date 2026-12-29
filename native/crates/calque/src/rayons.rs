@@ -6,9 +6,11 @@
 //! `dossiers.json`, à la racine des livrables, le retient. La personne le change à la souris, un agent
 //! par `--ranger`. Un sujet que ce fichier ne cite pas va dans le dossier que nomme son dernier dépôt
 //! (`dossier`, dans `depot.json`) : un agent qui livre range d'avance, et ce qu'on a rangé à la main ne
-//! bouge plus. Sauf les archives : une nouvelle livraison en ressort son sujet.
+//! bouge plus. Sauf les archives : une nouvelle livraison en ressort son sujet, et une livraison qui dit
+//! ce qu'elle remplace (`remplace`) y envoie l'ancien.
 
 use crate::bibliotheque::{Bibliotheque, DepotLu, Sujet, cle};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -35,6 +37,10 @@ pub struct Rayons {
     /// Le dernier dépôt de chaque sujet, quand on l'a archivé.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     archives: BTreeMap<String, String>,
+    /// Quand on a rangé chaque sujet ailleurs que dans les archives : une livraison d'avant, qui disait le
+    /// remplacer, ne l'y renvoie plus.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    ranges: BTreeMap<String, Timestamp>,
 }
 
 /// Un dossier tel que la liste le montre.
@@ -74,11 +80,11 @@ pub fn est_les_archives(nom: &str) -> bool {
 pub fn nom_valable(nom: &str) -> Result<String, String> {
     let nom = nom.split_whitespace().collect::<Vec<_>>().join(" ");
     if nom.is_empty() {
-        return Err("Un dossier a besoin d'un nom.".to_string());
+        return Err("A folder needs a name.".to_string());
     }
     if nom.chars().count() > LONGUEUR {
         return Err(format!(
-            "« {nom} » est trop long pour la liste : {LONGUEUR} lettres au plus."
+            "“{nom}” is too long for the list: {LONGUEUR} letters at most."
         ));
     }
     Ok(if est_les_archives(&nom) {
@@ -96,10 +102,10 @@ impl Rayons {
             Err(erreur) if erreur.kind() == std::io::ErrorKind::NotFound => {
                 return Ok(Self::default());
             }
-            Err(erreur) => return Err(format!("{FICHIER} : {erreur}")),
+            Err(erreur) => return Err(format!("{FICHIER}: {erreur}")),
         };
         serde_json::from_str(texte.trim_start_matches('\u{feff}'))
-            .map_err(|erreur| format!("{FICHIER} : {erreur}"))
+            .map_err(|erreur| format!("{FICHIER}: {erreur}"))
     }
 
     /// Relit le fichier, le change et le réécrit : l'application et un agent peuvent ranger en même temps.
@@ -110,7 +116,7 @@ impl Rayons {
         changement(&mut rayons);
         if rayons != avant {
             (rayons.ecrire(racine))
-                .map_err(|erreur| format!("{FICHIER} n'a pas pu être écrit : {erreur}"))?;
+                .map_err(|erreur| format!("{FICHIER} could not be written: {erreur}"))?;
         }
         Ok(rayons)
     }
@@ -169,9 +175,11 @@ impl Rayons {
             match sujet.depots.first() {
                 Some(dernier) if est_les_archives(nom) => {
                     (self.archives).insert(sujet.cle.clone(), dernier.cle.clone());
+                    self.ranges.remove(&sujet.cle);
                 }
                 _ => {
                     self.archives.remove(&sujet.cle);
+                    (self.ranges).insert(sujet.cle.clone(), Timestamp::now());
                 }
             }
         }
@@ -207,9 +215,27 @@ impl Rayons {
 impl Bibliotheque {
     /// Le dossier d'un sujet dans la liste.
     pub fn rayon_de<'a>(&'a self, sujet: &'a Sujet) -> Option<&'a str> {
+        if self.remplacant(sujet).is_some() {
+            return Some(ARCHIVES);
+        }
         (self.rayons.choisi(sujet))
             .or_else(|| demande(&sujet.depots))
             .filter(|nom| !nom.is_empty())
+    }
+
+    /// Le sujet qui a rendu celui-ci périmé. Il n'y en a plus dès qu'on livre de nouveau dans l'ancien, ou
+    /// qu'on le range à la main.
+    pub fn remplacant(&self, sujet: &Sujet) -> Option<&Sujet> {
+        let range = self.rayons.ranges.get(&sujet.cle);
+        let depuis = sujet
+            .date()
+            .max(range.copied().unwrap_or(Timestamp::UNIX_EPOCH));
+        (self.sujets.iter().filter(|autre| autre.cle != sujet.cle)).find(|autre| {
+            (autre.depots.iter())
+                .take_while(|depot| depot.date > depuis)
+                .flat_map(|depot| &depot.depot.remplace)
+                .any(|nom| self.nomme(nom).is_some_and(|vise| vise.cle == sujet.cle))
+        })
     }
 
     /// Les dossiers de la liste, dans l'ordre des noms, les archives en dernier. Leurs sujets : du plus
@@ -324,7 +350,7 @@ mod tests {
         let racine = livrables(&[
             ("La plage", "Lieux"),
             ("Le port", "lieu"),
-            ("Le crabe", "Créatures"),
+            ("Le crabe", "Creatures"),
             ("La vieille carte", "archivé"),
             ("Un essai", ""),
         ]);
@@ -332,7 +358,7 @@ mod tests {
         assert_eq!(
             liste(ici),
             attendu(&[
-                ("Créatures", &["Le crabe"]),
+                ("Creatures", &["Le crabe"]),
                 ("Lieux", &["La plage", "Le port"]),
                 ("Archives", &["La vieille carte"]),
                 ("", &["Un essai"]),
@@ -445,6 +471,41 @@ mod tests {
             rayons.ranger(sujets, "");
         });
         assert_eq!(liste(ici), attendu(&[("", &["La plage", "Le port"])]));
+    }
+
+    #[test]
+    fn une_livraison_archive_ce_qu_elle_remplace() {
+        let racine = livrables(&[("La plage", "Lieux"), ("Le port", "Lieux")]);
+        let ici = racine.path();
+        // Même rangé à la main, avant.
+        std::fs::write(
+            ici.join(FICHIER),
+            r#"{ "dossiers": [ { "nom": "Lieux", "sujets": ["la-plage"] } ] }"#,
+        )
+        .unwrap();
+        livrer(ici, "La baie", 21, "Lieux");
+        let fichier = ici.join("la-baie/2026-12-24-2100-agent/depot.json");
+        let mut json: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&fichier).unwrap()).unwrap();
+        json["remplace"] = "la plage".into();
+        std::fs::write(&fichier, json.to_string()).unwrap();
+        let remplacee = attendu(&[
+            ("Lieux", &["La baie", "Le port"]),
+            ("Archives", &["La plage"]),
+            ("", &[]),
+        ]);
+        let toutes = attendu(&[("Lieux", &["La baie", "La plage", "Le port"]), ("", &[])]);
+        assert_eq!(liste(ici), remplacee);
+        // Une nouvelle livraison l'en ressort.
+        livrer(ici, "La plage", 22, "");
+        assert_eq!(liste(ici), toutes);
+        std::fs::remove_dir_all(ici.join("la-plage/2026-12-24-2200-agent")).unwrap();
+        assert_eq!(liste(ici), remplacee);
+        // La main de la personne aussi, et pour de bon.
+        changer(ici, &["la-plage"], |rayons, sujets| {
+            rayons.ranger(sujets, "Lieux");
+        });
+        assert_eq!(liste(ici), toutes);
     }
 
     #[test]

@@ -144,7 +144,7 @@ pub fn lire(chemin: &Path) -> Lecture {
     match decoder(chemin) {
         Ok(tailles) => Lecture::Prete(Arc::new(tailles)),
         Err(erreur) => {
-            log::warn!("image illisible, {} : {erreur}", chemin.display());
+            log::warn!("unreadable image, {}: {erreur}", chemin.display());
             Lecture::Ratee(erreur.into())
         }
     }
@@ -152,11 +152,11 @@ pub fn lire(chemin: &Path) -> Lecture {
 
 fn decoder(chemin: &Path) -> Result<Tailles, String> {
     let mut image = image::ImageReader::open(chemin)
-        .map_err(|_| "le fichier n'est pas là".to_string())?
+        .map_err(|_| "the file is not there".to_string())?
         .with_guessed_format()
         .map_err(|erreur| erreur.to_string())?
         .decode()
-        .map_err(|erreur| format!("ce n'est pas une image lisible ({erreur})"))?;
+        .map_err(|erreur| format!("this is not a readable image ({erreur})"))?;
     if image.width().max(image.height()) > PLUS_GRAND_COTE {
         image = image.thumbnail(PLUS_GRAND_COTE, PLUS_GRAND_COTE);
     }
@@ -167,7 +167,7 @@ fn decoder(chemin: &Path) -> Result<Tailles, String> {
 pub fn preparer(mut pixels: image::RgbaImage) -> Result<Tailles, String> {
     let (largeur, hauteur) = pixels.dimensions();
     if largeur == 0 || hauteur == 0 {
-        return Err("l'image est vide".to_string());
+        return Err("the image is empty".to_string());
     }
     // La carte graphique attend bleu, vert, rouge.
     for pixel in pixels.chunks_exact_mut(4) {
@@ -220,7 +220,7 @@ fn moitie(image: &image::RgbaImage) -> image::RgbaImage {
             }
         }
     }
-    image::RgbaImage::from_raw(largeur, hauteur, sortie).expect("quatre octets par pixel")
+    image::RgbaImage::from_raw(largeur, hauteur, sortie).expect("four bytes per pixel")
 }
 
 #[cfg(test)]

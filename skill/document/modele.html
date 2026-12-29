@@ -1,64 +1,65 @@
 <!DOCTYPE html>
-<html lang="fr">
+<!-- The language of the person you write for, not the one of this example: lang="fr", lang="es"… -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Le sujet, en trois mots</title>
+<title>The subject, in three words</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="calque/document.css">
 <style>
-/* La couleur du sujet, prise dans l'image d'ouverture. Ici, seulement ce qui est propre à cette page. */
+/* The colour of the subject, taken from the opening image. Here, only what belongs to this page. */
 :root { --ambiance: #3f6b7a; }
 </style>
 </head>
 <body>
 
-<!-- 1. L'image du sujet, et le résultat posé dessus. Qui ne lit que ça sait l'essentiel. -->
+<!-- 1. The image of the subject, with the result on top of it. Whoever reads only this knows the essential. -->
 <header class="ouverture">
-  <img class="image" src="images/ouverture.webp" alt="Ce qu'on voit sur l'image">
+  <img class="image" src="images/opening.webp" alt="What the image shows">
   <div class="dire">
-    <h1>Le résultat, en une phrase</h1>
-    <p class="chapeau">Une ou deux phrases pour quelqu'un qui n'a rien suivi : de quoi on parle, et ce que ça change pour le jeu.</p>
+    <h1>The result, in one sentence</h1>
+    <p class="chapeau">One or two sentences for someone who has followed nothing: what this is about, and what it changes for the game.</p>
   </div>
 </header>
 
 <main class="doc">
 
-  <!-- 2. Où ça en est. Toujours les trois, dans cet ordre. Rien à dire : <div class="rien">, et « Rien pour l'instant. » -->
+  <!-- 2. Where it stands. Always all three, in this order. Nothing to say: <div class="rien">, and “Nothing for now.” -->
   <dl class="ou">
-    <div><dt class="etat valide">Validé</dt><dd>Ce que la personne a déjà accepté, et rien d'autre.</dd></div>
-    <div><dt class="etat propose">Proposé</dt><dd>Ce que tu ajoutes et qu'elle n'a pas encore vu.</dd></div>
-    <div><dt class="etat pas-teste">Pas testé</dt><dd>Ce que tu n'as pas pu vérifier.</dd></div>
+    <div><dt class="etat valide">Approved</dt><dd>What the person has already accepted, and nothing else.</dd></div>
+    <div><dt class="etat propose">Proposed</dt><dd>What you add and they have not seen yet.</dd></div>
+    <div><dt class="etat pas-teste">Not tested</dt><dd>What you could not check.</dd></div>
   </dl>
 
-  <!-- 3. La question. Rien à décider : enlève la carte. Les mots en gras reviennent tels quels dans la note. -->
+  <!-- 3. The question. Nothing to decide: remove the card. The words in bold come back as they are in the note. -->
   <section class="trancher">
-    <h2>La question, comme on la poserait à voix haute ?</h2>
-    <p class="pourquoi">Ce qu'il faut savoir pour y répondre, en une phrase.</p>
+    <h2>The question, as you would ask it out loud?</h2>
+    <p class="pourquoi">What one needs to know to answer it, in one sentence.</p>
     <div class="options">
-      <button class="option"><b>La réponse que tu conseilles <span class="conseil">Conseillé</span></b><span class="dit">Ce qu'on y gagne, et ce que ça coûte.</span></button>
-      <button class="option"><b>L'autre réponse</b><span class="dit">Ce qu'on y gagne, et ce que ça coûte.</span></button>
+      <button class="option"><b>The answer you recommend <span class="conseil">Recommended</span></b><span class="dit">What it brings, and what it costs.</span></button>
+      <button class="option"><b>The other answer</b><span class="dit">What it brings, and what it costs.</span></button>
     </div>
-    <p class="suite">Ce qui se passe en attendant sa réponse.</p>
+    <p class="suite">What happens while waiting for their answer.</p>
   </section>
 
-  <!-- 4. Le travail : une partie par idée, avec les pièces de document.md. -->
+  <!-- 4. The work: one part per idea, with the pieces from document.md. -->
   <section class="partie">
-    <div class="titre"><h2>Ce que montre cette partie</h2><p>Une phrase pour savoir comment la lire.</p></div>
+    <div class="titre"><h2>What this part shows</h2><p>One sentence to know how to read it.</p></div>
     <div>
-      <p>Un dessin, un tableau, des courbes, un son, un essai à jouer.</p>
+      <p>A drawing, a table, curves, a sound, something to play.</p>
     </div>
   </section>
 
-  <!-- 5. Tout le détail, replié : la méthode, les nombres, ce qui a été écarté. -->
+  <!-- 5. All the detail, folded: the method, the numbers, what was set aside. -->
   <section class="partie">
-    <div class="titre"><h2>Pour aller plus loin</h2><p>Le détail, pour vérifier.</p></div>
+    <div class="titre"><h2>Going further</h2><p>The detail, to check.</p></div>
     <div>
-      <details class="plus"><summary>Comment c'est mesuré</summary><div><p>Combien d'essais, avec quoi, et ce que ça ne dit pas.</p></div></details>
+      <details class="plus"><summary>How it is measured</summary><div><p>How many tries, with what, and what it does not say.</p></div></details>
     </div>
   </section>
 
-  <p class="source">D'où viennent les images et les nombres.</p>
+  <p class="source">Where the images and the numbers come from.</p>
 </main>
 
 <script src="calque/document.js"></script>

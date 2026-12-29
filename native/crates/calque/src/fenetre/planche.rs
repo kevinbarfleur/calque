@@ -284,16 +284,14 @@ impl Fenetre {
     ) -> AnyElement {
         let element = &vue.elements[montre.rang];
         let planche = match &element.fichier {
-            None => self.dire("Ce dépôt ne dit pas quelle image montrer.", None, cx),
+            None => self.dire("This delivery does not say which image to show.", None, cx),
             Some(fichier) => {
                 let chemin = vue.depot.chemin(fichier);
                 match self.image(&chemin, cx) {
-                    Lecture::EnCours => self.dire("Lecture de l'image…", None, cx),
-                    Lecture::Ratee(erreur) => self.dire(
-                        format!("« {fichier} » ne peut pas être montré."),
-                        Some(erreur),
-                        cx,
-                    ),
+                    Lecture::EnCours => self.dire("Reading the image…", None, cx),
+                    Lecture::Ratee(erreur) => {
+                        self.dire(format!("“{fichier}” cannot be shown."), Some(erreur), cx)
+                    }
                     Lecture::Prete(tailles) => {
                         self.planche(montre, vue, &chemin, element, &tailles, cx)
                     }
@@ -358,7 +356,7 @@ impl Fenetre {
                 if let Err(erreur) =
                     window.paint_image(ou, ou, Corners::default(), version.clone(), 0, false)
                 {
-                    log::warn!("l'image ne s'est pas dessinée : {erreur:#}");
+                    log::warn!("the image was not drawn: {erreur:#}");
                 }
             },
         )
@@ -644,7 +642,7 @@ impl Fenetre {
             div()
                 .id("joueur")
                 .role(Role::Image)
-                .aria_label("Tu es ici")
+                .aria_label("You are here")
                 .absolute()
                 .left(px(x - COTE / 2.))
                 .top(px(y - COTE / 2.))
@@ -791,7 +789,7 @@ impl Fenetre {
                     .rounded(radius::CONTROL)
                     .cursor_pointer()
                     .hover(|ligne| ligne.bg(couleurs.wash(couleurs.state.plate)))
-                    .tooltip(ui::tooltip(if cachee { "Montrer" } else { "Cacher" }))
+                    .tooltip(ui::tooltip(if cachee { "Show" } else { "Hide" }))
                     .child(
                         div()
                             .flex_none()
@@ -838,7 +836,7 @@ impl Fenetre {
             .dans_le_niveau(etage)
             .filter(|_| self.peut_y_aller(montre))
             .map(|ou| {
-                Button::new("lieu.y-aller", "Y aller")
+                Button::new("lieu.y-aller", "Go there")
                     .icon(IconName::Footprints)
                     .on_click(cx.listener(move |this, _, _, cx| this.y_aller(ou, cx)))
             });
@@ -846,7 +844,7 @@ impl Fenetre {
             .iter()
             .find(|sorte| sorte.nom == lieu.sorte)
             .map(|sorte| (sorte.nom.clone(), sorte.couleur));
-        let hauteur = lieu.hauteur().map(|y| format!("Hauteur : {} m", nombre(y)));
+        let hauteur = lieu.hauteur().map(|y| format!("Height: {} m", nombre(y)));
         div()
             .absolute()
             .bottom(space::LG)
@@ -898,10 +896,10 @@ impl Fenetre {
                     .pt(space::XS)
                     .children(y_aller)
                     .child(
-                        Button::new("lieu.en-parler", "En parler dans ta note")
+                        Button::new("lieu.en-parler", "Mention it in your note")
                             .icon(IconName::MessageSquare)
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.ajouter_a_la_note(&format!("{nom} : "), window, cx);
+                                this.ajouter_a_la_note(&format!("{nom}: "), window, cx);
                             })),
                     ),
             )
@@ -927,8 +925,8 @@ impl Fenetre {
         // Où est le joueur se demande : la carte ne bouge pas toute seule sous la souris.
         let ou_suis_je = (vue.genre == Genre::Carte && self.joueur(&montre.sujet.cle).is_some())
             .then(|| {
-                IconButton::new("zoom.joueur", IconName::LocateFixed, "Montrer où je suis")
-                    .on_click(cx.listener(|this, _, _, cx| {
+                IconButton::new("zoom.joueur", IconName::LocateFixed, "Show where I am").on_click(
+                    cx.listener(|this, _, _, cx| {
                         let biblio = this.biblio.clone();
                         if let Some(montre) = this.montre(&biblio)
                             && let Some(carte) = montre.vue
@@ -936,7 +934,8 @@ impl Fenetre {
                             this.suivre_le_joueur(&montre.sujet.cle, carte);
                             cx.notify();
                         }
-                    }))
+                    }),
+                )
             });
         div()
             .absolute()
@@ -950,7 +949,7 @@ impl Fenetre {
             .rounded(radius::CARD)
             .elevated(Elevation::Floating, &couleurs)
             .children(ou_suis_je)
-            .child(bouton("zoom.moins", IconName::Minus, "Éloigner", 1. / 1.4))
+            .child(bouton("zoom.moins", IconName::Minus, "Zoom out", 1. / 1.4))
             .child(
                 div()
                     .w(px(48.))
@@ -961,13 +960,14 @@ impl Fenetre {
                     .text_color(couleurs.text_secondary)
                     .child(format!("{} %", (regard.echelle * 100.).round())),
             )
-            .child(bouton("zoom.plus", IconName::Plus, "Approcher", 1.4))
+            .child(bouton("zoom.plus", IconName::Plus, "Zoom in", 1.4))
             .child(
-                IconButton::new("zoom.entier", IconName::Maximize, "Voir l'image entière")
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                IconButton::new("zoom.entier", IconName::Maximize, "See the whole image").on_click(
+                    cx.listener(move |this, _, _, cx| {
                         this.regards.remove(&entier);
                         cx.notify();
-                    })),
+                    }),
+                ),
             )
             .into_any_element()
     }

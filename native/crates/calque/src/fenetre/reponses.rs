@@ -8,10 +8,13 @@ use super::Fenetre;
 use super::note::Place;
 use crate::bibliotheque::{DepotLu, Sujet, VueMontree};
 use crate::depot::Genre;
-use crate::retours::Reponse;
-use crate::web::{Dit, Parole};
+use crate::retours::{Bloc, Reponse};
+use crate::web::{Cible, Dit, Parole};
 use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, Window, div};
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Role,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+};
 use ui::tokens::{radius, space, text};
 use ui::{ActiveTheme as _, ControlSize, IconButton, IconName};
 
@@ -45,7 +48,7 @@ fn repondre(
 
 /// Les pages d'un dépôt, dans l'ordre de leurs boutons : le fichier de chacune, et son nom s'il y en a
 /// plusieurs.
-fn pages(depot: &DepotLu) -> Vec<(String, String)> {
+pub(super) fn pages(depot: &DepotLu) -> Vec<(String, String)> {
     let Some(vue) = depot.depot.vues.iter().find(|vue| vue.genre == Genre::Page) else {
         return Vec::new();
     };
@@ -81,38 +84,53 @@ fn repondu<'a>(sujet: &'a Sujet, depot: &DepotLu, page: &str) -> Vec<&'a Reponse
 impl Fenetre {
     /// Une page a parlé : elle demande ce qu'on lui avait répondu, ou dit ce qu'on vient d'y répondre.
     /// Elle reçoit la même chose en retour, et sait alors que c'est noté.
-    pub(super) fn entendre(&mut self, parole: Parole, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn entendre(&mut self, parole: Parole, window: &mut Window, cx: &mut Context<Self>) {
         let biblio = self.biblio.clone();
         let Some((sujet, depot)) = biblio.depot(&parole.dossier) else {
             return;
         };
         let page = parole.page;
         self.page_ouverte = Some((parole.dossier, page.clone()));
-        if let Dit::Reponses { reponses } = parole.dit {
-            let pages = pages(depot);
-            let titre = (pages.iter())
-                .find(|(autre, _)| *autre == page)
-                .map_or("", |(_, titre)| titre.as_str());
-            let reponses = (reponses.into_iter())
-                .filter(|dite| !dite.reponse.trim().is_empty())
-                .map(|dite| Reponse {
-                    page: page.clone(),
-                    titre: titre.to_string(),
-                    ..dite
-                });
-            let place = Place {
-                sujet: sujet.cle.clone(),
-                depot: depot.cle.clone(),
-                vue: Genre::Page,
-            };
-            self.message = None;
-            self.changer_la_note(
-                &place,
-                |note| repondre(&mut note.reponses, &page, reponses, &pages),
-                cx,
-            );
+        let place = Place {
+            sujet: sujet.cle.clone(),
+            depot: depot.cle.clone(),
+            vue: Genre::Page,
+        };
+        let pages = pages(depot);
+        let titre = (pages.iter())
+            .find(|(autre, _)| *autre == page)
+            .map_or(String::new(), |(_, titre)| titre.clone());
+        let elle_s_ouvre = matches!(parole.dit, Dit::Lire);
+        match parole.dit {
+            Dit::Lire => {}
+            Dit::Reponses { reponses } => {
+                let reponses = (reponses.into_iter())
+                    .filter(|dite| !dite.reponse.trim().is_empty())
+                    .map(|dite| Reponse {
+                        page: page.clone(),
+                        titre: titre.clone(),
+                        ..dite
+                    });
+                self.message = None;
+                self.changer_la_note(
+                    &place,
+                    |note| repondre(&mut note.reponses, &page, reponses, &pages),
+                    cx,
+                );
+            }
+            Dit::Annoter { bloc } => {
+                let bloc = Bloc {
+                    page,
+                    titre,
+                    ..bloc
+                };
+                self.annoter(place, bloc, window, cx);
+            }
         }
         self.rappeler_a_la_page();
+        if elle_s_ouvre {
+            self.viser_si_c_est_elle();
+        }
     }
 
     /// Dit à la page ouverte ce qu'on lui a répondu, même cachée. Elle sait alors que c'est noté.
@@ -122,6 +140,12 @@ impl Fenetre {
             && let Some(web) = &self.web
         {
             web.rappeler(&depot.dossier, page, &repondu(sujet, depot, page));
+            let place = Place {
+                sujet: sujet.cle.clone(),
+                depot: depot.cle.clone(),
+                vue: Genre::Page,
+            };
+            self.numeroter_la_page(&place, &depot.dossier, page);
         }
     }
 
@@ -160,13 +184,23 @@ impl Fenetre {
                     let retirer = IconButton::new(
                         format!("reponse.{rang}.retirer"),
                         IconName::X,
-                        format!("Retirer ta réponse : {}", dite.question),
+                        format!("Remove your answer: {}", dite.question),
                     )
                     .size(ControlSize::Small)
-                    .on_click(
-                        cx.listener(move |this, _, _, cx| this.retirer_une_reponse(rang, cx)),
-                    );
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.retirer_une_reponse(rang, cx);
+                    }));
+                    let (page, question) = (dite.page.clone(), dite.question.clone());
                     div()
+                        .id(SharedString::from(format!("reponse.{rang}")))
+                        .role(Role::Button)
+                        .aria_label(format!("Go to the question: {question}"))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let cible = Cible::Question(question.clone());
+                            this.montrer_dans_la_page(&page, cible, cx);
+                        }))
                         .flex()
                         .items_start()
                         .gap(space::SM)
@@ -210,7 +244,7 @@ pub(super) fn une_reponse(dite: &Reponse, cx: &Context<Fenetre>) -> AnyElement {
             ),
         )
         .when(reste > 0, |bloc| {
-            bloc.child(discret().child(format!("et {reste} autres")))
+            bloc.child(discret().child(format!("and {reste} more")))
         })
         .into_any_element()
 }

@@ -55,17 +55,17 @@ pub struct Endroit {
 impl fmt::Display for Endroit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         const VENTS: [&str; 8] = [
-            "au nord",
-            "au nord-est",
-            "à l'est",
-            "au sud-est",
-            "au sud",
-            "au sud-ouest",
-            "à l'ouest",
-            "au nord-ouest",
+            "north",
+            "north-east",
+            "east",
+            "south-east",
+            "south",
+            "south-west",
+            "west",
+            "north-west",
         ];
         if !self.pres_de.is_empty() {
-            write!(f, "près de « {} », ", self.pres_de)?;
+            write!(f, "near “{}”, ", self.pres_de)?;
         }
         // Un point, pas une virgule : ces nombres se recopient dans le niveau.
         write!(f, "x {:.1}, y {:.1}", self.x, self.y)?;
@@ -74,10 +74,10 @@ impl fmt::Display for Endroit {
         }
         if let Some(cap) = self.cap {
             let vent = VENTS[(cap.rem_euclid(360.) / 45.).round() as usize % 8];
-            write!(f, ", face {vent}")?;
+            write!(f, ", facing {vent}")?;
         }
         if !self.ici.is_empty() {
-            write!(f, ", « {} »", self.ici)?;
+            write!(f, ", “{}”", self.ici)?;
         }
         Ok(())
     }
@@ -91,7 +91,7 @@ pub struct Etape {
 
 impl fmt::Display for Etape {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "« {} »", self.ici)
+        write!(f, "“{}”", self.ici)
     }
 }
 
@@ -108,10 +108,10 @@ pub struct Devant {
 
 impl fmt::Display for Devant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let titre = format!("« {} »", self.titre);
+        let titre = format!("“{}”", self.titre);
         match (self.secondes.map(temps::moment), self.titre.is_empty()) {
-            (Some(moment), true) => write!(f, "à {moment}"),
-            (Some(moment), false) => write!(f, "à {moment} de {titre}"),
+            (Some(moment), true) => write!(f, "at {moment}"),
+            (Some(moment), false) => write!(f, "at {moment} of {titre}"),
             (None, _) => f.write_str(&titre),
         }
     }
@@ -164,10 +164,10 @@ impl Ou {
     /// Ce qui annonce les lignes écrites là.
     fn en_tete(&self) -> String {
         match self {
-            Self::Niveau(endroit) if endroit.pres_de.is_empty() => format!("En {endroit} :"),
-            Self::Niveau(endroit) => format!("P{} :", &endroit.to_string()[1..]),
-            Self::Jeu(etape) => format!("Le jeu disait {etape} :"),
-            Self::Devant(devant) => format!("{devant} :"),
+            Self::Niveau(endroit) if endroit.pres_de.is_empty() => format!("At {endroit}:"),
+            Self::Niveau(endroit) => format!("N{}:", &endroit.to_string()[1..]),
+            Self::Jeu(etape) => format!("The game said {etape}:"),
+            Self::Devant(devant) => format!("{devant}:"),
         }
     }
 }
@@ -207,6 +207,53 @@ impl Reponse {
     }
 }
 
+/// Ce qu'on a écrit sur un bloc d'une page : un paragraphe, une image, une ligne de tableau.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Bloc {
+    /// Mot pour mot ce qui a été tapé.
+    #[serde(default)]
+    pub texte: String,
+    /// Le début de ce que dit le bloc.
+    #[serde(default)]
+    pub extrait: String,
+    /// Le titre sous lequel il est.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub section: String,
+    /// Le fichier de la page, dans le dépôt.
+    #[serde(default)]
+    pub page: String,
+    /// Le nom de la page, si la vue en montre plusieurs.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub titre: String,
+    /// Où il est dans la page, comme l'écrit une feuille de style.
+    #[serde(default)]
+    pub ancre: String,
+    /// Sa place dans la page, pour garder les notes dans l'ordre où on la lit.
+    #[serde(default)]
+    pub rang: usize,
+}
+
+impl Bloc {
+    pub fn est_le_meme(&self, autre: &Self) -> bool {
+        self.page == autre.page && self.ancre == autre.ancre
+    }
+
+    /// « On “Le début du bloc”, in “La section” (Le bilan): »
+    fn en_tete(&self) -> String {
+        let section = if self.section.is_empty() || self.section == self.extrait {
+            String::new()
+        } else {
+            format!(", in “{}”", self.section)
+        };
+        let page = if self.titre.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", self.titre)
+        };
+        format!("On “{}”{section}{page}:", self.extrait)
+    }
+}
+
 /// Une note, comme elle est écrite sur le disque.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Retour {
@@ -225,6 +272,9 @@ pub struct Retour {
     /// Ce qu'on a répondu dans les pages du dépôt.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reponses: Vec<Reponse>,
+    /// Ce qu'on a écrit sur des blocs de ces pages, dans l'ordre où on les lit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocs: Vec<Bloc>,
     /// La vue à laquelle elle est accrochée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vue: Option<Genre>,
@@ -267,12 +317,32 @@ impl Retour {
 
     /// Il y a quelque chose à y lire, à part « C'est bon ».
     pub fn dit_quelque_chose(&self) -> bool {
-        !self.texte.trim().is_empty() || !self.photos.is_empty() || !self.reponses.is_empty()
+        !self.texte.trim().is_empty()
+            || !self.photos.is_empty()
+            || !self.reponses.is_empty()
+            || !self.blocs.is_empty()
     }
 
     /// Elle ne dit rien : elle ne compte pour personne.
     pub fn est_vide(&self) -> bool {
         self.avis != Avis::Bon && !self.dit_quelque_chose()
+    }
+
+    /// Écrit sur un bloc. Sans texte, il n'y a plus rien à en dire. `rang_de` donne la place d'une page.
+    pub fn annoter(&mut self, bloc: &Bloc, texte: &str, rang_de: impl Fn(&str) -> usize) {
+        let vide = texte.trim().is_empty();
+        match self.blocs.iter().position(|autre| autre.est_le_meme(bloc)) {
+            Some(rang) if vide => {
+                self.blocs.remove(rang);
+            }
+            Some(rang) => self.blocs[rang].texte = texte.to_string(),
+            None if vide => {}
+            None => self.blocs.push(Bloc {
+                texte: texte.to_string(),
+                ..bloc.clone()
+            }),
+        }
+        ranger_les_blocs(&mut self.blocs, rang_de);
     }
 
     /// Ses lignes, et d'où chacune a été écrite.
@@ -353,7 +423,7 @@ impl Retour {
                 let dossier = racine.join(&cle);
                 std::fs::create_dir(&dossier).ok().map(|()| (cle, dossier))
             })
-            .ok_or_else(|| std::io::Error::other("impossible de créer le dossier de la note"))?;
+            .ok_or_else(|| std::io::Error::other("could not create the note's folder"))?;
         Ok(())
     }
 
@@ -394,7 +464,7 @@ impl Retour {
         self.photos.retain(|autre| autre != photo);
         self.ou_des_photos.remove(photo);
         if let Err(erreur) = std::fs::remove_file(self.dossier.join(photo)) {
-            log::warn!("{photo} reste dans {} : {erreur}", self.dossier.display());
+            log::warn!("{photo} stays in {}: {erreur}", self.dossier.display());
         }
     }
 
@@ -402,23 +472,26 @@ impl Retour {
     pub fn joindre_le_journal(&mut self, journal: &Path) {
         match copier_le_journal(journal, &self.dossier.join(JOURNAL)) {
             Ok(()) => self.journal = Some(JOURNAL.into()),
-            Err(erreur) => log::warn!("journal du jeu non joint : {erreur}"),
+            Err(erreur) => log::warn!("game log not attached: {erreur}"),
         }
     }
 
     /// Ce qu'un agent en lit : « C'est bon », les réponses données dans les pages, ce qui est écrit et
     /// d'où, puis les fichiers.
     pub fn en_clair(&self) -> String {
-        let bon = (self.avis == Avis::Bon).then(|| "C'est bon pour moi.".to_string());
+        let bon = (self.avis == Avis::Bon).then(|| "All good for me.".to_string());
         let reponses = self.reponses.iter().map(|dite| {
             let reponse = dite.reponse.replace('\n', "\n→ ");
             format!("{}\n→ {reponse}", dite.intitule())
         });
+        let blocs =
+            (self.blocs.iter()).map(|bloc| format!("{}\n{}", bloc.en_tete(), bloc.texte.trim()));
         let cadence = (self.images_par_seconde)
-            .map(|images| format!("Le jeu montrait {images} images par seconde."));
+            .map(|images| format!("The game was running at {images} frames per second."));
         let parts: Vec<String> = bon
             .into_iter()
             .chain(reponses)
+            .chain(blocs)
             .chain(self.paragraphes())
             .chain(cadence)
             .chain(self.fichiers())
@@ -448,7 +521,7 @@ impl Retour {
                 let en_tete = match ou {
                     Some(ou) => ou.en_tete(),
                     // Après un endroit du jeu, il faut dire qu'on n'y est plus.
-                    None if dans_le_jeu => "Hors du jeu :".into(),
+                    None if dans_le_jeu => "Outside the game:".into(),
                     None => return Some(texte),
                 };
                 dans_le_jeu = true;
@@ -465,11 +538,16 @@ impl Retour {
                 Some(ou) => format!("- {photo}, {ou}"),
                 None => format!("- {photo}"),
             });
-        let journal = (self.journal.iter()).map(|nom| format!("- {nom}, ce que le jeu a écrit"));
+        let journal = (self.journal.iter()).map(|nom| format!("- {nom}, what the game wrote"));
         let fichiers: Vec<String> = photos.chain(journal).collect();
         (!fichiers.is_empty())
-            .then(|| format!("Dans {} :\n{}", self.dossier.display(), fichiers.join("\n")))
+            .then(|| format!("In {}:\n{}", self.dossier.display(), fichiers.join("\n")))
     }
+}
+
+/// Les blocs dans l'ordre où on les lit : page après page, de haut en bas.
+pub fn ranger_les_blocs(blocs: &mut [Bloc], rang_de: impl Fn(&str) -> usize) {
+    blocs.sort_by_key(|bloc| (rang_de(&bloc.page), bloc.rang));
 }
 
 /// La ligne vient d'une ancienne, corrigée ou coupée : au moins la moitié de ses lettres y étaient déjà,
@@ -650,7 +728,7 @@ mod tests {
         let mut note = lire(dossier.path()).unwrap().unwrap();
         assert!(
             note.en_clair()
-                .starts_with("« Le crabe » :\nTrop rond.\nEt trop petit.\n\nDans ")
+                .starts_with("“Le crabe”:\nTrop rond.\nEt trop petit.\n\nIn ")
         );
         // On la continue devant un autre dessin : ce qui était écrit garde le sien.
         note.ecrire_le_texte(
@@ -661,10 +739,10 @@ mod tests {
         let lignes: Vec<(usize, String)> = (note.ou_des_lignes.iter())
             .map(|(ligne, ou)| (*ligne, ou.to_string()))
             .collect();
-        let crabe = "« Le crabe »".to_string();
+        let crabe = "“Le crabe”".to_string();
         assert_eq!(
             lignes,
-            [(1, crabe.clone()), (2, crabe), (3, "« La taupe »".into())]
+            [(1, crabe.clone()), (2, crabe), (3, "“La taupe”".into())]
         );
     }
 
@@ -736,9 +814,9 @@ mod tests {
         assert_eq!(note.ou_des_lignes.len(), 3, "il regarde ailleurs");
         note.ecrire_le_texte("Un\nDeux\nTrois\nQuatre", None);
         let clair = note.en_clair();
-        let attendu = "En x 10.0, y 25.0, z 3.0, face au nord :\nUn\nDeux\n\n\
-                       En x 11.2, y 25.0, z 3.0, face au sud-est :\nTrois\n\n\
-                       Hors du jeu :\nQuatre";
+        let attendu = "At x 10.0, y 25.0, z 3.0, facing north:\nUn\nDeux\n\n\
+                       At x 11.2, y 25.0, z 3.0, facing south-east:\nTrois\n\n\
+                       Outside the game:\nQuatre";
         assert_eq!(clair, attendu);
     }
 
@@ -770,7 +848,7 @@ mod tests {
         note.avis = Avis::Bon;
         assert_eq!(
             note.en_clair(),
-            format!("C'est bon pour moi.\n\n{reponses}\n\nEt vite.")
+            format!("All good for me.\n\n{reponses}\n\nEt vite.")
         );
         note.reponses.clear();
         let ecrit = serde_json::to_string(&note).unwrap();
@@ -780,6 +858,47 @@ mod tests {
                 "{absent} ne s'écrit que s'il y en a"
             );
         }
+    }
+
+    #[test]
+    fn un_agent_lit_ce_qui_est_ecrit_sur_un_bloc() {
+        let bloc = |extrait: &str, page: &str, rang| Bloc {
+            extrait: extrait.into(),
+            section: "Le feu".into(),
+            page: page.into(),
+            ancre: format!("body>p:nth-child({rang})"),
+            rang,
+            ..Bloc::default()
+        };
+        let ordre = |page: &str| usize::from(page != "a.html");
+        let mut note = note(Genre::Page, "");
+        note.annoter(&bloc("Rien.", "a.html", 1), " \n", ordre);
+        assert!(
+            note.est_vide(),
+            "un bloc ouvert sans rien écrire ne compte pas"
+        );
+        note.annoter(
+            &bloc("Il brûle trois tours.", "b.html", 2),
+            "Trop long.",
+            ordre,
+        );
+        note.annoter(&bloc("Il saute.", "a.html", 9), "Deux cases.", ordre);
+        note.annoter(&bloc("Le feu", "a.html", 3), "Et la fumée ?", ordre);
+        note.annoter(&bloc("Il saute.", "a.html", 9), "Trois cases.\n", ordre);
+        assert!(note.dit_quelque_chose());
+        assert_eq!(
+            note.en_clair(),
+            "On “Le feu”:\nEt la fumée ?\n\n\
+             On “Il saute.”, in “Le feu”:\nTrois cases.\n\n\
+             On “Il brûle trois tours.”, in “Le feu”:\nTrop long."
+        );
+        let relue: Retour = serde_json::from_str(&serde_json::to_string(&note).unwrap()).unwrap();
+        assert_eq!(relue.blocs, note.blocs);
+        for (extrait, page, rang) in [("", "b.html", 2), ("", "a.html", 9), ("", "a.html", 3)] {
+            note.annoter(&bloc(extrait, page, rang), "", ordre);
+        }
+        assert!(note.est_vide());
+        assert!(!serde_json::to_string(&note).unwrap().contains("blocs"));
     }
 
     #[test]
@@ -801,13 +920,13 @@ mod tests {
         let garde = std::fs::read_to_string(note.dossier.join("niveau.txt")).unwrap();
         assert_eq!(garde, "Vulkan 1.3\nUne erreur.");
         let attendu = format!(
-            "Près de « Le phare », x 63.2, y 25.0, z -44.0, face au nord-ouest :\n\
+            "Near “Le phare”, x 63.2, y 25.0, z -44.0, facing north-west:\n\
              Trop vide.\n\n\
-             Le jeu montrait 58 images par seconde.\n\n\
-             Dans {} :\n\
-             - photo-1.png, près de « Le phare », x 63.2, y 25.0, z -44.0, face au sud\n\
+             The game was running at 58 frames per second.\n\n\
+             In {}:\n\
+             - photo-1.png, near “Le phare”, x 63.2, y 25.0, z -44.0, facing south\n\
              - photo-2.png\n\
-             - niveau.txt, ce que le jeu a écrit",
+             - niveau.txt, what the game wrote",
             note.dossier.display()
         );
         assert_eq!(note.en_clair(), attendu);
@@ -831,11 +950,11 @@ mod tests {
         });
         note.joindre("photo-1.png".into(), Some(etape("combat 2, à 4 s")));
         note.joindre("photo-2.png".into(), Some(place));
-        let attendu = "Le jeu disait « combat 2, à 9 s » :\n\
+        let attendu = "The game said “combat 2, à 9 s”:\n\
                        Trop court.\n\n\
-                       Dans  :\n\
-                       - photo-1.png, « combat 2, à 4 s »\n\
-                       - photo-2.png, près de « Le marchand », x 640.0, y 88.5, « jour 3 »";
+                       In :\n\
+                       - photo-1.png, “combat 2, à 4 s”\n\
+                       - photo-2.png, near “Le marchand”, x 640.0, y 88.5, “jour 3”";
         assert_eq!(note.en_clair(), attendu);
         let ecrit = serde_json::to_string(&note.ou).unwrap();
         assert_eq!(ecrit, r#"{"ici":"combat 2, à 9 s"}"#);
@@ -855,12 +974,12 @@ mod tests {
         ] {
             note.joindre(nom.into(), Some(ou));
         }
-        let attendu = "« Le combat » :\n\
+        let attendu = "“Le combat”:\n\
                        Trop fort.\n\n\
-                       Dans  :\n\
-                       - photo-1.png, à 0 min 47 de « Le combat »\n\
-                       - photo-2.png, à 1 min 05\n\
-                       - photo-3.png, « Le village »";
+                       In :\n\
+                       - photo-1.png, at 0 min 47 of “Le combat”\n\
+                       - photo-2.png, at 1 min 05\n\
+                       - photo-3.png, “Le village”";
         assert_eq!(note.en_clair(), attendu);
         // Seul dans sa vue, un morceau est déjà nommé par le dépôt.
         assert_eq!(devant("", Some(90.)).sans_moment(), None);

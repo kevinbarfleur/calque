@@ -56,6 +56,49 @@ pub fn ramener_devant(fenetre: isize) {
 #[cfg(not(windows))]
 pub fn ramener_devant(_: isize) {}
 
+/// Demande à Windows de confier à Calque les adresses `<protocole>://…`, pour cette personne seulement.
+/// L'installeur l'écrit aussi ; mais Calque se met à jour sans lui, et peut changer de dossier.
+#[cfg(windows)]
+pub fn recevoir_les_liens(protocole: &str, argument: &str) -> std::io::Result<()> {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
+    let large = |texte: &str| -> Vec<u16> { texte.encode_utf16().chain([0]).collect() };
+    let racine = format!("Software\\Classes\\{protocole}");
+    let programme = std::env::current_exe()?;
+    let commande = format!("\"{}\" {argument} \"%1\"", programme.display());
+    let valeurs = [
+        (racine.clone(), "", "URL:Calque".to_string()),
+        (racine.clone(), "URL Protocol", String::new()),
+        (
+            format!("{racine}\\DefaultIcon"),
+            "",
+            format!("\"{}\",0", programme.display()),
+        ),
+        (format!("{racine}\\shell\\open\\command"), "", commande),
+    ];
+    for (cle, nom, valeur) in valeurs {
+        let (cle, nom, valeur) = (large(&cle), large(nom), large(&valeur));
+        let erreur = unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                cle.as_ptr(),
+                nom.as_ptr(),
+                REG_SZ,
+                valeur.as_ptr().cast(),
+                (valeur.len() * 2) as u32,
+            )
+        };
+        if erreur != 0 {
+            return Err(std::io::Error::from_raw_os_error(erreur as i32));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn recevoir_les_liens(_: &str, _: &str) -> std::io::Result<()> {
+    Ok(())
+}
+
 /// On se sert de Calque en ce moment : la fenêtre de devant est la sienne, ou celle d'une page qu'il
 /// montre.
 #[cfg(windows)]
@@ -217,7 +260,7 @@ pub fn choisir_l_icone(window: &Window) {
                 LR_SHARED,
             );
             if icone.is_null() {
-                log::warn!("l'icône {numero} manque au programme");
+                log::warn!("the icon {numero} is missing from the program");
                 return;
             }
             PostMessageW(fenetre as _, WM_SETICON, sorte as usize, icone as isize);
@@ -238,7 +281,7 @@ pub fn photographier(zone: ScreenRect) -> Result<Vec<u8>, String> {
     };
     let (largeur, hauteur) = (zone.width, zone.height);
     if largeur <= 0 || hauteur <= 0 {
-        return Err("la vue est trop petite".to_string());
+        return Err("the view is too small".to_string());
     }
     let mut pixels = vec![0u8; largeur as usize * hauteur as usize * 4];
     let lues = unsafe {
@@ -288,7 +331,7 @@ pub fn photographier(zone: ScreenRect) -> Result<Vec<u8>, String> {
         lues
     };
     if lues != hauteur {
-        return Err("Windows n'a pas donné l'image de l'écran".to_string());
+        return Err("Windows did not give the image of the screen".to_string());
     }
     for pixel in pixels.chunks_exact_mut(4) {
         pixel.swap(0, 2);
@@ -299,13 +342,13 @@ pub fn photographier(zone: ScreenRect) -> Result<Vec<u8>, String> {
 
 #[cfg(not(windows))]
 pub fn photographier(_: ScreenRect) -> Result<Vec<u8>, String> {
-    Err("les photos ne marchent que sous Windows".to_string())
+    Err("photos only work on Windows".to_string())
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
 fn en_png(largeur: u32, hauteur: u32, pixels: Vec<u8>) -> Result<Vec<u8>, String> {
     let image = image::RgbaImage::from_raw(largeur, hauteur, pixels)
-        .ok_or("l'image n'a pas la bonne taille")?;
+        .ok_or("the image does not have the right size")?;
     let image = image::DynamicImage::ImageRgba8(image).into_rgb8();
     let mut png = Vec::new();
     image

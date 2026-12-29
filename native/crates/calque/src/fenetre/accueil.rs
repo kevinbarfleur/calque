@@ -3,7 +3,8 @@
 //! Il s'ouvre avec Calque, et revient de lui-même quand un agent livre quelque chose (`revenir_seul`) :
 //! en rouvrant la fenêtre, on voit tout de suite ce qu'il y a à regarder.
 
-use super::rayons::tuile_de;
+use super::onglets::Onglet;
+use super::rayons::SIGNE;
 use super::{Fenetre, REPIT};
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet, a_ouvrir};
 use crate::depot::Genre;
@@ -12,6 +13,7 @@ use crate::rayons::est_les_archives;
 use crate::reglages;
 use crate::retours::{Avis, Retour};
 use crate::signes::{self, Signe, Teinte};
+use crate::sortes::Sorte;
 use crate::systeme;
 use crate::temps;
 use crate::vignette::{self, Vignette, Vignettes};
@@ -67,7 +69,15 @@ struct Nouveau<'a> {
     signe: Signe,
     rayon: Option<&'a str>,
     genre: Option<Genre>,
+    sorte: Sorte,
     questions: usize,
+}
+
+impl Nouveau<'_> {
+    /// Ce qui vient d'arriver se lance.
+    fn se_lance(&self) -> bool {
+        matches!(self.genre, Some(Genre::Jouer | Genre::Programme))
+    }
 }
 
 /// Ce que l'agent demande : dans ce qu'il propose de regarder, tout n'est pas une question.
@@ -92,16 +102,17 @@ fn en_ligne(texte: &str) -> String {
 /// Ce que dit une note, en quelques mots.
 fn en_bref(note: &Retour) -> String {
     let dit = (note.reponses.iter().map(|reponse| reponse.reponse.as_str()))
+        .chain(note.blocs.iter().map(|bloc| bloc.texte.as_str()))
         .chain(note.texte.lines())
         .map(en_ligne)
         .find(|ligne| !ligne.is_empty());
     match dit {
         Some(dit) if dit.chars().count() > NOTE_COURTE => {
             let debut: String = dit.chars().take(NOTE_COURTE - 1).collect();
-            format!("« {}… »", debut.trim_end())
+            format!("“{}…”", debut.trim_end())
         }
-        Some(dit) => format!("« {dit} »"),
-        None if note.photos.is_empty() => "Une note".to_string(),
+        Some(dit) => format!("“{dit}”"),
+        None if note.photos.is_empty() => "A note".to_string(),
         None => compter(note.photos.len(), "photo", "photos"),
     }
 }
@@ -129,6 +140,8 @@ impl Fenetre {
         if let Some(cle) = self.ouvert.take() {
             self.accueil.d_ou = Some(cle);
         }
+        self.onglet = Onglet::Accueil;
+        self.tenu_dans_l_onglet = None;
         self.mode_d_emploi = None;
         self.note_en_cours = None;
         self.groupe_garde = None;
@@ -235,15 +248,31 @@ impl Fenetre {
         cx.notify();
     }
 
-    /// Ouvre un livrable neuf sur ce qu'il apporte, et lance son niveau si c'en est un.
+    /// Ouvre un livrable neuf sur ce qu'il apporte. `joue` lance son niveau, ou son programme.
     fn ouvrir_le_nouveau(&mut self, cle: &str, joue: bool, cx: &mut Context<Self>) {
         self.versions.remove(cle);
         self.genres.remove(cle);
         self.deplier_le_rayon_de(cle, cx);
         self.ouvrir_sujet(cle, cx);
-        if joue {
-            self.choisir_vue(Genre::Jouer, cx);
-            self.jouer(cx);
+        if !joue {
+            return;
+        }
+        let biblio = self.biblio.clone();
+        let programme = biblio.sujet(cle).and_then(|sujet| {
+            (sujet.vues(None).into_iter())
+                .find(|vue| vue.genre == Genre::Programme && sujet.genre() == Some(vue.genre))
+        });
+        match programme {
+            Some(vue) => {
+                self.choisir_vue(Genre::Programme, cx);
+                if let [element, ..] = vue.elements {
+                    self.lancer_a_part(&vue.depot.dossier, element, cx);
+                }
+            }
+            None => {
+                self.choisir_vue(Genre::Jouer, cx);
+                self.jouer(cx);
+            }
         }
     }
 
@@ -277,6 +306,7 @@ impl Fenetre {
                     signe,
                     rayon,
                     genre: a_ouvrir(&sujet.vues(None)).map(|vue| vue.genre),
+                    sorte: sujet.sorte(),
                     questions: questions(sujet),
                 }
             })
@@ -315,7 +345,7 @@ impl Fenetre {
                     .pt(space::XL)
                     .when(cles.len() > 1, |ligne| {
                         ligne.child(
-                            Button::new("accueil.tout-vu", "Tout marquer comme vu")
+                            Button::new("accueil.tout-vu", "Mark all as seen")
                                 .variant(ButtonVariant::Ghost)
                                 .icon(IconName::CheckCheck)
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -328,7 +358,7 @@ impl Fenetre {
         }
         let cote_a_cote = large >= px(760.);
         let livraisons = self.livraisons(biblio, &archive, maintenant, cx);
-        let notes = self.notes_sans_suite(biblio, &notes, maintenant, cx);
+        let notes = self.notes_sans_suite(&notes, maintenant, cx);
         let deux = div()
             .w_full()
             .pt(px(38.))
@@ -365,8 +395,8 @@ impl Fenetre {
         let couleurs = cx.theme().colors;
         let dit = match self.accueil.juste_vus.as_slice() {
             [] => return None,
-            [(cle, _)] => format!("« {} » est marqué comme vu.", biblio.sujet(cle)?.nom),
-            plusieurs => format!("{} livrables sont marqués comme vus.", plusieurs.len()),
+            [(cle, _)] => format!("“{}” is marked as seen.", biblio.sujet(cle)?.nom),
+            plusieurs => format!("{} deliverables are marked as seen.", plusieurs.len()),
         };
         Some(
             div()
@@ -382,7 +412,7 @@ impl Fenetre {
                         .child(dit),
                 )
                 .child(
-                    Button::new("accueil.annuler", "Annuler")
+                    Button::new("accueil.annuler", "Undo")
                         .icon(IconName::RotateCcw)
                         .on_click(cx.listener(|this, _, _, cx| this.annuler_les_vus(cx))),
                 ),
@@ -402,18 +432,18 @@ impl Fenetre {
         let couleurs = cx.theme().colors;
         let questions: usize = nouveaux.iter().map(|neuf| neuf.questions).sum();
         let titre = match nouveaux.len() {
-            0 => "Tu as tout vu".to_string(),
-            combien => compter(combien, "livrable à regarder", "livrables à regarder"),
+            0 => "You have seen everything".to_string(),
+            combien => compter(combien, "deliverable to look at", "deliverables to look at"),
         };
         let mut phrase = temps::date_du_jour(maintenant);
         if let Some(dernier) = nouveaux.first() {
             let depuis = temps::depuis(dernier.sujet.date(), maintenant);
-            phrase += &format!(", le dernier est arrivé {depuis}");
+            phrase += &format!(", the last one arrived {depuis}");
         }
         let dessine = large >= px(760.) && nouveaux.len() + notes > 0;
         let en_mots = [
-            (questions, "question pour toi", "questions pour toi"),
-            (notes, "note sans suite", "notes sans suite"),
+            (questions, "question for you", "questions for you"),
+            (notes, "unanswered note", "unanswered notes"),
         ];
         let en_mots: Vec<String> = (en_mots.into_iter())
             .filter(|(combien, ..)| *combien > 0)
@@ -543,14 +573,14 @@ impl Fenetre {
             .h(px(hauteur))
             .child(toile)
             .children(fils[0].map(|fil| {
-                poser(fil.vers).child(dire(questions, "question pour toi", "questions pour toi"))
+                poser(fil.vers).child(dire(questions, "question for you", "questions for you"))
             }))
             .children(fils[1].map(|fil| {
                 poser(fil.vers).child(
-                    dire(notes, "note sans suite", "notes sans suite")
+                    dire(notes, "unanswered note", "unanswered notes")
                         .id("accueil.voir-les-notes")
                         .role(Role::Button)
-                        .aria_label(compter(notes, "note sans suite", "notes sans suite"))
+                        .aria_label(compter(notes, "unanswered note", "unanswered notes"))
                         .cursor_pointer()
                         .rounded(radius::CONTROL)
                         .px(space::SM)
@@ -593,7 +623,6 @@ impl Fenetre {
             }
             Vignette::EnCours => cadre.bg(couleurs.wash(0.05)),
             Vignette::Aucune => {
-                let icone = neuf.genre.map_or(neuf.signe.icone, |genre| genre.icone());
                 let encre = neuf.signe.teinte.encre(&couleurs);
                 cadre
                     .flex()
@@ -604,7 +633,7 @@ impl Fenetre {
                         linear_color_stop(encre.opacity(0.26), 0.),
                         linear_color_stop(encre.opacity(0.06), 1.),
                     ))
-                    .child(ui::icon(icone, px(44.), encre.opacity(0.75)))
+                    .child(neuf.sorte.trace(px(44.), encre.opacity(0.75)))
             }
         }
     }
@@ -634,7 +663,7 @@ impl Fenetre {
                 depot.depot.fil.clone(),
             )
         });
-        let joue = neuf.genre == Some(Genre::Jouer);
+        let joue = neuf.se_lance();
         let (a_ouvrir, a_voir, au_dos) = (cle.clone(), cle.clone(), cle.clone());
         let coin = radius::DIALOG - px(1.);
         let coins = Corners {
@@ -647,7 +676,7 @@ impl Fenetre {
             .image_du_nouveau(neuf, image, coins, window, cx)
             .id("accueil.vedette.image")
             .role(Role::Button)
-            .aria_label(format!("Ouvrir « {} »", neuf.sujet.nom))
+            .aria_label(format!("Open “{}”", neuf.sujet.nom))
             .flex_none()
             .w(image)
             .min_h(image / vignette::FORME)
@@ -662,7 +691,7 @@ impl Fenetre {
             .p(space::XXL)
             .flex()
             .flex_col()
-            .child(d_ou_ca_vient(neuf, maintenant, false, &couleurs))
+            .child(d_ou_ca_vient(neuf, maintenant, &couleurs))
             .child(
                 div()
                     .pt(space::LG)
@@ -698,7 +727,7 @@ impl Fenetre {
                         ),
                 )
             })
-            .child(qui(&fil, neuf.questions, " pour toi", &couleurs).pt(space::LG))
+            .child(qui(&fil, neuf.questions, " for you", &couleurs).pt(space::LG))
             .child(div().flex_1())
             .child(
                 div()
@@ -706,23 +735,20 @@ impl Fenetre {
                     .gap(space::MD)
                     .pt(space::XL)
                     .child(
-                        Button::new(
-                            "accueil.vedette.ouvrir",
-                            if joue { "Jouer" } else { "Ouvrir" },
-                        )
-                        .variant(ButtonVariant::Primary)
-                        .size(ControlSize::Large)
-                        .icon(if joue {
-                            IconName::Play
-                        } else {
-                            IconName::ArrowRight
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.ouvrir_le_nouveau(&a_ouvrir, joue, cx);
-                        })),
+                        Button::new("accueil.vedette.ouvrir", if joue { "Play" } else { "Open" })
+                            .variant(ButtonVariant::Primary)
+                            .size(ControlSize::Large)
+                            .icon(if joue {
+                                IconName::Play
+                            } else {
+                                IconName::ArrowRight
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.ouvrir_le_nouveau(&a_ouvrir, joue, cx);
+                            })),
                     )
                     .child(
-                        Button::new("accueil.vedette.vu", "Vu")
+                        Button::new("accueil.vedette.vu", "Seen")
                             .size(ControlSize::Large)
                             .icon(IconName::Check)
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -793,7 +819,7 @@ impl Fenetre {
                     div()
                         .pt(space::LG)
                         .text_color(couleurs.text_secondary)
-                        .child(format!("Et {restent} de plus, dans la liste.")),
+                        .child(format!("And {restent} more, in the list.")),
                 )
             })
             .into_any_element()
@@ -842,22 +868,39 @@ impl Fenetre {
                 .font_weight(FontWeight::MEDIUM)
         };
         let blanc: Hsla = rgb(0xffffff).into();
-        let genre = neuf.genre.map(|genre| {
-            let nom = match genre {
-                Genre::Jouer => "À jouer",
-                autre => autre.nom(),
-            };
-            sur_l_image()
-                .left(px(10.))
-                .opacity(0.82)
-                .child(ui::icon(genre.icone(), glyph::XS, blanc))
-                .child(nom)
+        // Un jeu se lance d'ici, sans passer par sa page.
+        let lancer = neuf.se_lance().then(|| {
+            let a_jouer = cle.clone();
+            div()
+                .id(SharedString::from(format!("accueil.jouer.{cle}")))
+                .role(Role::Button)
+                .aria_label(format!("Play “{}”", sujet.nom))
+                .absolute()
+                .right(px(10.))
+                .bottom(px(10.))
+                .size(px(32.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(radius::PILL)
+                .border_1()
+                .border_color(blanc.opacity(0.18))
+                .bg(Hsla::from(rgb(0x141418)).opacity(0.55))
+                .hover(|style| style.bg(Hsla::from(rgb(0x141418)).opacity(0.85)))
+                .cursor_pointer()
+                .occlude()
+                .child(lecture(px(13.), blanc))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.ouvrir_le_nouveau(&a_jouer, true, cx);
+                }))
         });
+        let illustration = illustration.children(lancer);
         let (a_ouvrir, a_voir) = (cle.clone(), cle.clone());
         let vu = sur_l_image()
             .id(SharedString::from(format!("accueil.vu.{cle}")))
             .role(Role::Button)
-            .aria_label(format!("Marquer « {} » comme vu", sujet.nom))
+            .aria_label(format!("Mark “{}” as seen", sujet.nom))
             .right(px(10.))
             .opacity(0.)
             .group_hover(groupe.clone(), |style| style.opacity(0.9))
@@ -865,7 +908,7 @@ impl Fenetre {
             .cursor_pointer()
             .occlude()
             .child(ui::icon(IconName::Check, glyph::XS, blanc))
-            .child("Vu")
+            .child("Seen")
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.marquer_comme_vus(std::slice::from_ref(&a_voir), cx);
             }));
@@ -875,7 +918,7 @@ impl Fenetre {
             .pt(space::LG)
             .flex()
             .flex_col()
-            .child(d_ou_ca_vient(neuf, maintenant, true, &couleurs))
+            .child(d_ou_ca_vient(neuf, maintenant, &couleurs))
             .child(
                 div()
                     .pt(px(7.))
@@ -902,7 +945,7 @@ impl Fenetre {
             .id(groupe.clone())
             .group(groupe)
             .role(Role::Button)
-            .aria_label(format!("Ouvrir « {} »", sujet.nom))
+            .aria_label(format!("Open “{}”", sujet.nom))
             .relative()
             .w(cote)
             .flex_none()
@@ -920,7 +963,6 @@ impl Fenetre {
             }))
             .child(illustration)
             .child(dit)
-            .children(genre)
             .child(vu)
             .into_any_element()
     }
@@ -929,21 +971,19 @@ impl Fenetre {
     fn passage(
         &self,
         id: String,
-        biblio: &Bibliotheque,
         sujet: &Sujet,
         dit: String,
         quand: String,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
-        let (signe, _) = self.signe_de(biblio, sujet);
         let cle = sujet.cle.clone();
         let non_vu = (self.peut_redevenir_nouveau(sujet, cx)).then(|| {
             let cle = cle.clone();
             IconButton::new(
                 format!("{id}.non-vu"),
                 IconName::CircleDot,
-                format!("Marquer « {} » comme non vu", sujet.nom),
+                format!("Mark “{}” as not seen", sujet.nom),
             )
             .size(ControlSize::Small)
             .on_click(cx.listener(move |this, _, _, cx| this.marquer_comme_non_vu(&cle, cx)))
@@ -965,7 +1005,7 @@ impl Fenetre {
                 },
                 ..RowMetrics::of(ControlSize::Medium)
             })
-            .leading(tuile_de(px(22.), signe, &couleurs))
+            .leading(sujet.sorte().signe(SIGNE, &couleurs))
             .subtitle(dit)
             .trailing(quand)
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -984,8 +1024,8 @@ impl Fenetre {
     ) -> Div {
         let couleurs = cx.theme().colors;
         let mut section = section(
-            "Dernières livraisons",
-            "Vues ou pas, dans l'ordre où elles arrivent.",
+            "Latest deliveries",
+            "Seen or not, in the order they arrive.",
             &couleurs,
         );
         let mut jour_d_avant = String::new();
@@ -1013,14 +1053,13 @@ impl Fenetre {
                 }
             });
             let id = format!("accueil.livraison.{}", sujet.cle);
-            section = section.child(self.passage(id, biblio, sujet, dit, heure, cx));
+            section = section.child(self.passage(id, sujet, dit, heure, cx));
         }
         section
     }
 
     fn notes_sans_suite(
         &self,
-        biblio: &Bibliotheque,
         notes: &[(&Sujet, &Retour)],
         maintenant: Timestamp,
         cx: &mut Context<Self>,
@@ -1037,23 +1076,23 @@ impl Fenetre {
         .left_0()
         .size(px(1.));
         let aide = if notes.is_empty() {
-            "Aucune : chacune a reçu une nouvelle livraison, ou un « C'est bon »."
+            "None: each one got a new delivery, or an “All good”."
         } else {
-            "Aucune livraison n'est arrivée depuis que tu les as écrites."
+            "No delivery has come since you wrote them."
         };
-        let mut section = section("Tes notes sans suite", aide, &couleurs)
+        let mut section = section("Your unanswered notes", aide, &couleurs)
             .relative()
             .child(debut);
         for (sujet, note) in notes.iter().take(NOTES) {
             let quand = note.quand().map_or_else(String::new, |quand| {
                 match temps::jour_et_heure(quand, maintenant) {
-                    (jour, heure) if jour == "Aujourd'hui" => heure,
+                    (jour, heure) if jour == "Today" => heure,
                     (jour, _) => jour.to_lowercase(),
                 }
             });
-            let dit = format!("{}, pour {}", en_bref(note), note.fil);
+            let dit = format!("{}, for {}", en_bref(note), note.fil);
             let id = format!("accueil.note.{}", sujet.cle);
-            section = section.child(self.passage(id, biblio, sujet, dit, quand, cx));
+            section = section.child(self.passage(id, sujet, dit, quand, cx));
         }
         let restent = notes.len().saturating_sub(NOTES);
         section.when(restent > 0, |section| {
@@ -1063,7 +1102,7 @@ impl Fenetre {
                     .pt(space::SM)
                     .text_size(text::SMALL.0)
                     .text_color(couleurs.text_tertiary)
-                    .child(format!("Et {restent} de plus.")),
+                    .child(format!("And {restent} more.")),
             )
         })
     }
@@ -1100,30 +1139,47 @@ fn section(titre: &'static str, aide: &'static str, couleurs: &Colors) -> Div {
         )
 }
 
-/// Son dossier et son âge.
-fn d_ou_ca_vient(neuf: &Nouveau, maintenant: Timestamp, etale: bool, couleurs: &Colors) -> Div {
-    let nom = neuf.rayon.map(str::to_string);
-    let nom = nom.or_else(|| neuf.genre.map(|genre| genre.nom().to_string()));
+/// Ce que c'est, son dossier, et depuis quand.
+fn d_ou_ca_vient(neuf: &Nouveau, maintenant: Timestamp, couleurs: &Colors) -> Div {
+    let encre = match neuf.sorte {
+        Sorte::Jeu => neuf.sorte.encre(couleurs),
+        _ => couleurs.text_secondary,
+    };
+    let point = || {
+        div()
+            .flex_none()
+            .mx(px(2.))
+            .size(px(2.))
+            .rounded(radius::PILL)
+            .bg(couleurs.text_tertiary)
+    };
     div()
         .flex()
         .items_center()
-        .gap(px(7.))
+        .gap(px(6.))
         .text_size(text::SMALL.0)
         .line_height(text::SMALL.1)
-        .text_color(couleurs.text_secondary)
-        .child(tuile_de(px(18.), neuf.signe, couleurs))
+        .text_color(couleurs.text_tertiary)
+        .child(neuf.sorte.signe(glyph::MD, couleurs))
         .child(
             div()
+                .flex_none()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(encre)
+                .child(neuf.sorte.nom()),
+        )
+        .children(neuf.rayon.map(|_| point()))
+        .child(
+            div()
+                .flex_1()
                 .min_w_0()
                 .truncate()
-                .when(etale, |nom| nom.flex_1())
-                .children(nom),
+                .children(neuf.rayon.map(str::to_string)),
         )
         .child(
             div()
                 .flex_none()
-                .text_color(couleurs.text_tertiary)
-                .child(temps::depuis(neuf.sujet.date(), maintenant)),
+                .child(temps::court(neuf.sujet.date(), maintenant)),
         )
 }
 
@@ -1137,6 +1193,25 @@ fn qui(fil: &str, questions: usize, a_qui: &str, couleurs: &Colors) -> Div {
         .line_height(text::SMALL.1)
         .text_color(couleurs.text_tertiary)
         .child(format!("{fil}{}", questions.unwrap_or_default()))
+}
+
+/// Un triangle plein, posé un peu à droite pour paraître au milieu.
+fn lecture(cote: Pixels, encre: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |place, (), window, _| {
+            let mut trace = PathBuilder::fill();
+            let vers = |x: f32, y: f32| place.origin + point(cote * x, cote * y);
+            trace.move_to(vers(0.24, 0.1));
+            trace.line_to(vers(0.95, 0.5));
+            trace.line_to(vers(0.24, 0.9));
+            trace.close();
+            if let Ok(trace) = trace.build() {
+                window.paint_path(trace, encre);
+            }
+        },
+    )
+    .size(cote)
 }
 
 fn rien_de_nouveau(couleurs: &Colors) -> Div {
@@ -1169,12 +1244,12 @@ fn rien_de_nouveau(couleurs: &Colors) -> Div {
                         .text_size(text::TITLE.0)
                         .line_height(text::TITLE.1)
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Rien de nouveau"),
+                        .child("Nothing new"),
                 )
                 .child(
                     div()
                         .text_color(couleurs.text_secondary)
-                        .child("Le prochain livrable s'affichera ici tout seul."),
+                        .child("The next deliverable will show up here on its own."),
                 ),
         )
 }
@@ -1367,13 +1442,13 @@ mod tests {
     #[test]
     fn une_note_se_dit_en_quelques_mots() {
         let mut note = Retour::nouveau("d", "Lieux", Genre::Page);
-        assert_eq!(en_bref(&note), "Une note");
+        assert_eq!(en_bref(&note), "A note");
         note.photos = vec!["a.png".into(), "b.png".into()];
         assert_eq!(en_bref(&note), "2 photos");
         note.texte = "\n  **Trop** sombre\nEt puis".into();
-        assert_eq!(en_bref(&note), "« Trop sombre »");
+        assert_eq!(en_bref(&note), "“Trop sombre”");
         note.texte = "mot ".repeat(40);
         let bref = en_bref(&note);
-        assert!(bref.ends_with("mot… »") && bref.chars().count() <= NOTE_COURTE + 4);
+        assert!(bref.ends_with("mot…”") && bref.chars().count() <= NOTE_COURTE + 4);
     }
 }

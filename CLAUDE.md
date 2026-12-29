@@ -1,6 +1,6 @@
 # Travailler sur Calque
 
-L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse ses notes. Commencer par [README.md](README.md). Tout s'écrit en français simple, les commentaires du code aussi ; seuls `native/crates/ui` et `native/crates/live`, venus de Hideout, restent en anglais.
+L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse ses notes. Commencer par [README.md](README.md). Ce que lit quelqu'un qui se sert de Calque est en anglais : la fenêtre, les réponses des commandes, l'installeur, `skill/`, `README.md`, `docs/README.txt`, et les phrases que `calque.gd` écrit à l'écran. Le reste est en français simple : ce fichier, `docs/DEPOSER.md`, les commentaires du code, les commits. `native/crates/ui` et `native/crates/live`, venus de Hideout, sont en anglais. Les noms des fichiers, des commandes, des champs et des sortes de vues ne se traduisent pas : des dépôts et des agents s'en servent déjà.
 
 ## Ce que Kévin en veut, dans ses mots (24 décembre 2026)
 
@@ -20,13 +20,21 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse 
 - Un livrable coché comme lu par erreur (28 décembre) : « J'aimerais pouvoir mettre quelque chose en non lu pour qu'il revienne […] dans la home screen ».
 - Ses chiffres, en petits schémas, étaient « un peu ridicule » : « je pense qu'il y a un moyen plus artistique de faire ça ». D'où la pile de calques.
 - Dans la liste, un dossier et ce qu'il contient se distinguent « au premier coup d'œil ». Le trait le long d'un dossier est « en gris assez fin et assez discret », pas en couleur, et le rond bleu est centré dessus.
+- La liste redevient un mélange de choses à jour et de choses périmées (28 décembre). Qui la surveille : « il faut pas forcément que ce soit toi qui soit le responsable. Parce que du coup, ça veut dire que si quelqu'un d'autre utilise mon repo, ça va pas fonctionner de la même manière. […] il faut que ce soit un skills dans le repo. Et si quelqu'un d'autre utilise mon repo, il faut que son agent maître soit capable de vérifier les choses ».
+- La langue (29 décembre) : « l'interface native sera en anglais » ; « pour comment l'agent écrit les documents dans Calc, il faut qu'il parle […] comme s'il répond à l'utilisateur. Donc si l'utilisateur lui parle en anglais, ben, il va faire les documents en anglais, et s'il parle en français, il va faire les documents en français, ainsi de suite. C'est important. »
+- Les sortes de documents (29 décembre) : « il faudrait qu'à vue d'œil, je puisse détecter un document qui est l'exécutable du jeu ». Des carrés de couleur « manquent de subtilité et de finesse » : un petit signe au trait, gris, et une seule couleur, pour ce qui se joue.
+- Le haut de la liste (29 décembre) : « avoir une sorte de radio button qui permet de passer de catégorie en catégorie », comme dans Hideout. Le guide, lui, à un endroit « plus discret et plus élégant ».
+- Un lien (29 décembre) : « lorsque tu me proposes de lire une page de mon application, que ça ouvre mon application », « au bon endroit avec le bon livrable ». Et depuis n'importe quel outil : un terminal, Orca, Codex, ChatGPT.
+- Des notes partout (29 décembre) : « il faudrait que tout soit sous forme de bloc en fait. Un peu comme une sorte de document partagé, et que je puisse annoter n'importe quel élément du bloc » ; à droite, « la liste de mes notes annotées, et quand je cliquerais dessus, ça me ferait scroller à l'endroit de la note, et je pourrais l'éditer ».
+- Rien qui ne serve qu'à un seul agent (29 décembre) : « Il faut que nos outils soient agnostiques de l'agent qu'on utilise, des technologies qu'on utilise. » Le bouton qui ouvrait le fil est parti pour ça.
+- « C'était bien de garder l'historique des versions pour être sûr qu'on est sur la bonne version, le côté évolutif et tout. » (29 décembre) Il est sous le titre du livrable, jamais caché plus bas.
 
 ## Sur son ordinateur
 
 - Ne jamais ouvrir une fenêtre depuis un outil, ni celle de Calque, ni celle d'un niveau : elle passerait devant les siennes. On essaie sous Linux (`essais/wine/`), ou sur le Windows de GitHub.
 - `essais/windows.ps1`, `essais/auto-battler.ps1` et `essais/installeur.ps1` prennent la souris et le clavier. Ils refusent de tourner ailleurs que chez GitHub.
 - Ses icônes ouvrent le Calque installé dans `%LOCALAPPDATA%\Programs\Calque`. Une nouvelle version se pose à côté du dossier `livrables` : le Calque installé la propose, et se remplace lui-même.
-- Kévin ne veut rien payer à GitHub (28 décembre). Aucun essai n'y part tout seul : ne jamais remettre `push`, `pull_request` ou `schedule` dans `.github/workflows/`. On essaie d'abord sous Linux. Pour une version à installer, lui demander de lancer « Windows » : les agents n'en ont pas le droit.
+- Kévin ne veut rien payer à GitHub (28 décembre). Le dépôt est public, donc les machines ordinaires y sont gratuites ; elles ne le sont pas dans un dépôt privé. Aucun essai n'y part tout seul : ne jamais remettre `push`, `pull_request` ou `schedule` dans `.github/workflows/`. On essaie d'abord sous Linux. Pour une version à installer, lui demander de lancer « Windows » sur `main` : les agents n'en ont pas le droit. Ce passage essaie tout, puis met l'installeur sur la page « Releases » (tâche `publier`), sauf si ce numéro de version y est déjà.
 - Fabriquer passe par `native/build.ps1`, qui laisse de la place aux autres agents.
 
 ## Comment c'est monté
@@ -34,15 +42,19 @@ L'application Windows où Kévin essaie ce que les fils livrent, et leur laisse 
 - `depot.rs` et `bibliotheque.rs` lisent les dossiers des fils ; `fenetre.rs` tient l'état ; `fenetre/` le dessine, un fichier par endroit de la fenêtre.
 - Un niveau (`jeu.rs`, `crates/live`) et une page (`web.rs`) sont de vraies fenêtres de Windows, posées sur leur zone. Rien de ce que Calque dessine ne peut les couvrir : les commandes se rangent autour, jamais dessus.
 - `lien.rs` parle avec `godot/calque.gd`, dans le niveau. Une ligne de JSON par message.
-- `document.rs` met le style de `skill/document/` à côté d'une page qui le demande. La page dit ce qu'on y répond par messages (`web.rs`) ; `fenetre/reponses.rs` le garde dans la note, et le lui redit quand elle se rouvre.
+- `document.rs` met le style de `skill/document/` à côté d'une page qui le demande. Les mots que `document.js` écrit suivent `<html lang>` : anglais et français sont dans `MOTS`, une page dans une autre langue donne les siens par `window.MOTS_DE_CALQUE`. La page dit ce qu'on y répond par messages (`web.rs`) ; `fenetre/reponses.rs` le garde dans la note, et le lui redit quand elle se rouvre.
 - Une note par vue et par dépôt : `retours.rs` la lit et l'écrit, `fenetre/note.rs` la dessine. Elle est récrite au même endroit une demi-seconde après la dernière lettre. `note` est le mot de l'application ; sur le disque, le dossier s'appelle toujours `retours`, comme dans les livraisons d'avant.
-- Les dossiers de la liste s'appellent `rayons` dans le code, parce que « dossier » y veut déjà dire un dossier du disque. `rayons.rs` tient `livrables/dossiers.json`, `signes.rs` donne l'icône et la couleur d'après le nom, `fenetre/rayons.rs` dessine et range à la souris.
+- Les notes sur les blocs : `web/annoter.js` est ajouté par Calque à chaque page qu'il montre, et vit dans un coin à part de la page (shadow DOM). Il propose « Note », pose les numéros et fait défiler ; `fenetre/blocs.rs` tient les cartes de la colonne. Un bloc est retrouvé par sa place dans la page, puis par ses premiers mots. Rien n'entre dans la note tant que rien n'est écrit.
+- `fenetre/onglets.rs` : la maison mène à l'accueil et rend la liste entière ; les trois autres boutons ne changent que la liste.
+- Un lien est une adresse `https` vers `docs/index.html` (GitHub Pages), car beaucoup d'outils ne rendent pas cliquable une adresse `calque://`. Cette page ouvre `calque://<sujet>/<vue>/<rang>`, et Windows lance `Calque.exe --ouvrir`, qui ne lit rien d'autre que ce lien : n'importe quel site peut en envoyer un. `programme.rs` le lit, `systeme.rs` et l'installeur l'inscrivent dans Windows.
+- Les dossiers de la liste s'appellent `rayons` dans le code, parce que « dossier » y veut déjà dire un dossier du disque. `rayons.rs` tient `livrables/dossiers.json`, et lit dans les livraisons ce qu'elles remplacent (`remplace`) : rien n'est écrit, un dépôt copié à la main archive donc aussi. `commandes/revue.rs` relève ce qui a vieilli, pour l'agent maître. `signes.rs` donne l'icône et la couleur d'après le nom, `fenetre/rayons.rs` dessine et range à la souris.
+- `sortes.rs` dit de quelle sorte est un sujet (jeu, question, document, film, son, images) et en dessine le signe. Tout se calcule : un agent n'a rien à écrire, donc rien à oublier. Une question redevient un document dès que sa note a une réponse.
 - `fenetre/accueil.rs` dessine l'accueil, et décide quand y revenir : `vouloir_l_accueil` quand un livrable arrive, `revenir_seul` dès que personne ne se sert de Calque. `vignette.rs` choisit l'image de chaque livraison et la prépare à côté.
 - Une commande qui livre ouvre Calque s'il est fermé, réduit dans la barre des tâches (`--reduit`, `systeme::place_reduite`), et rend la main tout de suite (`systeme::lancer_pour_un_agent`). Pas avec `--livrables` : les essais ne doivent rien ouvrir.
 - `commandes.rs` répond aux agents sans ouvrir de fenêtre. La liste est dans `COMMANDES`, d'où viennent `--aide` et la page « Mode d'emploi » ; `cargo test` vérifie que la skill les nomme toutes, et que le README donne le même message que l'application. `outils/deposer.py` fait la même vérification pour les fils de The Last Guest, qui n'ont pas Calque sous la main.
 - `installeur/calque.iss` écrit `%LOCALAPPDATA%\Calque\programme.txt`, et Calque le récrit à chaque ouverture : c'est par là qu'un agent le trouve. Le numéro `AppId` ne change jamais.
 - Le format des dépôts est dans [skill/depot.md](skill/depot.md), et nulle part ailleurs. Un champ ajouté doit rester facultatif : les anciens dépôts se relisent toujours. `cargo test` relit chaque exemple de la skill.
-- Un seul Calque pour tous. Rien de propre à un jeu dans l'application, dans `skill/` ni dans `docs/LISEZ-MOI.txt` : ni nom, ni lieu, ni règle. Ce qui est propre à The Last Guest va dans [docs/DEPOSER.md](docs/DEPOSER.md).
+- Un seul Calque pour tous. Rien de propre à un jeu dans l'application, dans `skill/` ni dans `docs/README.txt` : ni nom, ni lieu, ni règle. Ce qui est propre à The Last Guest va dans [docs/DEPOSER.md](docs/DEPOSER.md).
 
 ## Pièges
 

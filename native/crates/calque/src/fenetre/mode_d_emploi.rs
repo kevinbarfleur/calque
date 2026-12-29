@@ -6,6 +6,7 @@ use super::{Fenetre, Message};
 use crate::commandes::{self, COMMANDES};
 use crate::reglages;
 use crate::signes;
+use crate::sortes::Sorte;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, Bounds, ClipboardItem, Context, Div, FontWeight, Hsla,
@@ -26,51 +27,51 @@ use ui::{
 const LARGEUR: Pixels = px(800.);
 /// Les pages de la skill qui se lisent, et leur nom ici.
 const PAGES: [(&str, &str); 5] = [
-    ("SKILL.md", "L'essentiel"),
-    ("fiche.md", "La fiche du projet"),
-    ("depot.md", "Un dépôt"),
-    ("document.md", "Un document"),
-    ("jeu.md", "Un jeu"),
+    ("SKILL.md", "The essentials"),
+    ("fiche.md", "The project sheet"),
+    ("depot.md", "A delivery"),
+    ("document.md", "A document"),
+    ("jeu.md", "A game"),
 ];
 /// Ce qu'on dit ensuite à son agent, et ce qu'il fait alors.
 const PHRASES: [(&str, &str); 4] = [
     (
-        "Lis mes notes dans Calque.",
-        "Il lit ce que tu as écrit, regarde tes photos, et y répond par une nouvelle livraison.",
+        "Read my notes in Calque.",
+        "It reads what you wrote, looks at your photos, and answers with a new delivery.",
     ),
     (
-        "Montre-le-moi dans Calque.",
-        "Il livre ce qu'il vient de faire, et amène Calque dessus.",
+        "Show it to me in Calque.",
+        "It delivers what it has just made, and brings Calque to it.",
     ),
     (
-        "Range la liste de Calque.",
-        "Il met dans un dossier ce qui n'en a pas, et archive ce qui a fini de servir.",
+        "Tidy up the list in Calque.",
+        "It puts in a folder what has none, and archives what is no longer useful.",
     ),
     (
-        "Remets la skill de Calque à jour.",
-        "À dire une fois, dans chaque projet, après une nouvelle version de Calque.",
+        "Update the Calque skill.",
+        "Say it once in each project, after a new version of Calque.",
     ),
 ];
 /// Des dossiers que presque tous les jeux ont, avec le signe que Calque leur donne.
 const DOSSIERS: [&str; 9] = [
-    "Créatures",
-    "Personnages",
-    "Lieux",
+    "Creatures",
+    "Characters",
+    "Places",
     "Combat",
-    "Objets",
-    "Sons",
+    "Items",
+    "Sounds",
     "Interfaces",
-    "Histoire",
+    "Story",
     "Archives",
 ];
 const RACCOURCIS: &str = "\
-| Touches | Ce qu'elles font |
+| Keys | What they do |
 |---|---|
-| `Ctrl + Tab` | Passe du jeu à la vue d'avant, et revient |
-| `Ctrl + 1` à `Ctrl + 9` | Change de vue |
-| `Ctrl + P` | Joint une photo à ta note, sans quitter le jeu |
-| `Maj + Échap` | Te rend la souris et le clavier, depuis le jeu |
-| `←` et `→` | L'image d'avant, l'image d'après |";
+| `Ctrl + Tab` | Goes from the game to the previous view, and back |
+| `Ctrl + 1` to `Ctrl + 9` | Changes view |
+| `Ctrl + P` | Attaches a photo to your note, without leaving the game |
+| `Shift + Esc` | Gives you back the mouse and keyboard, from the game |
+| `←` and `→` | The previous image, the next image |";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Chapitre {
@@ -85,9 +86,9 @@ impl Chapitre {
 
     fn segment(self) -> Segment {
         let (cle, nom, icone) = match self {
-            Self::Marche => ("marche", "Comment ça marche", IconName::AppWindow),
-            Self::Agent => ("agent", "Ton agent", IconName::Bot),
-            Self::Skill => ("skill", "Ce qu'il lit", IconName::FileText),
+            Self::Marche => ("marche", "How it works", IconName::AppWindow),
+            Self::Agent => ("agent", "Your agent", IconName::Bot),
+            Self::Skill => ("skill", "What it reads", IconName::FileText),
         };
         Segment::new(cle, nom).icon(icone)
     }
@@ -111,7 +112,7 @@ impl Fenetre {
         let ici = cx.entity();
         Segmented::new(
             "chapitres",
-            "Chapitre",
+            "Chapter",
             Chapitre::TOUS.map(Chapitre::segment).to_vec(),
         )
         .selection(Chapitre::TOUS.iter().position(|autre| *autre == ouvert))
@@ -163,7 +164,7 @@ impl Fenetre {
         let profil = reglages::dossier();
         let contenu = div()
             .child(grand_titre(
-                "Essaie ici ce que tes agents livrent, et réponds-leur.",
+                "Try here what your agents deliver, and answer them.",
             ))
             .child(
                 div()
@@ -177,77 +178,88 @@ impl Fenetre {
                             .gap(space::XXL)
                             .child(legende(
                                 1,
-                                "Les sujets",
-                                "Une ligne par chose qu'on suit : un combat, un lieu, un écran. Un point \
-                                 bleu marque ce que tu n'as pas encore ouvert.",
+                                "Subjects",
+                                "One line per thing you follow: a fight, a place, a screen. A blue dot \
+                                    marks what you have not opened yet. The buttons above keep only what can \
+                                    be played, what waits for your answer, or your notes; the house shows \
+                                    everything again.",
                             ))
                             .child(legende(
                                 2,
-                                "Les vues",
-                                "Le même sujet se joue, se lit, ou se regarde sur sa carte. Le bouton du \
-                                 haut passe de l'une à l'autre.",
+                                "Views",
+                                "The same subject can be played, read, or looked at on its map. The button at \
+                                    the top goes from one to the other.",
                             ))
                             .child(legende(
                                 3,
-                                "Ta note",
-                                "Écris, colle une image, ou dis « C'est bon ». Elle s'enregistre toute \
-                                 seule et reste accrochée à cette vue.",
+                                "Your notes",
+                                "Write, paste an image, or say “All good”. In a page, point at any part of it \
+                                    and click “Note”. It saves itself and stays attached to this view.",
                             )),
                     ),
             )
             .child(
-                partie("Comment c'est fait")
+                partie("How it is made")
                     .child(circuit(cx))
                     .child(paragraphe(
-                        "Tout passe par des dossiers. Ton agent y range sa livraison, et Calque la montre \
-                         dans les secondes qui suivent. Ta note est un petit fichier posé à côté, que \
-                         l'agent vient lire quand tu le lui dis. Rien ne part sur internet, et n'importe \
-                         quel agent qui travaille sur cet ordinateur peut s'en servir.",
+                        "Everything goes through folders. Your agent stores its delivery there, and Calque shows it \
+                            within seconds. Your note is a small file placed beside it, which \
+                            the agent reads when you tell it to. Nothing goes on the internet, and any \
+                            agent working on this computer can use it.",
                     ))
                     .child(paragraphe(
-                        "Quand une livraison arrive, Calque revient tout seul sur l'accueil, où tout ce qui \
-                         est nouveau t'attend, avec tes notes restées sans suite. S'il était fermé, il s'ouvre \
-                         réduit dans la barre des tâches. Il ne passe jamais devant tes autres fenêtres, et si \
-                         tu es en train de t'en servir, il attend que tu aies fini.",
+                        "When a delivery arrives, Calque goes back to the home screen on its own. Everything new \
+                            is waiting for you there, with your unanswered notes. If it was closed, it opens \
+                            minimised in the taskbar. It never covers your other windows, and if \
+                            you are using it, it waits until you are done.",
                     ))
                     .child(paragraphe(
-                        "Un livrable quitte l'accueil quand tu l'ouvres, ou d'un clic sur « Vu ». Pour l'y \
-                         remettre, fais un clic droit sur lui dans la liste, puis « Marquer comme non vu ».",
+                        "A deliverable leaves the home screen when you open it, or with a click on “Seen”. To put it \
+                            back, right-click it in the list, then “Mark as not seen”.",
                     ))
                     .child(paragraphe(
-                        "Chaque livraison est gardée. Pour chaque sorte de vue, Calque montre la plus \
-                         récente ; les anciennes sont en bas à droite, sous « Versions ».",
+                        "Every delivery is kept. For each kind of view, Calque shows the most \
+                            recent one; the older ones are on the right, under its title: “Version 3 of 3”.",
                     )),
             )
             .child(
-                partie("Ranger la liste")
+                partie("The signs")
+                    .child(les_sortes(&couleurs))
+                    .child(paragraphe(
+                        "The small sign in front of each deliverable says what it is. Calque works it out from \
+                            what is inside; a game comes first in its folder. A question becomes a document \
+                            again once you have answered it.",
+                    )),
+            )
+            .child(
+                partie("Organising the list")
                     .child(dossiers(&couleurs))
                     .child(paragraphe(
-                        "Un clic droit sur un livrable le met dans un dossier ; tu peux aussi l'y glisser. \
-                         Tu n'écris que le nom : Calque en tire l'icône et la couleur. Le nombre en bleu, à \
-                         droite d'un dossier, dit combien de livrables tu n'y as pas encore ouverts.",
+                        "Right-click a deliverable to put it in a folder; you can also drag it there. \
+                            You only write the name: Calque finds the icon and the colour from it. The blue number, to \
+                            the right of a folder, says how many deliverables you have not opened there yet.",
                     ))
                     .child(paragraphe(
-                        "Ton agent range aussi : il nomme un dossier à chaque livraison, et met dans \
-                         « Archives » ce qui a fini de servir. Une livraison ne déplace jamais ce que tu as \
-                         rangé toi-même ; elle fait seulement ressortir des archives le sujet qu'elle \
-                         reprend.",
+                        "Your agent organises too: it names a folder with each delivery, and puts in \
+                            “Archives” what is no longer useful. A delivery never moves what you have \
+                            placed yourself; it only brings back from the archives the subject it \
+                            picks up again.",
                     )),
             )
             .child(
-                partie("Les raccourcis").child(
+                partie("Shortcuts").child(
                     ChatMarkdown::new("mode-d-emploi.raccourcis", RACCOURCIS).raw_html(false),
                 ),
             )
             .child(
-                partie("Où c'est rangé").child(
+                partie("Where things are stored").child(
                     div()
                         .rounded(radius::CARD)
                         .border_1()
                         .border_color(couleurs.hairline())
-                        .child(rangement("Les livrables et tes notes", &self.racine, false, cx))
-                        .child(rangement("Les réglages et le journal", &profil, true, cx))
-                        .child(rangement("Le programme", &programme, true, cx)),
+                        .child(rangement("The deliverables and your notes", &self.racine, false, cx))
+                        .child(rangement("The settings and the log", &profil, true, cx))
+                        .child(rangement("The program", &programme, true, cx)),
                 ),
             );
         page("mode-d-emploi.marche", contenu)
@@ -283,7 +295,7 @@ impl Fenetre {
                             div()
                                 .text_size(text::READING.0)
                                 .line_height(text::READING.1)
-                                .child(format!("« {phrase} »")),
+                                .child(format!("“{phrase}”")),
                         )
                         .child(div().text_color(couleurs.text_secondary).child(*suite)),
                 )
@@ -291,7 +303,7 @@ impl Fenetre {
                     IconButton::new(
                         format!("phrase.{rang}"),
                         IconName::Copy,
-                        format!("Copier « {phrase} »"),
+                        format!("Copy “{phrase}”"),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.copier(PHRASES[rang].0, cx);
@@ -305,34 +317,34 @@ impl Fenetre {
         let contenu = div()
             .child(
                 partie_sans_titre()
-                    .child(grand_titre("Apprends à ton agent à se servir de Calque."))
+                    .child(grand_titre("Teach your agent to use Calque."))
                     .child(paragraphe(
-                        "Une seule fois par projet : colle-lui ce message, là où tu lui parles de ton jeu. \
-                         Il marche avec Claude Code, Codex, Cursor, Copilot, Gemini et les autres, tant que \
-                         l'agent travaille sur cet ordinateur.",
+                        "Only once per project: paste this message where you talk to it about your game. \
+                            It works with Claude Code, Codex, Cursor, Copilot, Gemini and the others, as long as \
+                            the agent works on this computer. It will answer, and write its documents, in the language you speak to it.",
                     ))
                     .child(self.message_a_copier(cx)),
             )
             .child(
-                partie("Ce qu'il fait alors")
+                partie("What it does then")
                     .child(etape(
                         1,
-                        "Il trouve Calque, où que tu l'aies installé.",
+                        "It finds Calque, wherever you installed it.",
                     ))
                     .child(etape(
                         2,
-                        "Il range le mode d'emploi dans ton projet. Ses prochaines conversations le \
-                         trouveront toutes seules.",
+                        "It puts the guide in your project. Its next conversations will \
+                            find it on their own.",
                     ))
                     .child(etape(
                         3,
-                        "Il lit ton jeu et écrit une page, CALQUE.md : ce qui se juge dans ce jeu-là, et \
-                         comment te le montrer. C'est elle qui adapte Calque à ton projet. Elle arrive ici \
-                         comme première livraison : corrige-la à la main, ou laisse une note.",
+                        "It reads your game and writes a page, CALQUE.md: what needs judging in that game, and \
+                            how to show it to you. This is what adapts Calque to your project. It arrives here \
+                            as a first delivery: correct it by hand, or leave a note.",
                     )),
             )
             .child(
-                partie("Ensuite, dis-lui").child(
+                partie("Then, tell it").child(
                     div()
                         .rounded(radius::CARD)
                         .border_1()
@@ -341,14 +353,14 @@ impl Fenetre {
                 ),
             )
             .child(
-                partie("Ses commandes")
+                partie("Its commands")
                     .child(paragraphe(
-                        "C'est lui qui les tape. Aucune n'ouvre de fenêtre devant les tiennes.",
+                        "Your agent types them. None opens a window in front of yours.",
                     ))
                     .child(
                         ChatMarkdown::new(
                             "mode-d-emploi.commandes",
-                            format!("| Après Calque.exe | Ce qu'elle fait |\n|---|---|\n{commandes}"),
+                            format!("| After Calque.exe | What it does |\n|---|---|\n{commandes}"),
                         )
                         .raw_html(false),
                     ),
@@ -402,7 +414,7 @@ impl Fenetre {
                 format!("skill.lecture.{fichier}"),
                 div()
                     .child(div().text_color(couleurs.text_tertiary).child(format!(
-                        "Dans ton projet : .agents/skills/calque/{fichier}, et la même sous .claude"
+                        "In your project: .agents/skills/calque/{fichier}, and the same one under .claude"
                     )))
                     .child(lecture),
             ))
@@ -443,7 +455,7 @@ impl Fenetre {
                     .items_center()
                     .gap(space::LG)
                     .child(
-                        Button::new("message.copier", "Copier le message")
+                        Button::new("message.copier", "Copy the message")
                             .variant(ButtonVariant::Primary)
                             .icon(IconName::Copy)
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -457,7 +469,7 @@ impl Fenetre {
 
     fn copier(&mut self, texte: &str, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(texte.to_string()));
-        self.message = Some(Message::fait("Copié. Colle-le à ton agent."));
+        self.message = Some(Message::fait("Copied. Paste it to your agent."));
         cx.notify();
     }
 }
@@ -527,6 +539,37 @@ fn numero_rond(numero: usize, couleurs: &Colors) -> Div {
         .child(numero.to_string())
 }
 
+/// Chaque sorte de livrable, son signe et ce qu'il veut dire.
+fn les_sortes(couleurs: &Colors) -> Div {
+    let sortes = Sorte::TOUTES.map(|sorte| {
+        div()
+            .w(px(300.))
+            .flex()
+            .items_center()
+            .gap(space::LG)
+            .child(sorte.signe(px(18.), couleurs))
+            .child(
+                div()
+                    .flex_1()
+                    .child(div().font_weight(FontWeight::MEDIUM).child(sorte.nom()))
+                    .child(
+                        div()
+                            .text_size(text::SMALL.0)
+                            .line_height(text::SMALL.1)
+                            .text_color(couleurs.text_secondary)
+                            .child(sorte.sens()),
+                    ),
+            )
+    });
+    div()
+        .flex()
+        .flex_wrap()
+        .gap_x(space::XXL)
+        .gap_y(space::LG)
+        .py(space::SM)
+        .children(sortes)
+}
+
 /// Des dossiers d'exemple, avec leurs tuiles.
 fn dossiers(couleurs: &Colors) -> Div {
     div()
@@ -561,7 +604,7 @@ fn rangement(nom: &'static str, chemin: &Path, apres: bool, cx: &App) -> Div {
         IconButton::new(
             format!("rangement.{nom}"),
             IconName::FolderOpen,
-            format!("Ouvrir : {nom}"),
+            format!("Open: {nom}"),
         )
         .on_click(move |_, _, cx| cx.open_with_system(&dossier))
     });
@@ -740,9 +783,9 @@ fn miniature(cx: &App) -> Div {
                         .child(sujet(0.62, true))
                         .child(sujet(0.9, false))
                         .child(sujet(0.7, false))
-                        .child(dossier("Lieux", 0.42))
-                        .child(dossier("Personnages", 0.7))
-                        .child(dossier("Sons", 0.36)),
+                        .child(dossier("Places", 0.42))
+                        .child(dossier("Characters", 0.7))
+                        .child(dossier("Sounds", 0.36)),
                 )
                 .child(
                     colonne()
@@ -886,20 +929,20 @@ fn circuit(cx: &App) -> Div {
                 .items_center()
                 .child(carte(
                     IconName::Bot,
-                    "Ton agent",
-                    "il fait le travail et l'essaie",
+                    "Your agent",
+                    "does the work and tries it",
                 ))
-                .child(fleche("dépose"))
+                .child(fleche("delivers"))
                 .child(carte(
                     IconName::Folder,
-                    "Le dossier des livrables",
-                    "un dossier par livraison",
+                    "The deliverables folder",
+                    "one folder per delivery",
                 ))
                 .child(fleche("montre"))
                 .child(carte(
                     IconName::AppWindow,
                     "Calque",
-                    "tu essaies, et tu notes",
+                    "you try, and you take notes",
                 )),
         )
         // Le retour : du milieu de la dernière carte au milieu de la première.
@@ -946,7 +989,7 @@ fn circuit(cx: &App) -> Div {
                                 .text_size(text::SMALL.0)
                                 .line_height(px(20.))
                                 .text_color(couleurs.text_secondary)
-                                .child("ta note, qu'il vient lire quand tu le lui dis"),
+                                .child("your note, which it reads when you tell it to"),
                         ),
                 ),
         )

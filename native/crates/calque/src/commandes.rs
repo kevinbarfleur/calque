@@ -3,10 +3,11 @@
 //! `Calque.exe`.
 
 mod rangement;
+mod revue;
 
 pub use rangement::ARanger;
 
-use crate::bibliotheque::{self, Bibliotheque, Sujet, cle, nom_de, reste_dans_le_depot};
+use crate::bibliotheque::{self, Bibliotheque, Etat, Sujet, cle, nom_de, reste_dans_le_depot};
 use crate::depot::{self, Depot, Element, Genre};
 use crate::document;
 use crate::programme::{self, AVoir, Demande};
@@ -24,57 +25,66 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Chaque commande, et ce qu'elle fait.
-pub const COMMANDES: [(&str, &str); 10] = [
+pub const COMMANDES: [(&str, &str); 12] = [
     (
-        "--notes [sujet ou fil]",
-        "donne les notes qui attendent une suite, et où sont leurs photos",
+        "--notes [subject or thread]",
+        "gives the notes waiting for a follow-up, and where their photos are",
     ),
     (
-        "--montrer [sujet]",
-        "amène Calque sur ce sujet, sans passer devant les autres fenêtres. Sans sujet, dit ce qu'il \
-         peut montrer",
+        "--montrer [subject]",
+        "brings Calque to this subject, without covering the other windows. With no subject, says what \
+            it can show",
     ),
-    ("--vue <vue>", "après --montrer : sur cette vue"),
     (
-        "--element <titre>",
-        "après --montrer : sur ce dessin, ce plan ou ce chapitre, par son titre ou son numéro",
+        "--lien <subject>",
+        "gives the link that opens Calque on this subject, to put in your reply to the person",
+    ),
+    ("--vue <view>", "after --montrer or --lien: on this view"),
+    (
+        "--element <title>",
+        "after --montrer or --lien: on this drawing, map or chapter, by title or number",
     ),
     (
         "--accueil",
-        "amène Calque sur l'accueil, où l'on voit ce qui est nouveau, sans passer devant les autres \
-         fenêtres. Une livraison le fait toute seule",
+        "brings Calque to its home screen, where what is new shows, without covering the other \
+            windows. A delivery does it on its own",
     ),
     (
         "--rangement",
-        "dit comment la liste est rangée : ses dossiers, et ce qu'il y a dans chacun",
+        "says how the list is organised: its folders, and what is in each one",
     ),
     (
-        "--ranger <sujet> --dossier <nom>",
-        "met un ou plusieurs sujets dans un dossier de la liste. « Archives » les archive, « aucun » \
-         les en sort",
+        "--ranger <subject> --dossier <name>",
+        "puts one or more subjects in a folder of the list. “Archives” archives them, “none” takes \
+            them out",
     ),
     (
-        "--verifier <dossier>",
-        "dit ce qui manque à un dépôt, sans rien ranger",
+        "--revue",
+        "helps put the list back in order: what no longer opens, what is out of date, and what each \
+            subject shows",
     ),
     (
-        "--deposer <dossier>",
-        "le vérifie, puis en range une copie parmi les livrables",
+        "--verifier <folder>",
+        "says what a delivery is missing, without storing anything",
     ),
     (
-        "--skill <projet>",
-        "pose le mode d'emploi des agents dans un projet, ou le met à jour",
+        "--deposer <folder>",
+        "checks it, then stores a copy among the deliverables",
+    ),
+    (
+        "--skill <project>",
+        "puts the agents' guide in a project, or updates it",
     ),
 ];
 
 /// Ce qu'on colle à son agent, une fois par projet. Il marche sur tous les ordinateurs, où que Calque soit
 /// installé. Le même est dans README.md.
 pub const MESSAGE: &str = "\
-Dans ce projet, on va se servir de Calque. C'est une application Windows, installée sur cet ordinateur : tu y déposes ce que tu fais, je l'essaie, et j'y laisse mes notes.
+From now on, we use Calque in this project. It is a Windows application, installed on this computer: you deliver your work to it, I try it, and I leave my notes there.
 
-1. Trouve-la. Son chemin est écrit dans %LOCALAPPDATA%\\Calque\\programme.txt. S'il n'y est pas, cherche Calque.exe sur l'ordinateur.
-2. À la racine du projet, lance-la avec « --skill . ». Elle n'ouvre aucune fenêtre : elle range son mode d'emploi dans .agents\\skills\\calque, et aussi dans .claude\\skills\\calque.
-3. Lis le SKILL.md qu'elle vient d'y mettre, et fais ce qu'il demande pour un nouveau projet.";
+1. Find it. Its path is written in %LOCALAPPDATA%\\Calque\\programme.txt. If it is not there, look for Calque.exe on the computer.
+2. From the root of the project, run it with “--skill .”. It opens no window: it puts its guide in .agents\\skills\\calque, and in .claude\\skills\\calque too.
+3. Read the SKILL.md it has just put there, and do what it asks for a new project. Keep talking to me, and write what you deliver, in the language I use with you.";
 
 /// La skill, dans le programme lui-même : elle dit toujours ce que cette version sait faire.
 const SKILL: [(&str, &str); 7] = [
@@ -91,10 +101,10 @@ const SKILL: [(&str, &str); 7] = [
 ];
 /// Où les agents cherchent leurs skills dans un projet : Claude Code, puis presque tous les autres.
 const SKILLS: [(&str, &str); 2] = [
-    (".claude/skills", "pour Claude Code"),
+    (".claude/skills", "for Claude Code"),
     (
         ".agents/skills",
-        "pour Codex, Cursor, Copilot, Gemini CLI et presque tous les autres",
+        "for Codex, Cursor, Copilot, Gemini CLI and almost all the others",
     ),
 ];
 const IMAGES: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp"];
@@ -109,8 +119,10 @@ pub enum Commande {
     Deposer(PathBuf),
     Notes(Option<String>),
     Montrer(AMontrer),
+    Lien(AMontrer),
     Accueil,
     Rangement,
+    Revue,
     Ranger(ARanger),
     Skill(PathBuf),
     Aide,
@@ -149,16 +161,21 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
     match commande {
         Commande::Verifier(dossier) => {
             let examen = Examen::faire(dossier, livrables);
-            examen.dire(|_, _| Ok("Tout est bon.".to_string()))
+            examen.dire(|_, _| Ok("Everything is fine.".to_string()))
         }
         Commande::Deposer(dossier) => {
             let examen = Examen::faire(dossier, livrables);
             examen.dire(|depot, json| {
                 let cible = ranger(dossier, depot, json, livrables, Timestamp::now())
-                    .map_err(|erreur| format!("Rien n'est déposé : {erreur}"))?;
-                let ou = rangement::ou_est(&bibliotheque::lire(livrables), &depot.sujet);
+                    .map_err(|erreur| format!("Nothing was delivered: {erreur}"))?;
+                let biblio = bibliotheque::lire(livrables);
+                let ou = rangement::ou_est(&biblio, &depot.sujet);
+                let partis = rangement::remplaces(&biblio, depot);
+                let lien = lien_du_depot(&biblio, depot)
+                    .map(|lien| format!("\nGive the person this link, it opens Calque there: {lien}"))
+                    .unwrap_or_default();
                 Ok(format!(
-                    "Déposé : {}\nCalque le montre sur l'accueil dans les secondes qui suivent, et dans la liste{ou}.",
+                    "Delivered: {}\nCalque shows it on its home screen within seconds, and in the list{ou}.{partis}{lien}",
                     cible.display()
                 ))
             })
@@ -174,8 +191,13 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
             &reglages::dossier(),
             programme::REPONSE,
         ),
+        Commande::Lien(voulu) => lien(&bibliotheque::lire(livrables), voulu),
         Commande::Accueil => aller_a_l_accueil(&reglages::dossier(), programme::REPONSE),
         Commande::Rangement => Ok(rangement::montrer(
+            &bibliotheque::lire(livrables),
+            Timestamp::now(),
+        )),
+        Commande::Revue => Ok(revue::passer(
             &bibliotheque::lire(livrables),
             Timestamp::now(),
         )),
@@ -187,13 +209,13 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
 
 /// Toutes les commandes, telles qu'on les tape.
 fn aide() -> String {
-    let toutes = || [("", "ouvre Calque")].into_iter().chain(COMMANDES);
+    let toutes = || [("", "opens Calque")].into_iter().chain(COMMANDES);
     let large = toutes().map(|(commande, _)| commande.chars().count()).max();
     let large = large.unwrap_or_default();
     let lignes: String = toutes()
         .map(|(commande, fait)| format!("Calque.exe {commande:<large$}  {fait}\n"))
         .collect();
-    lignes + "\n--livrables <dossier>, en plus : un autre dossier de livrables que celui de Calque."
+    lignes + "\n--livrables <folder>, as well: a deliverables folder other than Calque's own."
 }
 
 /// Un dossier regardé avant d'être déposé.
@@ -224,14 +246,14 @@ impl Examen {
         let mut dit: String = self
             .remarques
             .iter()
-            .map(|remarque| format!("À savoir : {remarque}\n"))
+            .map(|remarque| format!("Worth knowing: {remarque}\n"))
             .collect();
         match &self.depot {
             Some((depot, json)) if self.erreurs.is_empty() => {
                 suite(depot, json).map(|suite| dit + &suite)
             }
             _ => {
-                dit.push_str("À corriger :");
+                dit.push_str("To fix:");
                 for erreur in &self.erreurs {
                     dit.push_str("\n- ");
                     dit.push_str(erreur);
@@ -244,7 +266,7 @@ impl Examen {
     fn lire(&mut self, dossier: &Path, livrables: &Path) -> Result<(), String> {
         let fichier = dossier.join(depot::FICHIER);
         let texte = std::fs::read_to_string(&fichier)
-            .map_err(|erreur| format!("{} ne se lit pas : {erreur}", fichier.display()))?;
+            .map_err(|erreur| format!("{} cannot be read: {erreur}", fichier.display()))?;
         let (depot, problemes) = Depot::lire(&texte)?;
         let json: Value = serde_json::from_str(texte.trim_start_matches('\u{feff}'))
             .map_err(|e| e.to_string())?;
@@ -252,37 +274,36 @@ impl Examen {
         self.champs_inconnus(&json);
         for (champ, valeur) in [("sujet", &depot.sujet), ("fil", &depot.fil)] {
             if cle(valeur).is_empty() {
-                self.erreurs.push(format!("« {champ} » est vide"));
+                self.erreurs.push(format!("“{champ}” is empty"));
             }
         }
         if let Some(date) = depot.date.as_deref()
             && temps::lire(date).is_none()
         {
             self.erreurs.push(format!(
-                "la date « {date} » ne se lit pas : écrire 2026-12-24T22:10:00Z, ou rien pour maintenant"
+                "the date “{date}” cannot be read: write 2026-12-24T22:10:00Z, or nothing for now"
             ));
         }
         if !depot.dossier.is_empty()
             && let Err(erreur) = nom_valable(&depot.dossier)
         {
-            self.erreurs.push(format!("« dossier » : {erreur}"));
+            self.erreurs.push(format!("“dossier”: {erreur}"));
         }
         if depot.change.is_empty() {
             self.remarques
-                .push("« change » est vide : rien ne dira ce qui est nouveau".to_string());
+                .push("“change” is empty: nothing will say what is new".to_string());
         }
         if depot.a_regarder.is_empty() {
             self.remarques
-                .push("« a_regarder » est vide : rien ne dira ce que tu veux savoir".to_string());
+                .push("“a_regarder” is empty: nothing will say what you want to know".to_string());
         }
         if depot.vues.is_empty() {
             self.erreurs
-                .push("aucune vue : il n'y aurait rien à montrer".to_string());
+                .push("no view: there would be nothing to show".to_string());
         }
         if depot.paquet.is_some() {
-            self.erreurs.push(
-                "« paquet » est ajouté par l'outil qui emballe, jamais à la main".to_string(),
-            );
+            self.erreurs
+                .push("“paquet” is added by the packing tool, never by hand".to_string());
         }
         for vue in &depot.vues {
             for (rang, element) in vue.elements.iter().enumerate() {
@@ -296,9 +317,9 @@ impl Examen {
         }
         match &depot.image {
             Some(image) => self.fichier(dossier, image, IMAGES, "image"),
-            None if !vignette::en_a_une(dossier, &depot) => self.remarques.push(
-                "aucune image à montrer sur l'accueil : en nommer une dans « image »".to_string(),
-            ),
+            None if !vignette::en_a_une(dossier, &depot) => self
+                .remarques
+                .push("no image to show on the home screen: name one in “image”".to_string()),
             None => {}
         }
         self.sans_style(dossier, &depot);
@@ -326,10 +347,10 @@ impl Examen {
             (None, Genre::Jouer | Genre::Programme) => {}
             (None, Genre::Page) if en_ligne => {}
             (None, Genre::Fiche) if !element.texte.is_empty() => {}
-            (None, Genre::Page) => self.erreurs.push(format!(
-                "{ou} : il faut un « fichier », ou une « adresse » en https"
-            )),
-            (None, _) => self.erreurs.push(format!("{ou} : il manque « fichier »")),
+            (None, Genre::Page) => self
+                .erreurs
+                .push(format!("{ou}: it needs a “fichier”, or an https “adresse”")),
+            (None, _) => self.erreurs.push(format!("{ou}: “fichier” is missing")),
         }
         if let Some(affiche) = &element.affiche {
             self.fichier(dossier, affiche, IMAGES, &format!("{ou}, affiche"));
@@ -348,29 +369,29 @@ impl Examen {
             .map(|format| format.to_string_lossy().to_lowercase())
             .unwrap_or_default();
         let erreur = if !reste_dans_le_depot(fichier) || fichier.contains('\\') {
-            format!("« {fichier} » doit être un chemin du dossier, avec des barres /")
+            format!("“{fichier}” must be a path inside the folder, with forward slashes /")
         } else if !dossier.join(fichier).is_file() {
-            format!("il manque « {fichier} »")
+            format!("“{fichier}” is missing")
         } else if !formats.is_empty() && !formats.contains(&format.as_str()) {
             format!(
-                "Calque ne montre pas « {fichier} » : il lui faut {}",
+                "Calque does not show “{fichier}”: it needs {}",
                 formats.join(", ")
             )
         } else {
             return;
         };
-        self.erreurs.push(format!("{ou} : {erreur}"));
+        self.erreurs.push(format!("{ou}: {erreur}"));
     }
 
     fn programme(&mut self, dossier: &Path, genre: Genre, element: &Element, ou: &str) {
         if element.programme.is_empty() {
-            self.erreurs.push(format!("{ou} : il manque « programme »"));
+            self.erreurs.push(format!("{ou}: “programme” is missing"));
             return;
         }
         let Some(programme) = systeme::trouver_programme(dossier, &element.programme) else {
             self.erreurs.push(format!(
-                "{ou} : « {} » n'existe pas",
-                element.programme.join(" », « ")
+                "{ou}: “{}” does not exist",
+                element.programme.join("”, “")
             ));
             return;
         };
@@ -385,26 +406,24 @@ impl Examen {
             })
         {
             self.erreurs.push(format!(
-                "{ou} : « {perdu} » est hors du dossier : écrire son chemin complet"
+                "{ou}: “{perdu}” is outside the folder: write its full path"
             ));
         }
         if let Some(projet) = &element.projet {
             let projet = systeme::chemin_du_programme(dossier, projet);
             if !projet.join("project.godot").is_file() {
-                self.erreurs.push(format!(
-                    "{ou} : pas de project.godot dans {}",
-                    projet.display()
-                ));
+                self.erreurs
+                    .push(format!("{ou}: no project.godot in {}", projet.display()));
             }
         } else if genre == Genre::Jouer {
             match version_de_godot(&programme) {
                 Some(version) if version < GODOT => self.erreurs.push(format!(
-                    "{ou} : ce jeu vient de Godot {}.{}. Calque montre dans sa fenêtre ceux de Godot {}.{} et plus récents",
+                    "{ou}: this game was made with Godot {}.{}. Calque shows games from Godot {}.{} and later in its window",
                     version.0, version.1, GODOT.0, GODOT.1
                 )),
                 Some(_) => {}
                 None => self.remarques.push(format!(
-                    "{ou} : {} n'a ses données ni dedans ni à côté (.pck). S'il vient de Godot, il ne s'ouvrira pas",
+                    "{ou}: {} has its data neither inside nor beside it (.pck). If it comes from Godot, it will not open",
                     nom_de(&programme)
                 )),
             }
@@ -414,17 +433,17 @@ impl Examen {
     fn plan(&mut self, etage: &Element, ou: &str) {
         match &etage.repere {
             None => self.remarques.push(format!(
-                "{ou} : sans « repere », on perd l'endroit regardé en changeant de plan"
+                "{ou}: without a “repere”, the place being looked at is lost when switching maps"
             )),
-            Some(repere) if !repere.est_bon() => self.erreurs.push(format!(
-                "{ou} : dans « repere », « pas » ne peut pas être nul"
-            )),
+            Some(repere) if !repere.est_bon() => self
+                .erreurs
+                .push(format!("{ou}: in “repere”, “pas” cannot be zero")),
             Some(_) => {}
         }
         for lieu in &etage.lieux {
             if lieu.sur_image(etage.repere.as_ref()).is_none() {
                 self.erreurs.push(format!(
-                    "{ou} : « {} » ne se place pas : donner x et z (x et y en 2D) avec un « repere », ou « pixel »",
+                    "{ou}: “{}” cannot be placed: give x and z (x and y in 2D) with a “repere”, or “pixel”",
                     lieu.nom
                 ));
             }
@@ -437,6 +456,7 @@ impl Examen {
             "sujet",
             "fil",
             "dossier",
+            "remplace",
             "date",
             "titre",
             "image",
@@ -467,9 +487,9 @@ impl Examen {
                     continue;
                 }
                 let remarque = if ELEMENT.contains(&champ.as_str()) {
-                    format!("« {champ} » ne se lit que dans un élément, pas à côté de « elements »")
+                    format!("“{champ}” is only read inside an element, not beside “elements”")
                 } else {
-                    format!("Calque ne connaît pas le champ « {champ} »")
+                    format!("Calque does not know the field “{champ}”")
                 };
                 if !self.remarques.contains(&remarque) {
                     self.remarques.push(remarque);
@@ -494,12 +514,12 @@ impl Examen {
     fn sans_style(&mut self, dossier: &Path, depot: &Depot) {
         let libres: Vec<String> = pages(depot)
             .filter(|page| document::dossier(dossier, page).is_none())
-            .map(|page| format!("« {page} »"))
+            .map(|page| format!("“{page}”"))
             .collect();
         if !libres.is_empty() {
             self.remarques.push(format!(
-                "sans le style des documents : {}. C'est normal pour une scène du jeu ; pour un document, \
-                 voir document.md",
+                "without the document style: {}. That is normal for a scene of the game; for a document, \
+                    see document.md",
                 libres.join(", ")
             ));
         }
@@ -523,10 +543,10 @@ impl Examen {
             .collect();
         if let Some(premier) = inutiles.first() {
             self.remarques.push(format!(
-                "aucune vue ne montre « {premier} »{}",
+                "no view shows “{premier}”{}",
                 match inutiles.len() {
                     1 => String::new(),
-                    n => format!(", ni {} autres fichiers", n - 1),
+                    n => format!(", nor {} other files", n - 1),
                 }
             ));
         }
@@ -543,19 +563,38 @@ impl Examen {
             .is_some_and(|nom| !est_les_archives(nom));
         if depot.dossier.is_empty() && !range && !rayons.is_empty() {
             self.remarques.push(format!(
-                "la liste a des dossiers, et ce sujet n'est dans aucun : le nommer dans « dossier ». Il y a {}",
+                "the list has folders, and this subject is in none of them: name one in “dossier”. There is {}",
                 enumerer(rayons.iter().map(|rayon| rayon.nom))
             ));
+        }
+        for nom in &depot.remplace {
+            match biblio.nomme(nom) {
+                _ if cle(nom) == cle(&depot.sujet) => self.erreurs.push(format!(
+                    "“remplace”: “{nom}” is the subject of this delivery, which already replaces its own views"
+                )),
+                None => self.erreurs.push(format!(
+                    "“remplace”: “{nom}” is not a subject of the list. There is {}",
+                    enumerer(biblio.sujets.iter().map(|sujet| sujet.nom.as_str()))
+                )),
+                Some(ancien) if ancien.etat() == Etat::Note => self.remarques.push(format!(
+                    "“{}” goes to the archives with a note waiting for a follow-up: read it first",
+                    ancien.nom
+                )),
+                Some(_) => {}
+            }
+        }
+        if let Some(voisins) = rangement::voisins(&biblio, depot) {
+            self.remarques.push(voisins);
         }
         let Some(sujet) = biblio.nomme(&depot.sujet) else {
             let autres: Vec<String> = biblio
                 .sujets
                 .iter()
-                .map(|sujet| format!("« {} »", sujet.nom))
+                .map(|sujet| format!("“{}”", sujet.nom))
                 .collect();
             if !autres.is_empty() {
                 self.remarques.push(format!(
-                    "« {} » est un nouveau sujet. Il y a déjà {}",
+                    "“{}” is a new subject. There is already {}",
                     depot.sujet,
                     autres.join(", ")
                 ));
@@ -569,14 +608,14 @@ impl Examen {
             .filter(|autre| autre.depot.fil == depot.fil && autre.date > depuis)
             .filter(|autre| sujet.notes(&autre.cle).is_empty())
             .map(|autre| match autre.depot.titre.as_str() {
-                "" => format!("« {} »", autre.cle),
-                titre => format!("« {titre} »"),
+                "" => format!("“{}”", autre.cle),
+                titre => format!("“{titre}”"),
             })
             .collect();
         if !titres.is_empty() {
             self.remarques.push(format!(
-                "déjà déposé depuis un jour, sans note en retour : {}. Seul le dernier dépôt se lit : son « change » \
-                 doit dire aussi ce que les autres apportaient",
+                "already delivered within a day, with no note in return: {}. Only the last delivery is read: its “change” \
+                    must also say what the others brought",
                 titres.join(", ")
             ));
         }
@@ -629,7 +668,7 @@ fn ranger(
         .starts_with(livrables.canonicalize()?)
     {
         return Err(std::io::Error::other(
-            "ce dossier est déjà parmi les livrables",
+            "this folder is already among the deliverables",
         ));
     }
     let date = depot
@@ -757,7 +796,7 @@ fn notes(
     {
         let sujets = biblio.sujets.iter().map(|sujet| sujet.nom.as_str());
         return Err(format!(
-            "Aucun sujet ni aucun fil ne s'appelle « {quoi} ». Les sujets : {}.",
+            "No subject and no thread is called “{quoi}”. The subjects: {}.",
             enumerer(sujets)
         ));
     }
@@ -767,10 +806,10 @@ fn notes(
         .map(|(sujet, note)| dire_la_note(sujet, note, maintenant))
         .collect();
     let mut texte = match attendent.len() {
-        0 => "Aucune note n'attend de suite.".to_string(),
-        1 => format!("Une note attend une suite.\n\n{}", attendent[0]),
+        0 => "No note is waiting for a follow-up.".to_string(),
+        1 => format!("One note is waiting for a follow-up.\n\n{}", attendent[0]),
         n => format!(
-            "{n} notes attendent une suite.\n\n{}",
+            "{n} notes are waiting for a follow-up.\n\n{}",
             attendent.join("\n\n")
         ),
     };
@@ -782,28 +821,26 @@ fn notes(
             })
             .map(|vue| vue.genre.nom())
             .collect();
-        (!vues.is_empty()).then(|| format!("« {} » ({})", sujet.nom, vues.join(", ")))
+        (!vues.is_empty()).then(|| format!("“{}” ({})", sujet.nom, vues.join(", ")))
     });
     let bons: Vec<String> = bons.collect();
     if !bons.is_empty() {
-        texte.push_str(&format!("\n\nC'est bon : {}.", bons.join(", ")));
+        texte.push_str(&format!("\n\nAll good: {}.", bons.join(", ")));
     }
     Ok(texte)
 }
 
 /// Une note, avec la vue, le dépôt et le jour dont elle parle.
 fn dire_la_note(sujet: &Sujet, note: &Retour, maintenant: Timestamp) -> String {
-    let vue = (note.vue).map_or(String::new(), |vue| format!(", vue {}", vue.nom()));
+    let vue = (note.vue).map_or(String::new(), |vue| format!(", view {}", vue.nom()));
     let titre = (sujet.depots.iter())
         .find(|depot| depot.cle == note.depot && !depot.depot.titre.is_empty())
-        .map_or(String::new(), |depot| {
-            format!(", « {} »", depot.depot.titre)
-        });
+        .map_or(String::new(), |depot| format!(", “{}”", depot.depot.titre));
     let quand = (note.quand()).map_or(String::new(), |quand| {
-        format!(" Dernier changement : {}.", temps::long(quand, maintenant))
+        format!(" Last change: {}.", temps::long(quand, maintenant))
     });
     format!(
-        "## {}{vue}\nDépôt {}{titre}, de {}.{quand}\n\n{}",
+        "## {}{vue}\nDelivery {}{titre}, by {}.{quand}\n\n{}",
         sujet.nom,
         note.depot,
         note.fil,
@@ -848,24 +885,46 @@ fn montrer(
     };
     let (demande, quoi) = trouver(biblio, nom, voulu)?;
     let prise = programme::demander(profil, &Demande::Vue(demande), patience)
-        .map_err(|erreur| format!("Calque n'a pas pu être prévenu : {erreur}"))?;
+        .map_err(|erreur| format!("Calque could not be told: {erreur}"))?;
     Ok(if prise {
         format!(
-            "Calque y va : {quoi}. Si la personne est en train de s'en servir, il le lui propose d'abord."
+            "Calque is going there: {quoi}. If the person is using it, it offers it to them first."
         )
     } else {
-        format!("Calque ne répond pas : il est sans doute fermé. En s'ouvrant, il ira là : {quoi}.")
+        format!(
+            "Calque does not answer: it is probably closed. When it opens, it will go there: {quoi}."
+        )
     })
+}
+
+/// Le lien que la personne suivra depuis sa conversation, quel que soit l'outil où elle parle à son agent.
+fn lien(biblio: &Bibliotheque, voulu: &AMontrer) -> Result<String, String> {
+    let Some(nom) = &voulu.sujet else {
+        return Ok(ce_qui_se_montre(biblio));
+    };
+    trouver(biblio, nom, voulu).map(|(demande, _)| demande.lien())
+}
+
+/// Le lien de ce qu'un dépôt vient d'apporter : sa première vue.
+fn lien_du_depot(biblio: &Bibliotheque, depot: &Depot) -> Option<String> {
+    let sujet = biblio.sujet(&cle(&depot.sujet))?;
+    let vue = bibliotheque::a_ouvrir(&sujet.vues(None))?.genre;
+    let lien = AVoir {
+        sujet: sujet.cle.clone(),
+        vue,
+        rang: None,
+    };
+    Some(lien.lien())
 }
 
 /// Demande au Calque ouvert de revenir à l'accueil.
 fn aller_a_l_accueil(profil: &Path, patience: Duration) -> Result<String, String> {
     let prise = programme::demander(profil, &Demande::Accueil, patience)
-        .map_err(|erreur| format!("Calque n'a pas pu être prévenu : {erreur}"))?;
+        .map_err(|erreur| format!("Calque could not be told: {erreur}"))?;
     let dit = if prise {
-        "Calque va sur l'accueil. Si la personne est en train de s'en servir, il attend qu'elle ait fini."
+        "Calque is going to its home screen. If the person is using it, it waits until they are done."
     } else {
-        "Calque ne répond pas : il est sans doute fermé. Il s'ouvre toujours sur l'accueil."
+        "Calque does not answer: it is probably closed. It always opens on its home screen."
     };
     Ok(dit.to_string())
 }
@@ -875,7 +934,7 @@ fn trouver(biblio: &Bibliotheque, nom: &str, voulu: &AMontrer) -> Result<(AVoir,
     let sujet = biblio.nomme(nom).ok_or_else(|| {
         let sujets = biblio.sujets.iter().map(|sujet| sujet.nom.as_str());
         format!(
-            "Aucun sujet ne s'appelle « {nom} ». Il y a {}.",
+            "No subject is called “{nom}”. There is {}.",
             enumerer(sujets)
         )
     })?;
@@ -889,12 +948,12 @@ fn trouver(biblio: &Bibliotheque, nom: &str, voulu: &AMontrer) -> Result<(AVoir,
     let vue = vue.ok_or_else(|| {
         let vues = vues.iter().map(|vue| vue.genre.cle());
         format!(
-            "« {} » n'a pas cette vue. Il y a {}.",
+            "“{}” does not have this view. There is {}.",
             sujet.nom,
             enumerer(vues)
         )
     })?;
-    let mut quoi = format!("« {} », vue {}", sujet.nom, vue.genre.nom());
+    let mut quoi = format!("“{}”, view {}", sujet.nom, vue.genre.nom());
     let noms: Vec<String> = (0..vue.elements.len())
         .map(|rang| vue.nom_de_l_element(rang))
         .collect();
@@ -903,11 +962,11 @@ fn trouver(biblio: &Bibliotheque, nom: &str, voulu: &AMontrer) -> Result<(AVoir,
         Some(element) => {
             let rang = lequel(&noms, element).ok_or_else(|| {
                 format!(
-                    "Je ne sais pas lequel montrer pour « {element} ». Il y a {}.",
+                    "I cannot tell which one to show for “{element}”. There is {}.",
                     enumerer(noms.iter().map(String::as_str))
                 )
             })?;
-            quoi.push_str(&format!(", « {} »", noms[rang]));
+            quoi.push_str(&format!(", “{}”", noms[rang]));
             Some(rang)
         }
     };
@@ -935,7 +994,7 @@ fn lequel(noms: &[String], voulu: &str) -> Option<usize> {
 /// Tous les sujets, avec leurs vues.
 fn ce_qui_se_montre(biblio: &Bibliotheque) -> String {
     if biblio.sujets.is_empty() {
-        return "Il n'y a encore aucun livrable à montrer.".to_string();
+        return "There is no deliverable to show yet.".to_string();
     }
     let sujets: Vec<String> = (biblio.sujets.iter())
         .map(|sujet| {
@@ -946,19 +1005,19 @@ fn ce_qui_se_montre(biblio: &Bibliotheque) -> String {
                     n => format!("{} ({n})", vue.genre.cle()),
                 })
                 .collect();
-            format!("- {} : {}", sujet.nom, vues.join(", "))
+            format!("- {}: {}", sujet.nom, vues.join(", "))
         })
         .collect();
-    format!("Les sujets, et leurs vues :\n{}", sujets.join("\n"))
+    format!("The subjects, and their views:\n{}", sujets.join("\n"))
 }
 
 /// « Aubépine », « La roue » et « Le village ».
 fn enumerer<'a>(noms: impl Iterator<Item = &'a str>) -> String {
-    let noms: Vec<String> = noms.map(|nom| format!("« {nom} »")).collect();
+    let noms: Vec<String> = noms.map(|nom| format!("“{nom}”")).collect();
     match noms.split_last() {
-        None => "aucun pour l'instant".to_string(),
+        None => "none yet".to_string(),
         Some((dernier, [])) => dernier.clone(),
-        Some((dernier, autres)) => format!("{} et {dernier}", autres.join(", ")),
+        Some((dernier, autres)) => format!("{} and {dernier}", autres.join(", ")),
     }
 }
 
@@ -966,7 +1025,7 @@ fn enumerer<'a>(noms: impl Iterator<Item = &'a str>) -> String {
 /// directement.
 fn poser_la_skill(projet: &Path) -> Result<String, String> {
     if !projet.is_dir() {
-        return Err(format!("{} n'est pas un dossier.", projet.display()));
+        return Err(format!("{} is not a folder.", projet.display()));
     }
     let entier = std::path::absolute(projet).unwrap_or_else(|_| projet.to_path_buf());
     let chez: Vec<(PathBuf, &str)> = if nom_de(&entier) == "skills" {
@@ -983,12 +1042,12 @@ fn poser_la_skill(projet: &Path) -> Result<String, String> {
             })
             .collect()
     };
-    let mut dit = "Le mode d'emploi de Calque est là :\n".to_string();
+    let mut dit = "Calque's guide is here:\n".to_string();
     for (skills, pour) in chez {
         let skill = skills.join("calque");
         ecrire_la_skill(&skill).map_err(|erreur| {
             format!(
-                "Le mode d'emploi n'a pas pu se poser dans {} : {erreur}",
+                "The guide could not be put in {}: {erreur}",
                 skill.display()
             )
         })?;
@@ -1001,11 +1060,11 @@ fn poser_la_skill(projet: &Path) -> Result<String, String> {
     }
     if entier.join(FICHE).is_file() {
         dit.push_str(&format!(
-            "Lis-le. La fiche du projet, {FICHE}, est déjà écrite : lis-la aussi."
+            "Read it. The project sheet, {FICHE}, is already written: read it too."
         ));
     } else {
         dit.push_str(&format!(
-            "Lis-le, et fais ce qu'il demande pour un nouveau projet : sa fiche, {FICHE}, n'existe pas encore."
+            "Read it, and do what it asks for a new project: its sheet, {FICHE}, does not exist yet."
         ));
     }
     Ok(dit)
@@ -1070,7 +1129,7 @@ mod tests {
         );
         let deposer = Commande::Deposer(source.path().to_path_buf());
         let dit = faire(&deposer, &ici).unwrap();
-        assert!(dit.contains("Déposé : "), "{dit}");
+        assert!(dit.contains("Delivered: "), "{dit}");
         let biblio = bibliotheque::lire(&ici);
         let depot = &biblio.sujet("les-combats").unwrap().depots[0];
         assert!(depot.cle.ends_with("-regles"), "{}", depot.cle);
@@ -1084,7 +1143,7 @@ mod tests {
         // Une seconde livraison dans la même minute a sa place, et rappelle la première.
         let dit = faire(&deposer, &ici).unwrap();
         assert!(
-            dit.contains("sans note en retour : « Trois combats »"),
+            dit.contains("with no note in return: “Trois combats”"),
             "{dit}"
         );
         assert_eq!(bibliotheque::lire(&ici).sujets[0].depots.len(), 2);
@@ -1095,12 +1154,12 @@ mod tests {
         );
         let dit = faire(&Commande::Verifier(autre.path().into()), &ici).unwrap();
         assert!(
-            dit.contains("« Combats » est un nouveau sujet. Il y a déjà « Les combats »"),
+            dit.contains("“Combats” is a new subject. There is already “Les combats”"),
             "{dit}"
         );
         // Ce qui est déjà rangé ne se range pas deux fois.
         let encore = Commande::Deposer(depot.dossier.clone());
-        assert!(faire(&encore, &ici).unwrap_err().contains("déjà parmi"));
+        assert!(faire(&encore, &ici).unwrap_err().contains("already among"));
     }
 
     #[test]
@@ -1121,18 +1180,18 @@ mod tests {
         )
         .unwrap_err();
         for attendu in [
-            "« sujet » est vide",
-            "la date « hier » ne se lit pas",
-            "carte : « Le camp » ne se place pas",
-            "dessins 1 : Calque ne montre pas « a.psd » : il lui faut png,",
-            "dessins 2 : il manque « fichier »",
-            "page : il faut un « fichier », ou une « adresse » en https",
-            "jouer : « ../Combat.exe » n'existe pas",
+            "“sujet” is empty",
+            "the date “hier” cannot be read",
+            "carte: “Le camp” cannot be placed",
+            "dessins 1: Calque does not show “a.psd”: it needs png,",
+            "dessins 2: “fichier” is missing",
+            "page: it needs a “fichier”, or an https “adresse”",
+            "jouer: “../Combat.exe” does not exist",
             "hologramme",
-            "À savoir : « change » est vide",
-            "ne connaît pas le champ « auteur »",
-            "ne connaît pas le champ « fichiers »",
-            "« affiche » ne se lit que dans un élément",
+            "Worth knowing: “change” is empty",
+            "does not know the field “auteur”",
+            "does not know the field “fichiers”",
+            "“affiche” is only read inside an element",
         ] {
             assert!(dit.contains(attendu), "« {attendu} » manque dans :\n{dit}");
         }
@@ -1144,8 +1203,8 @@ mod tests {
         );
         assert_eq!(
             dit.unwrap(),
-            "À savoir : aucune image à montrer sur l'accueil : en nommer une dans « image »\nÀ savoir : \
-             aucune vue ne montre « b.png »\nTout est bon."
+            "Worth knowing: no image to show on the home screen: name one in “image”\nWorth knowing: \
+             no view shows “b.png”\nEverything is fine."
         );
         assert!(!vide.path().join("les-unites").exists());
     }
@@ -1257,16 +1316,16 @@ mod tests {
         let maintenant = temps::lire("2026-12-24T14:00:00Z").unwrap();
         let dire = |quoi| notes(&biblio, Some(quoi), maintenant);
         let dit = dire("les Combats").unwrap();
-        let debut = "Une note attend une suite.\n\n## Les combats, vue Fiche\nDépôt \
-                     2026-12-24-1200-regles, « Règles fiche », de Règles. Dernier changement : ";
+        let debut = "One note is waiting for a follow-up.\n\n## Les combats, view Text\nDelivery \
+                     2026-12-24-1200-regles, “Règles fiche”, by Règles. Last change: ";
         assert!(dit.starts_with(debut), "{dit}");
-        let fin = ".\n\nmanque un titre\n\nC'est bon : « Les combats » (Page).";
+        let fin = ".\n\nmanque un titre\n\nAll good: “Les combats” (Page).";
         assert!(dit.ends_with(fin), "{dit}");
         assert_eq!(dire("Règles").unwrap(), dit, "un fil demande les siennes");
         assert!(
             dire("autre")
                 .unwrap_err()
-                .contains("Les sujets : « Les combats ».")
+                .contains("The subjects: “Les combats”.")
         );
 
         ecrire(&deux, fiche, Avis::Bon, "", "2026-12-24T14:00:00Z");
@@ -1299,12 +1358,12 @@ mod tests {
             dossier: Some("Lieux".into()),
         };
         let dit = faire(&Commande::Ranger(a_ranger), ici);
-        assert_eq!(dit, Ok("Dans le dossier « Lieux » : « La cabane ».".into()));
+        assert_eq!(dit, Ok("In the folder “Lieux”: “La cabane”.".into()));
         assert!(faire(&Commande::Notes(Some("la cabane".into())), ici).is_ok());
         // La suite va avec le reste, pas dans un second sujet du même nom.
         let suite = preparer(fiche, &[]);
         let dit = faire(&Commande::Deposer(suite.path().into()), ici).unwrap();
-        assert!(dit.ends_with(", dans le dossier « Lieux »."), "{dit}");
+        assert!(dit.ends_with(", in the folder “Lieux”."), "{dit}");
         let biblio = bibliotheque::lire(ici);
         assert_eq!(biblio.sujets.len(), 1);
         assert_eq!(biblio.sujets[0].depots.len(), 2);
@@ -1342,7 +1401,7 @@ mod tests {
         };
         let dit = demander("la cabane/carte/Le village").unwrap();
         assert!(
-            dit.contains("il ira là : « La cabane », vue Carte, « Le village »."),
+            dit.contains("it will go there: “La cabane”, view Map, “Le village”."),
             "{dit}"
         );
         attend(Genre::Carte, Some(0));
@@ -1355,17 +1414,17 @@ mod tests {
         for (ligne, erreur) in [
             (
                 "cabane",
-                "Aucun sujet ne s'appelle « cabane ». Il y a « La cabane ».",
+                "No subject is called “cabane”. There is “La cabane”.",
             ),
             (
                 "la cabane/film",
-                "« La cabane » n'a pas cette vue. Il y a « carte » et « fiche ».",
+                "“La cabane” does not have this view. There is “carte” and “fiche”.",
             ),
             (
                 "la cabane/carte/village",
-                "« village ». Il y a « Le village », « Sous le village » et « Carte 3 ».",
+                "“village”. There is “Le village”, “Sous le village” and “Map 3”.",
             ),
-            ("la cabane/carte/4", "« 4 »."),
+            ("la cabane/carte/4", "“4”."),
         ] {
             let dit = demander(ligne).unwrap_err();
             assert!(dit.contains(erreur), "{dit}");
@@ -1374,7 +1433,7 @@ mod tests {
         assert!(
             demander("")
                 .unwrap()
-                .ends_with("- La cabane : carte (3), fiche")
+                .ends_with("- La cabane: carte (3), fiche")
         );
     }
 
@@ -1382,7 +1441,7 @@ mod tests {
     fn la_skill_se_pose_ou_chaque_agent_la_cherche() {
         let projet = tempfile::tempdir().unwrap();
         let dit = faire(&Commande::Skill(projet.path().into()), Path::new("")).unwrap();
-        assert!(dit.contains("pour un nouveau projet"), "{dit}");
+        assert!(dit.contains("for a new project"), "{dit}");
         for dossier in [".claude/skills/calque", ".agents/skills/calque"] {
             let skill = projet.path().join(dossier);
             assert!(
@@ -1406,12 +1465,13 @@ mod tests {
         for (nom, _) in SKILL.iter().skip(1) {
             assert!(liens.contains(nom), "rien ne mène à {nom}");
         }
-        for lien in liens {
+        // Une adresse web est un exemple.
+        for lien in (liens.iter()).filter(|lien| !lien.starts_with("https://")) {
             assert!(skill.join(lien).is_file(), "{lien} n'est pas posé");
         }
         std::fs::write(projet.path().join(FICHE), "# Le jeu").unwrap();
         let dit = faire(&Commande::Skill(projet.path().into()), Path::new("")).unwrap();
-        assert!(dit.contains("déjà écrite"), "{dit}");
+        assert!(dit.contains("already written"), "{dit}");
         let ailleurs = projet.path().join("skills");
         std::fs::create_dir(&ailleurs).unwrap();
         faire(&Commande::Skill(ailleurs.clone()), Path::new("")).unwrap();
@@ -1515,7 +1575,7 @@ mod tests {
         );
         let dit = faire(&Commande::Deposer(source.path().into()), livrables.path()).unwrap();
         assert!(
-            dit.contains("sans le style des documents : « essai.html »."),
+            dit.contains("without the document style: “essai.html”."),
             "{dit}"
         );
         let biblio = bibliotheque::lire(livrables.path());

@@ -8,6 +8,7 @@ use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
 use crate::rayons::{ARCHIVES, RayonMontre, Rayons, cle_du_rayon, est_les_archives, nom_valable};
 use crate::reglages;
 use crate::signes::{self, Signe, Teinte};
+use crate::sortes::Sorte;
 use crate::temps;
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -24,8 +25,8 @@ use ui::motion;
 use ui::theme::Colors;
 use ui::tokens::{dot, glyph, radius, row, space, text};
 use ui::{
-    ActiveTheme as _, ControlSize, DisclosureMark, Elevate as _, Elevation, FieldSize, Glyph,
-    IconButton, IconName, ListRow, Menu, MenuItem, Placement, Side, Status, TextField,
+    ActiveTheme as _, ControlSize, DisclosureMark, Elevate as _, Elevation, FieldSize, IconButton,
+    IconName, ListRow, Menu, MenuItem, Placement, Side, Status, TextField,
 };
 
 /// La tuile derrière l'icône d'un dossier.
@@ -39,13 +40,13 @@ const NOM_DANS_UN_MENU: usize = 30;
 pub(super) struct SujetTenu {
     pub cle: String,
     pub nom: SharedString,
-    pub icone: IconName,
+    pub sorte: Sorte,
 }
 
 /// L'étiquette qui suit la souris.
 pub(super) struct Etiquette {
     nom: SharedString,
-    icone: IconName,
+    sorte: Sorte,
     /// Où la ligne a été prise.
     prise: Point<Pixels>,
 }
@@ -69,7 +70,7 @@ impl Render for Etiquette {
                     .py(space::XS)
                     .rounded(radius::TRACK)
                     .elevated(Elevation::Popover, &couleurs)
-                    .child(Glyph::ROW.icon(self.icone, couleurs.text_secondary))
+                    .child(self.sorte.signe(SIGNE, &couleurs))
                     .child(self.nom.clone()),
             )
     }
@@ -126,6 +127,8 @@ const FLECHE: (Pixels, Pixels) = (px(14.), space::MD);
 const MARGE: Pixels = px(5.);
 /// Où commence la ligne d'un sujet, dans son dossier.
 const DEDANS: Pixels = px(46.);
+/// Le côté du signe d'un sujet.
+pub(super) const SIGNE: Pixels = px(15.);
 /// Entre deux dossiers.
 const ENTRE_DOSSIERS: Pixels = px(7.);
 /// Le rond de ce qui est nouveau, et le vide que le trait laisse autour.
@@ -147,7 +150,7 @@ fn mesures() -> RowMetrics {
     }
 }
 
-/// Un sujet dans son dossier : une ligne basse, sans icône, pour que le dossier reste ce qu'on voit
+/// Un sujet dans son dossier : une ligne basse, sans tuile, pour que le dossier reste ce qu'on voit
 /// d'abord.
 pub(super) fn mesures_d_un_sujet() -> RowMetrics {
     RowMetrics {
@@ -156,6 +159,23 @@ pub(super) fn mesures_d_un_sujet() -> RowMetrics {
         padding_right: space::MD,
         ..RowMetrics::of(ControlSize::Medium)
     }
+}
+
+/// Le signe de la sorte, devant le nom. Il s'éclaire avec lui : sous la souris, et quand c'est nouveau.
+pub(super) fn signe_de_la_ligne(
+    sorte: Sorte,
+    ligne: &SharedString,
+    nouveau: bool,
+    couleurs: &Colors,
+) -> AnyElement {
+    let vif = match sorte {
+        Sorte::Jeu => sorte.encre(couleurs),
+        _ => couleurs.text_secondary,
+    };
+    let encre = if nouveau { vif } else { sorte.encre(couleurs) };
+    (sorte.trace(SIGNE, encre))
+        .group_hover(ligne.clone(), move |style| style.text_color(vif))
+        .into_any_element()
 }
 
 /// Le bord gauche d'un sujet rangé : un trait gris qui descend sous la tuile de son dossier, et un rond
@@ -247,8 +267,8 @@ pub(super) fn pastille(combien: usize, couleurs: &Colors) -> Div {
 pub(super) fn avec_ses_nouveaux(nom: &str, combien: usize) -> String {
     match combien {
         0 => nom.to_string(),
-        1 => format!("{nom}, 1 nouveau"),
-        _ => format!("{nom}, {combien} nouveaux"),
+        1 => format!("{nom}, 1 new"),
+        _ => format!("{nom}, {combien} new"),
     }
 }
 
@@ -261,9 +281,12 @@ pub(super) fn compte(combien: usize, couleurs: &Colors) -> Div {
         .child(combien.to_string())
 }
 
-/// Ce qui est nouveau d'abord, puis le reste ; du plus récent au plus ancien.
-fn les_nouveaux_devant(fenetre: &Fenetre, sujets: &mut [&Sujet], cx: &Context<Fenetre>) {
-    sujets.sort_by_key(|sujet| !fenetre.est_nouveau(sujet, cx));
+/// Les jeux d'abord, puis ce qui est nouveau, puis le reste ; du plus récent au plus ancien.
+fn dans_l_ordre(fenetre: &Fenetre, sujets: &mut [&Sujet], cx: &Context<Fenetre>) {
+    sujets.sort_by_key(|sujet| {
+        let jeu = sujet.sorte() == Sorte::Jeu;
+        (!jeu, !fenetre.est_nouveau(sujet, cx))
+    });
 }
 
 /// Ce qui n'est rangé nulle part a aussi son titre, qui ne se plie pas.
@@ -288,7 +311,7 @@ fn tete_sans_dossier(nouveaux: usize, combien: usize, couleurs: &Colors) -> AnyE
                 .truncate()
                 .text_size(text::LEAD.0)
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Sans dossier"),
+                .child("No folder"),
         )
         .child(au_bout(nouveaux, combien, couleurs))
         .into_any_element()
@@ -309,13 +332,16 @@ impl Fenetre {
         &self,
         biblio: &Bibliotheque,
         rayons: &[RayonMontre],
+        filtree: bool,
         maintenant: Timestamp,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let couleurs = cx.theme().colors;
-        let mut libres: Vec<&Sujet> = biblio.sans_rayon().collect();
-        les_nouveaux_devant(self, &mut libres, cx);
+        let mut libres: Vec<&Sujet> = (biblio.sans_rayon())
+            .filter(|sujet| self.liste_montre(biblio, sujet))
+            .collect();
+        dans_l_ordre(self, &mut libres, cx);
         let mut liste = Vec::new();
         if !libres.is_empty() {
             let nouveaux = self.combien_de_nouveaux(&libres, cx);
@@ -332,7 +358,7 @@ impl Fenetre {
             );
         }
         for rayon in rayons {
-            liste.push(self.rayon(rayon, maintenant, window, cx));
+            liste.push(self.rayon(rayon, filtree, maintenant, window, cx));
         }
         // Le bas de la liste : y lâcher un sujet le sort de son dossier.
         liste.push(
@@ -373,18 +399,20 @@ impl Fenetre {
     fn rayon(
         &self,
         rayon: &RayonMontre,
+        filtree: bool,
         maintenant: Timestamp,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let cle = rayon.cle();
-        let ouvert = rayon_ouvert(&cle, cx);
+        // Une liste triée montre tout ce qu'elle a gardé : rien ne s'y plie.
+        let ouvert = filtree || rayon_ouvert(&cle, cx);
         let pli = SharedString::from(format!("liste.dossier.{cle}.pli"));
         // En se repliant, il montre encore ses sujets le temps du mouvement.
         let contenu = motion::reveal::draws(pli.clone(), ouvert, window, cx).then(|| {
             let mut sujets = rayon.sujets.clone();
-            les_nouveaux_devant(self, &mut sujets, cx);
+            dans_l_ordre(self, &mut sujets, cx);
             let lignes: Vec<AnyElement> = (sujets.into_iter())
                 .map(|sujet| self.sujet_range(sujet, maintenant, cx))
                 .collect();
@@ -396,7 +424,7 @@ impl Fenetre {
                     .text_size(text::SMALL.0)
                     .line_height(text::SMALL.1)
                     .text_color(couleurs.text_tertiary)
-                    .child("Vide pour l'instant. Glisse un livrable ici.")
+                    .child("Empty for now. Drag a deliverable here.")
             });
             div()
                 .flex()
@@ -412,7 +440,7 @@ impl Fenetre {
         });
         let tete = match &self.nommage {
             Some(Nommage::Renomme(renomme)) if *renomme == cle => self.champ_du_nom(cx),
-            _ => self.tete_du_rayon(rayon, &cle, ouvert, cx),
+            _ => self.tete_du_rayon(rayon, &cle, ouvert, filtree, cx),
         };
         self.zone_de_depot(format!("liste.rayon.{cle}"), Some(rayon.nom), cx)
             .mb(ENTRE_DOSSIERS)
@@ -426,6 +454,7 @@ impl Fenetre {
         rayon: &RayonMontre,
         cle: &str,
         ouvert: bool,
+        filtree: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
@@ -443,7 +472,9 @@ impl Fenetre {
                     .w(FLECHE.0)
                     .flex()
                     .justify_center()
-                    .child(DisclosureMark::new("fleche", ouvert).color(couleurs.text_tertiary)),
+                    .children((!filtree).then(|| {
+                        DisclosureMark::new("fleche", ouvert).color(couleurs.text_tertiary)
+                    })),
             )
             .child(tuile(signes::du_nom(rayon.nom), &couleurs));
         let (vise, plie) = (Vise::Rayon(cle.to_string()), cle.to_string());
@@ -452,9 +483,13 @@ impl Fenetre {
             .metrics(mesures())
             .leading(tete)
             .emphasized(true)
+            .accessory(au_bout(nouveaux, rayon.sujets.len(), &couleurs));
+        if filtree {
+            return ligne.into_any_element();
+        }
+        let ligne = ligne
             .expanded(ouvert)
             .beside(dedans && !ouvert)
-            .accessory(au_bout(nouveaux, rayon.sujets.len(), &couleurs))
             .actions(self.bouton_du_menu(&id, rayon.nom, vise.clone(), cx))
             .on_click(cx.listener(move |_, _, _, cx| {
                 basculer(&plie, cx);
@@ -502,12 +537,15 @@ impl Fenetre {
         let dit = dernier.map_or_else(String::new, |depot| {
             format!("{}, {}", depot.depot.titre, depot.depot.fil)
         });
+        let sorte = sujet.sorte();
+        let dit = format!("{}. {dit}", sorte.nom());
         let id = SharedString::from(format!("liste.sujet.{}", sujet.cle));
         let vise = Vise::Sujet(sujet.cle.clone());
         let cle = sujet.cle.clone();
         let ligne = ListRow::new(id.clone(), sujet.nom.clone())
             .metrics(mesures_d_un_sujet())
             .quiet(true)
+            .leading(signe_de_la_ligne(sorte, &id, nouveau, &couleurs))
             .subtitle(dit)
             .one_line()
             .value(age)
@@ -519,10 +557,11 @@ impl Fenetre {
         let tenu = SujetTenu {
             cle: sujet.cle.clone(),
             nom: sujet.nom.clone().into(),
-            icone: sujet.genre().map_or(IconName::File, |genre| genre.icone()),
+            sorte,
         };
         div()
             .id(SharedString::from(format!("{id}.prise")))
+            .group(id.clone())
             .on_drag(tenu, |tenu, prise, _, cx| tenu.etiquette(prise, cx))
             .relative()
             .flex_none()
@@ -551,8 +590,8 @@ impl Fenetre {
             id.clone(),
             IconName::Ellipsis,
             match vise {
-                Vise::Sujet(_) => format!("Ranger « {nom} »"),
-                Vise::Rayon(_) => format!("Changer le dossier « {nom} »"),
+                Vise::Sujet(_) => format!("Organise “{nom}”"),
+                Vise::Rayon(_) => format!("Change the folder “{nom}”"),
             },
         )
         .size(ControlSize::Small)
@@ -638,17 +677,15 @@ impl Fenetre {
     fn vu_ou_pas(&self, sujet: &Sujet, cx: &mut Context<Self>) -> Option<Action> {
         let (ici, cle) = (cx.weak_entity(), sujet.cle.clone());
         if self.est_nouveau(sujet, cx) {
-            return Some(
-                Action::new("vu", "Marquer comme vu").on_select(move |_, cx| {
-                    let _ = ici.update(cx, |this, cx| {
-                        this.marquer_comme_vus(std::slice::from_ref(&cle), cx);
-                    });
-                }),
-            );
+            return Some(Action::new("vu", "Mark as seen").on_select(move |_, cx| {
+                let _ = ici.update(cx, |this, cx| {
+                    this.marquer_comme_vus(std::slice::from_ref(&cle), cx);
+                });
+            }));
         }
         (self.peut_redevenir_nouveau(sujet, cx)).then(|| {
-            Action::new("non-vu", "Marquer comme non vu")
-                .subtitle("Il revient sur l'accueil.")
+            Action::new("non-vu", "Mark as not seen")
+                .subtitle("It goes back to the home screen.")
                 .on_select(move |_, cx| {
                     let _ = ici.update(cx, |this, cx| this.marquer_comme_non_vu(&cle, cx));
                 })
@@ -722,9 +759,9 @@ impl Fenetre {
             .child(div().pt(px(3.)).child(tuile(signe, &couleurs)))
             .child(
                 div().flex_1().min_w_0().child(
-                    TextField::new("liste.nom-du-dossier", "Nom du dossier", &self.nom_du_rayon)
+                    TextField::new("liste.nom-du-dossier", "Folder name", &self.nom_du_rayon)
                         .size(FieldSize::Compact)
-                        .placeholder("Nom du dossier")
+                        .placeholder("Folder name")
                         .error(self.nom_refuse.clone())
                         .on_submit(move |_, window, cx| {
                             let _ = ici.update(cx, |this, cx| {
@@ -782,7 +819,7 @@ impl Fenetre {
                 plier(&cle, ouvert, cx);
             }
             Nommage::Nouveau(None) | Nommage::Renomme(_) => {
-                return self.refuser_le_nom(format!("« {nom} » existe déjà."), cx);
+                return self.refuser_le_nom(format!("“{nom}” already exists."), cx);
             }
         }
         self.nommage = None;
@@ -827,8 +864,8 @@ impl Fenetre {
                 self.rangement_rate = None;
             }
             Err(erreur) => {
-                log::error!("la liste n'a pas pu être rangée : {erreur}");
-                self.rangement_rate = Some(format!("Ce n'est pas rangé. {erreur}").into());
+                log::error!("the list could not be organised: {erreur}");
+                self.rangement_rate = Some(format!("It was not moved. {erreur}").into());
             }
         }
         cx.notify();
@@ -931,7 +968,7 @@ fn menu_d_un_sujet(
         .collect();
     let (ici, sujet) = (cx.weak_entity(), cle.to_string());
     dossiers.push(
-        Action::new("nouveau", "Nouveau dossier…")
+        Action::new("nouveau", "New folder…")
             .on_select(move |window, cx| {
                 let _ = ici.update(cx, |this, cx| {
                     this.nommer(Nommage::Nouveau(Some(sujet.clone())), window, cx);
@@ -941,14 +978,14 @@ fn menu_d_un_sujet(
     );
     let mut autres: Vec<MenuItem> = Vec::new();
     if ou.is_some() {
-        autres.push(vers("aucun".into(), "Sans dossier".into(), None).into());
+        autres.push(vers("aucun".into(), "No folder".into(), None).into());
     }
     if !ou.as_deref().is_some_and(est_les_archives) {
-        let archiver = vers("archives".into(), "Archiver".into(), Some(ARCHIVES.into()));
+        let archiver = vers("archives".into(), "Archive".into(), Some(ARCHIVES.into()));
         autres.push(archiver.into());
     }
     vec![
-        MenuItem::section("dossiers", Some("Ranger dans".into()), dossiers),
+        MenuItem::section("dossiers", Some("Move to".into()), dossiers),
         MenuItem::section("autres", None, autres),
     ]
 }
@@ -958,15 +995,15 @@ fn menu_d_un_rayon(rayon: &RayonMontre, cx: &mut Context<Fenetre>) -> Vec<MenuIt
     let (cle, nom) = (rayon.cle(), rayon.nom.to_string());
     let sujets = Vec::from_iter(rayon.sujets.iter().map(|sujet| sujet.cle.clone()));
     vec![
-        Action::new("renommer", "Renommer")
+        Action::new("renommer", "Rename")
             .on_select(move |window, cx| {
                 let _ = ici.update(cx, |this, cx| {
                     this.nommer(Nommage::Renomme(cle.clone()), window, cx);
                 });
             })
             .into(),
-        Action::new("supprimer", "Supprimer le dossier")
-            .subtitle("Ses livrables restent dans la liste.")
+        Action::new("supprimer", "Delete the folder")
+            .subtitle("Its deliverables stay in the list.")
             .on_select(move |_, cx| {
                 let _ = la.update(cx, |this, cx| {
                     let biblio = this.biblio.clone();
@@ -995,7 +1032,7 @@ impl SujetTenu {
     ) -> gpui_kit::Entity<Etiquette> {
         cx.new(|_| Etiquette {
             nom: self.nom.clone(),
-            icone: self.icone,
+            sorte: self.sorte,
             prise,
         })
     }
