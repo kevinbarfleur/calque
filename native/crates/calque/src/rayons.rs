@@ -80,11 +80,11 @@ pub fn est_les_archives(nom: &str) -> bool {
 pub fn nom_valable(nom: &str) -> Result<String, String> {
     let nom = nom.split_whitespace().collect::<Vec<_>>().join(" ");
     if nom.is_empty() {
-        return Err("Un dossier a besoin d'un nom.".to_string());
+        return Err("A folder needs a name.".to_string());
     }
     if nom.chars().count() > LONGUEUR {
         return Err(format!(
-            "« {nom} » est trop long pour la liste : {LONGUEUR} lettres au plus."
+            "“{nom}” is too long for the list: {LONGUEUR} letters at most."
         ));
     }
     Ok(if est_les_archives(&nom) {
@@ -102,10 +102,10 @@ impl Rayons {
             Err(erreur) if erreur.kind() == std::io::ErrorKind::NotFound => {
                 return Ok(Self::default());
             }
-            Err(erreur) => return Err(format!("{FICHIER} : {erreur}")),
+            Err(erreur) => return Err(format!("{FICHIER}: {erreur}")),
         };
         serde_json::from_str(texte.trim_start_matches('\u{feff}'))
-            .map_err(|erreur| format!("{FICHIER} : {erreur}"))
+            .map_err(|erreur| format!("{FICHIER}: {erreur}"))
     }
 
     /// Relit le fichier, le change et le réécrit : l'application et un agent peuvent ranger en même temps.
@@ -116,7 +116,7 @@ impl Rayons {
         changement(&mut rayons);
         if rayons != avant {
             (rayons.ecrire(racine))
-                .map_err(|erreur| format!("{FICHIER} n'a pas pu être écrit : {erreur}"))?;
+                .map_err(|erreur| format!("{FICHIER} could not be written: {erreur}"))?;
         }
         Ok(rayons)
     }
@@ -350,7 +350,7 @@ mod tests {
         let racine = livrables(&[
             ("La plage", "Lieux"),
             ("Le port", "lieu"),
-            ("Le crabe", "Créatures"),
+            ("Le crabe", "Creatures"),
             ("La vieille carte", "archivé"),
             ("Un essai", ""),
         ]);
@@ -358,7 +358,7 @@ mod tests {
         assert_eq!(
             liste(ici),
             attendu(&[
-                ("Créatures", &["Le crabe"]),
+                ("Creatures", &["Le crabe"]),
                 ("Lieux", &["La plage", "Le port"]),
                 ("Archives", &["La vieille carte"]),
                 ("", &["Un essai"]),

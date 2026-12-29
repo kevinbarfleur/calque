@@ -154,7 +154,7 @@ fn ecouter(porte: &TcpListener, partage: &Partage) {
         }
     };
     if let Err(erreur) = suivre(flux, partage) {
-        log::warn!("lien avec le niveau : {erreur}");
+        log::warn!("link with the level: {erreur}");
     }
     prendre(&partage.sortie).0 = None;
 }
@@ -172,7 +172,7 @@ fn suivre(mut flux: TcpStream, partage: &Partage) -> std::io::Result<()> {
         }
         sortie.0 = Some(flux);
     }
-    log::info!("le niveau est relié à la carte");
+    log::info!("the level is linked to the map");
     for ligne in lecture.lines() {
         let Ok(message) = serde_json::from_str::<Message>(&ligne?) else {
             continue;

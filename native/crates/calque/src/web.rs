@@ -147,7 +147,7 @@ impl Chez {
     fn entendre(&self, adresse: &str, message: &str) -> Option<Parole> {
         let page = self.fichier(adresse)?;
         if message.len() > MESSAGE_MAX {
-            log::warn!("page : {page} parle trop ({} octets)", message.len());
+            log::warn!("page: {page} talks too much ({} bytes)", message.len());
             return None;
         }
         // Une page a le droit de parler d'autre chose : ce n'est pas une erreur.
@@ -162,7 +162,7 @@ impl Chez {
     /// Remet à côté de la page le style que Calque lui prête. Sans lui, elle s'affiche quand même.
     fn poser_le_style(&self) {
         if let Err(erreur) = document::poser(&self.dossier, &self.page) {
-            log::warn!("page : le style ne s'est pas posé : {erreur}");
+            log::warn!("page: the style could not be put in place: {erreur}");
         }
     }
 }
@@ -239,12 +239,12 @@ impl Web {
                 Err(erreur) => {
                     self.contenu = Some((contenu.clone(), teintes));
                     self.moteur
-                        .rater(format!("le lecteur ne s'est pas écrit : {erreur}"));
+                        .rater(format!("the player could not be written: {erreur}"));
                     return;
                 }
             }
         };
-        log::info!("page : {}", adresse.split('#').next().unwrap_or_default());
+        log::info!("page: {}", adresse.split('#').next().unwrap_or_default());
         self.contenu = Some((contenu.clone(), teintes));
         self.moteur.ordonner(Ordre::Aller { adresse, chez });
     }

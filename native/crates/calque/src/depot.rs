@@ -63,14 +63,14 @@ impl Genre {
     /// Son nom sur le bouton.
     pub fn nom(self) -> &'static str {
         match self {
-            Self::Jouer => "Jouer",
-            Self::Carte => "Carte",
-            Self::Dessins => "Dessins",
-            Self::Fiche => "Fiche",
+            Self::Jouer => "Play",
+            Self::Carte => "Map",
+            Self::Dessins => "Drawings",
+            Self::Fiche => "Text",
             Self::Page => "Page",
             Self::Film => "Film",
-            Self::Musique => "Musique",
-            Self::Programme => "Programme",
+            Self::Musique => "Music",
+            Self::Programme => "Program",
         }
     }
 
@@ -299,7 +299,7 @@ impl Depot {
         // Un fichier écrit sous Windows peut commencer par une marque d'ordre des octets.
         let texte = texte.trim_start_matches('\u{feff}');
         let brut: DepotBrut =
-            serde_json::from_str(texte).map_err(|erreur| format!("{FICHIER} : {erreur}"))?;
+            serde_json::from_str(texte).map_err(|erreur| format!("{FICHIER}: {erreur}"))?;
         let mut problemes = Vec::new();
         let mut vues: Vec<Vue> = Vec::new();
         for valeur in brut.vues {
@@ -341,17 +341,17 @@ fn lire_vue(valeur: serde_json::Value) -> Result<Vue, String> {
         .unwrap_or_default()
         .to_string();
     let genre = Genre::depuis(&nom).ok_or_else(|| match nom.as_str() {
-        "" => "une vue ne dit pas sa sorte (« vue »)".to_string(),
-        nom => format!("la vue « {nom} » n'est pas connue de cette version de Calque"),
+        "" => "a view does not say its kind (“vue”)".to_string(),
+        nom => format!("this version of Calque does not know the view “{nom}”"),
     })?;
     let brute: VueBrute = serde_json::from_value(valeur)
-        .map_err(|erreur| format!("la vue « {nom} » est mal écrite : {erreur}"))?;
+        .map_err(|erreur| format!("the view “{nom}” is badly written: {erreur}"))?;
     let elements = match brute.elements {
         Some(elements) => elements,
         None => vec![brute.seul],
     };
     if elements.is_empty() {
-        return Err(format!("la vue « {nom} » est vide"));
+        return Err(format!("the view “{nom}” is empty"));
     }
     Ok(Vue { genre, elements })
 }
@@ -481,7 +481,7 @@ mod tests {
             Depot::lire(r#"{"sujet":"A","fil":"B","vues":[{"vue":"dessins","elements":[]}]}"#)
                 .unwrap();
         assert!(depot.vues.is_empty());
-        assert_eq!(problemes, ["la vue « dessins » est vide"]);
+        assert_eq!(problemes, ["the view “dessins” is empty"]);
     }
 
     #[test]

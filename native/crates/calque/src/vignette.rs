@@ -204,7 +204,7 @@ fn lire(chemin: &Path) -> Option<Tailles> {
         .with_guessed_format()
         .ok()?
         .decode()
-        .inspect_err(|erreur| log::warn!("image illisible, {} : {erreur}", chemin.display()))
+        .inspect_err(|erreur| log::warn!("unreadable image, {}: {erreur}", chemin.display()))
         .ok()?;
     let (large, haut) = (image.width(), image.height());
     let (l, h) = (large as f32, haut as f32);

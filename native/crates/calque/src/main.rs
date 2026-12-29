@@ -26,6 +26,7 @@ mod rayons;
 mod reglages;
 mod retours;
 mod signes;
+mod sortes;
 mod systeme;
 mod temps;
 mod vignette;
@@ -145,11 +146,11 @@ fn main() {
                 Ok(false) => Ok(()),
                 Ok(true) => writeln!(
                     std::io::stdout(),
-                    "Calque était fermé : il s'ouvre, réduit dans la barre des tâches."
+                    "Calque was closed: it is opening, minimised in the taskbar."
                 ),
                 Err(erreur) => writeln!(
                     std::io::stdout(),
-                    "Calque est fermé, et n'a pas pu s'ouvrir : {erreur}"
+                    "Calque is closed, and could not open: {erreur}"
                 ),
             };
         }

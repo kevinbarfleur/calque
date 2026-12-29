@@ -1,9 +1,9 @@
-# Fabrique Calque et son installeur, et les essaie sur un vrai Windows, sans toucher à l'ordinateur de Kévin.
+# Fabrique Calque et son installeur, et les essaie sur un vrai Windows, sans toucher à l'ordinateur de personne.
 # Dans les fichiers de chaque passage : « Installeur », le seul fichier à donner ; « Calque », ce qu'il pose ; et
-# les images de chaque essai.
+# les images de chaque essai. Lancé sur main, et si tout passe, l'installeur va sur la page de téléchargement.
 name: Windows
-# Rien ne part tout seul : les minutes gratuites de GitHub sont communes à tous les dépôts, une machine Windows
-# en coûte le double, et on ne veut rien payer. Un passage se lance à la main, pour une version à installer.
+# Rien ne part tout seul : un passage se lance à la main, pour une version à installer. Ces machines sont
+# gratuites tant que le dépôt est public ; s'il devenait privé, elles compteraient dans les minutes du compte.
 on:
   workflow_dispatch:
 
@@ -28,7 +28,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: sortie
-          key: calque-2-${{ hashFiles('native/**', 'branding/**', 'skill/**', 'godot/**', 'outils/licences.py') }}
+          key: calque-3-${{ hashFiles('native/**', 'branding/**', 'skill/**', 'godot/**', 'outils/licences.py') }}
       - if: steps.deja.outputs.cache-hit != 'true'
         name: Installer les outils
         run: |
@@ -53,8 +53,8 @@ jobs:
           cargo build --release --locked -p calque --target $CIBLE
           mkdir -p ../sortie
           cp target/$CIBLE/release/calque.exe ../sortie/Calque.exe
-          python3 ../outils/licences.py ../sortie/LICENCES.txt
-      - run: cp docs/LISEZ-MOI.txt sortie/ && ls -la sortie
+          python3 ../outils/licences.py ../sortie/LICENSES.txt
+      - run: cp docs/README.txt sortie/ && ls -la sortie
       - uses: actions/upload-artifact@v4
         with:
           name: Calque
@@ -153,3 +153,35 @@ jobs:
           name: essai-${{ matrix.essai }}
           path: sortie
           retention-days: 14
+
+  # La page de téléchargement : https://github.com/kevinbarfleur/calque/releases/latest
+  publier:
+    needs: essayer
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Installeur
+          path: recu
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          fichier=$(ls recu/Calque-Setup-*.exe)
+          numero=$(basename "$fichier" .exe); numero=${numero#Calque-Setup-}
+          # Une version publiée ne change plus : quelqu'un l'a peut-être déjà.
+          if gh release view "v$numero" >/dev/null 2>&1; then
+            echo "::warning::La version $numero est déjà publiée. Pour en publier une autre, changer le numéro de Calque."
+            exit 0
+          fi
+          cat > notes.md <<NOTES
+          Download **Calque-Setup-$numero.exe** below and open it. Windows does not know this file and warns you: “More info”, then “Run anyway”.
+
+          Then open Calque: it gives you a message to paste to your agent. If you already have Calque, install this one over it. Your deliverables, your notes and your settings do not move.
+          NOTES
+          gh release create "v$numero" "$fichier" --target "$GITHUB_SHA" --title "Calque $numero" --notes-file notes.md

@@ -178,7 +178,7 @@ fn lire(fichier: &Path) -> Reglages {
         return Reglages::default();
     };
     serde_json::from_str(&texte).unwrap_or_else(|erreur| {
-        log::warn!("les réglages sont illisibles, ils repartent de zéro : {erreur}");
+        log::warn!("the settings cannot be read, they start afresh: {erreur}");
         Reglages::default()
     })
 }
@@ -212,7 +212,7 @@ fn ecrire(cx: &mut App) {
         return;
     };
     if let Err(erreur) = poser(fichier, &gardes.reglages) {
-        log::warn!("les réglages n'ont pas pu être écrits : {erreur}");
+        log::warn!("the settings could not be written: {erreur}");
     }
 }
 

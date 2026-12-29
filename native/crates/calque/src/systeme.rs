@@ -217,7 +217,7 @@ pub fn choisir_l_icone(window: &Window) {
                 LR_SHARED,
             );
             if icone.is_null() {
-                log::warn!("l'icône {numero} manque au programme");
+                log::warn!("the icon {numero} is missing from the program");
                 return;
             }
             PostMessageW(fenetre as _, WM_SETICON, sorte as usize, icone as isize);
@@ -238,7 +238,7 @@ pub fn photographier(zone: ScreenRect) -> Result<Vec<u8>, String> {
     };
     let (largeur, hauteur) = (zone.width, zone.height);
     if largeur <= 0 || hauteur <= 0 {
-        return Err("la vue est trop petite".to_string());
+        return Err("the view is too small".to_string());
     }
     let mut pixels = vec![0u8; largeur as usize * hauteur as usize * 4];
     let lues = unsafe {
@@ -288,7 +288,7 @@ pub fn photographier(zone: ScreenRect) -> Result<Vec<u8>, String> {
         lues
     };
     if lues != hauteur {
-        return Err("Windows n'a pas donné l'image de l'écran".to_string());
+        return Err("Windows did not give the image of the screen".to_string());
     }
     for pixel in pixels.chunks_exact_mut(4) {
         pixel.swap(0, 2);
@@ -299,13 +299,13 @@ pub fn photographier(zone: ScreenRect) -> Result<Vec<u8>, String> {
 
 #[cfg(not(windows))]
 pub fn photographier(_: ScreenRect) -> Result<Vec<u8>, String> {
-    Err("les photos ne marchent que sous Windows".to_string())
+    Err("photos only work on Windows".to_string())
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
 fn en_png(largeur: u32, hauteur: u32, pixels: Vec<u8>) -> Result<Vec<u8>, String> {
     let image = image::RgbaImage::from_raw(largeur, hauteur, pixels)
-        .ok_or("l'image n'a pas la bonne taille")?;
+        .ok_or("the image does not have the right size")?;
     let image = image::DynamicImage::ImageRgba8(image).into_rgb8();
     let mut png = Vec::new();
     image

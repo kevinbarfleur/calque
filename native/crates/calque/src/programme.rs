@@ -73,7 +73,7 @@ pub fn reveiller(dossier: &Path) -> std::io::Result<bool> {
 /// Retient la fenêtre, pour les lancements suivants.
 pub fn retenir_la_fenetre(dossier: &Path, poignee: isize) {
     if let Err(erreur) = std::fs::write(dossier.join(FENETRE), poignee.to_string()) {
-        log::warn!("la fenêtre n'a pas pu être retenue : {erreur}");
+        log::warn!("the window could not be remembered: {erreur}");
     }
 }
 
@@ -82,7 +82,7 @@ pub fn retenir_la_fenetre(dossier: &Path, poignee: isize) {
 pub fn dire_ou_il_est(dossier: &Path) {
     let dit = std::env::current_exe().and_then(|programme| dire(dossier, &programme));
     if let Err(erreur) = dit {
-        log::warn!("la place du programme n'a pas pu être écrite : {erreur}");
+        log::warn!("the program's location could not be written: {erreur}");
     }
 }
 
@@ -158,7 +158,7 @@ pub fn prendre_la_demande(dossier: &Path) -> Option<Demande> {
     let texte = std::fs::read(&chemin).ok()?;
     std::fs::remove_file(&chemin).ok()?;
     serde_json::from_slice(&texte)
-        .inspect_err(|erreur| log::warn!("demande illisible : {erreur}"))
+        .inspect_err(|erreur| log::warn!("unreadable request: {erreur}"))
         .ok()
 }
 

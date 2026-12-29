@@ -23,20 +23,20 @@ pub(super) fn passer(biblio: &Bibliotheque, maintenant: Timestamp) -> String {
     let libres: Vec<&Sujet> = biblio.sans_rayon().collect();
     let ranges: usize = archives.iter().map(|rayon| rayon.sujets.len()).sum();
     let mut parts = vec![format!(
-        "La revue de Calque : {}, dont {ranges} dans les archives.",
-        combien(biblio.sujets.len(), "sujet")
+        "Calque's review: {}, {ranges} of them in the archives.",
+        combien(biblio.sujets.len(), "subject")
     )];
 
     let visibles = || (montres.iter().flat_map(|rayon| &rayon.sujets)).chain(&libres);
     let mut a_reprendre: Vec<String> = visibles()
         .flat_map(|sujet| {
             (ce_qui_cloche(sujet, &quand).into_iter())
-                .map(|probleme| format!("- « {} » : {probleme}", sujet.nom))
+                .map(|probleme| format!("- “{}”: {probleme}", sujet.nom))
         })
         .collect();
     a_reprendre.extend(rien_a_jouer(biblio, &quand));
     if !a_reprendre.is_empty() {
-        parts.push(format!("À reprendre\n{}", a_reprendre.join("\n")));
+        parts.push(format!("To fix\n{}", a_reprendre.join("\n")));
     }
 
     let decrire = |sujet: &Sujet| {
@@ -44,12 +44,12 @@ pub(super) fn passer(biblio: &Bibliotheque, maintenant: Timestamp) -> String {
             .map(|vue| {
                 let depot = &vue.depot.depot;
                 format!(
-                    "  {}, {}, par {} : {}",
+                    "  {}, {}, by {}: {}",
                     vue.genre.cle(),
                     quand(vue.depot.date),
                     depot.fil,
                     if depot.titre.is_empty() {
-                        "sans titre"
+                        "untitled"
                     } else {
                         &depot.titre
                     }
@@ -60,15 +60,15 @@ pub(super) fn passer(biblio: &Bibliotheque, maintenant: Timestamp) -> String {
     };
     if !libres.is_empty() {
         let sujets: Vec<String> = libres.iter().map(|sujet| decrire(sujet)).collect();
-        parts.push(format!("Sans dossier\n{}", sujets.join("\n")));
+        parts.push(format!("No folder\n{}", sujets.join("\n")));
     }
     for rayon in montres.iter().filter(|rayon| !rayon.sujets.is_empty()) {
         let sujets: Vec<String> = rayon.sujets.iter().map(|sujet| decrire(sujet)).collect();
-        parts.push(format!("« {} »\n{}", rayon.nom, sujets.join("\n")));
+        parts.push(format!("“{}”\n{}", rayon.nom, sujets.join("\n")));
     }
     parts.push(
-        "Pour chaque sujet : est-ce encore vrai, et est-ce que ça sert encore ? Sinon, \
-         --ranger <sujet> --dossier Archives. Rien ne s'efface."
+        "For each subject: is it still true, and is it still useful? If not, \
+            --ranger <subject> --dossier Archives. Nothing is erased."
             .to_string(),
     );
     parts.join("\n\n")
@@ -89,7 +89,7 @@ fn ce_qui_cloche(sujet: &Sujet, quand: &impl Fn(Timestamp) -> String) -> Vec<Str
     }
     if sujet.etat() == Etat::Note {
         dits.push(format!(
-            "une note attend une suite (--notes \"{}\")",
+            "a note is waiting for a follow-up (--notes \"{}\")",
             sujet.nom
         ));
     }
@@ -105,8 +105,8 @@ fn etat_du_programme(
         let voulu = element
             .programme
             .first()
-            .map_or("son programme", String::as_str);
-        return Some(format!("ne s'ouvre plus, il manque {voulu}"));
+            .map_or("its program", String::as_str);
+        return Some(format!("no longer opens, {voulu} is missing"));
     };
     if programme.starts_with(&depot.dossier) {
         return None;
@@ -114,7 +114,7 @@ fn etat_du_programme(
     let change = change_le(&programme)?;
     (change > depot.date + MARGE).then(|| {
         format!(
-            "son programme a changé ({}) depuis la livraison ({}), qui décrit l'ancien",
+            "its program changed ({}) after the delivery ({}), which describes the old one",
             quand(change),
             quand(depot.date)
         )
@@ -136,7 +136,7 @@ fn rien_a_jouer(biblio: &Bibliotheque, quand: &impl Fn(Timestamp) -> String) -> 
     let depuis = depots().filter(|depot| depot.date > dernier).count();
     (depuis >= SANS_JOUER).then(|| {
         format!(
-            "- Rien de nouveau à jouer depuis {} : {depuis} livraisons sont arrivées sans vue « jouer »",
+            "- Nothing new to play for {}: {depuis} deliveries came without a “jouer” view",
             quand(dernier)
         )
     })
@@ -175,20 +175,20 @@ mod tests {
         let revue = || passer(&bibliotheque::lire(&ici.join("livrables")), maintenant);
         let dit = revue();
         for attendu in [
-            "La revue de Calque : 4 sujets, dont 1 dans les archives.",
-            "- « Le vieux combat » : ne s'ouvre plus, il manque perdu/Jeu.exe",
-            "- « Le combat » : son programme a changé",
-            "Sans dossier\n- Les règles\n  page, 2 h, par Agent : Un essai",
-            "« Combat »\n- Le combat\n  jouer, 7 h, par Agent : Un essai",
+            "Calque's review: 4 subjects, 1 of them in the archives.",
+            "- “Le vieux combat”: no longer opens, perdu/Jeu.exe is missing",
+            "- “Le combat”: its program changed",
+            "No folder\n- Les règles\n  page, 2h, by Agent: Un essai",
+            "“Combat”\n- Le combat\n  jouer, 7h, by Agent: Un essai",
         ] {
             assert!(dit.contains(attendu), "« {attendu} » manque dans :\n{dit}");
         }
         assert!(!dit.contains("Le brouillon"), "{dit}");
-        assert!(!dit.contains("Rien de nouveau à jouer"), "{dit}");
+        assert!(!dit.contains("Nothing new to play"), "{dit}");
         livrer("Les règles", 8, "", page);
         let dit = revue();
         assert!(
-            dit.contains("Rien de nouveau à jouer depuis 6 h : 5 livraisons"),
+            dit.contains("Nothing new to play for 6h: 5 deliveries"),
             "{dit}"
         );
     }

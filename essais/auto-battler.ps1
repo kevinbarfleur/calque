@@ -59,16 +59,16 @@ $fenetre = Attendre { LaFenetre $calque.Id } 30
 Verifier "la fenêtre s'ouvre" ([bool]$fenetre)
 if (-not $fenetre) { Photo 'rien'; exit 1 }
 [Win]::SetForegroundWindow($fenetre) | Out-Null; Start-Sleep 1; Photo 'accueil'; Noms 'noms-accueil.txt'
-Cliquer 'Copier le message'; Photo 'message'
+Cliquer 'Copy the message'; Photo 'message'
 $message = [System.Windows.Forms.Clipboard]::GetText()
-Verifier 'le message dit où trouver Calque, et quoi lui demander' ($message -match '%LOCALAPPDATA%\\Calque\\programme\.txt' -and $message -match '« --skill \. »') "`n$message"
+Verifier 'le message dit où trouver Calque, et quoi lui demander' ($message -match '%LOCALAPPDATA%\\Calque\\programme\.txt' -and $message -match '“--skill \.”') "`n$message"
 
 # --- L'agent suit le message : il trouve le programme, et pose la skill. Puis il suit les commandes de la skill
 $commande = '"$(cat "$LOCALAPPDATA/Calque/programme.txt")" --skill .'
 $dit = En-Bash $commande
-Verifier 'la skill se pose dans le projet' ((Test-Path "$projet\.claude\skills\calque\SKILL.md") -and (Test-Path "$projet\.agents\skills\calque\SKILL.md") -and $dit -match "CALQUE\.md, n'existe pas encore") "`n$dit"
+Verifier 'la skill se pose dans le projet' ((Test-Path "$projet\.claude\skills\calque\SKILL.md") -and (Test-Path "$projet\.agents\skills\calque\SKILL.md") -and $dit -match "CALQUE\.md, does not exist yet") "`n$dit"
 foreach ($essai in @(, @('Git Bash', (En-Bash (Exemple 'SKILL.md' 'bash')))) + @('powershell', 'pwsh' | ForEach-Object { , @($_, (En-PowerShell (Exemple 'SKILL.md' 'powershell') $_)) })) {
-    Verifier "$($essai[0]) : les commandes de la skill marchent" ($essai[1] -eq "Aucune note n'attend de suite.") "« $($essai[1]) »"
+    Verifier "$($essai[0]) : les commandes de la skill marchent" ($essai[1] -eq 'No note is waiting for a follow-up.') "« $($essai[1]) »"
 }
 $calque_sh = (Exemple 'SKILL.md' 'bash').Split("`n")[0]
 
@@ -86,7 +86,7 @@ Verifier 'le jeu tourne sans fenêtre' ($dit -match 'Godot Engine' -and $dit -no
 # --- Il écrit la fiche du projet, que la skill garde quand on la remet à jour
 Copy-Item "$PSScriptRoot\combat\CALQUE.md" $projet
 $dit = En-Bash $commande
-Verifier 'remettre la skill à jour garde la fiche du projet' ($dit -match 'CALQUE.md, est déjà écrite' -and (Get-FileHash "$projet\CALQUE.md").Hash -eq (Get-FileHash "$PSScriptRoot\combat\CALQUE.md").Hash) "`n$dit"
+Verifier 'remettre la skill à jour garde la fiche du projet' ($dit -match 'CALQUE\.md, is already written' -and (Get-FileHash "$projet\CALQUE.md").Hash -eq (Get-FileHash "$PSScriptRoot\combat\CALQUE.md").Hash) "`n$dit"
 
 # --- Il dépose. Un dossier incomplet est refusé ; corrigé, il arrive dans la fenêtre
 Copy-Item "$PSScriptRoot\livraison\*", "$projet\CALQUE.md" $livraison
@@ -99,26 +99,26 @@ $range = "$livrables\$cle"
 $deposer = "$calque_sh`n`"`$CALQUE`" --deposer `"`$TEMP/livraison`"; echo `"code `$?`""
 Ecrire "$livraison\depot.json" $json.Replace('jeu/MonJeu.exe', 'jeu/Oubli.exe')
 $dit = En-Bash $deposer
-Verifier 'un dossier incomplet est refusé' ($dit -match 'À corriger' -and $dit -match "« jeu/Oubli.exe » n'existe pas" -and $dit -match 'code 1$' -and -not (Test-Path $range)) "`n$dit"
+Verifier 'un dossier incomplet est refusé' ($dit -match 'To fix:' -and $dit -match '“jeu/Oubli\.exe” does not exist' -and $dit -match 'code 1$' -and -not (Test-Path $range)) "`n$dit"
 Ecrire "$livraison\depot.json" $json
 $dit = En-Bash $deposer
-Verifier 'un dossier complet est déposé, et rangé dans la liste' ($dit -match 'Déposé : .*\\un-auto-battler-d-essai\\.*-tools' -and $dit -match 'dans le dossier « Combat »\.' -and $dit -match 'code 0$') "`n$dit"
+Verifier 'un dossier complet est déposé, et rangé dans la liste' ($dit -match 'Delivered: .*\\un-auto-battler-d-essai\\.*-tools' -and $dit -match 'in the folder “Combat”\.' -and $dit -match 'code 0$') "`n$dit"
 Verifier 'le style des documents voyage avec lui' ([bool](Get-ChildItem "$range\*\calque\document.css"))
-Verifier 'il arrive dans la liste, dans son dossier' ([bool](Trouver 'Combat, 1 nouveau' 'ListItem' 10))
-Verifier "et l'accueil le met en avant" ([bool](Trouver "Ouvrir « $sujet »" 'Button')); Start-Sleep 2; Photo 'l-accueil'; Noms 'noms-accueil-livre.txt'
+Verifier 'il arrive dans la liste, dans son dossier' ([bool](Trouver 'Combat, 1 new' 'ListItem' 10))
+Verifier "et l'accueil le met en avant" ([bool](Trouver "Open `“$sujet`”" 'Button')); Start-Sleep 2; Photo 'l-accueil'; Noms 'noms-accueil-livre.txt'
 # Un « Vu » de trop se reprend.
-Cliquer 'Vu' 'Button'
-Verifier 'vu, il quitte l''accueil' ([bool](Trouver 'Combat' 'ListItem') -and [bool](Trouver 'Annuler' 'Button')); Photo 'vu'
-Cliquer 'Annuler' 'Button'
-Verifier 'et il y revient' ([bool](Trouver 'Combat, 1 nouveau' 'ListItem') -and [bool](Trouver "Ouvrir « $sujet »" 'Button'))
+Cliquer 'Seen' 'Button'
+Verifier 'vu, il quitte l''accueil' ([bool](Trouver 'Combat' 'ListItem') -and [bool](Trouver 'Undo' 'Button')); Photo 'vu'
+Cliquer 'Undo' 'Button'
+Verifier 'et il y revient' ([bool](Trouver 'Combat, 1 new' 'ListItem') -and [bool](Trouver "Open `“$sujet`”" 'Button'))
 
 # --- L'agent amène Calque sur la page. Devant elle, il le propose seulement ; la fenêtre réduite, il y va
 $montrer = "$calque_sh`n`"`$CALQUE`" --montrer `"$sujet`" --vue page"
 $dit = En-Bash $montrer
-Verifier 'il propose la vue, sans rien changer sous ses yeux' ([bool](Trouver 'Y aller' '' 10) -and -not (Page)) "`n$dit"; Photo 'proposition'
-Cliquer 'Y aller'
+Verifier 'il propose la vue, sans rien changer sous ses yeux' ([bool](Trouver 'Go there' '' 10) -and -not (Page)) "`n$dit"; Photo 'proposition'
+Cliquer 'Go there'
 Verifier "elle y va d'un clic" ([bool](Attendre { Page } 30))
-Cliquer 'Fiche' 'RadioButton'; Start-Sleep 1
+Cliquer 'Text' 'RadioButton'; Start-Sleep 1
 [Win]::ShowWindow($fenetre, 6) | Out-Null; Start-Sleep 1
 En-Bash $montrer | Out-Null; Start-Sleep 4
 Verifier 'réduit, il ne se rouvre pas tout seul' ([Win]::Place($fenetre).G -lt -1000)
@@ -132,9 +132,9 @@ Start-Sleep 3; Photo 'equilibrage'
 function Fond-Clair { if ($p = Page) { [int](Part $p 0xff 0xff 0xff) } else { 0 } }
 function Fond-Sombre { if ($p = Page) { [int](Part $p 0x13 0x13 0x16) } else { 0 } }
 Verifier "la page d'équilibrage se montre, en clair" ($page -and (Fond-Clair) -gt 10) "$(Fond-Clair) % de blanc"
-Cliquer 'Sombre'; Start-Sleep 1; Photo 'equilibrage-sombre'
+Cliquer 'Dark'; Start-Sleep 1; Photo 'equilibrage-sombre'
 Verifier 'elle passe en sombre avec Calque' ((Fond-Sombre) -gt 10 -and (Fond-Clair) -lt 10) "$(Fond-Sombre) % de noir, $(Fond-Clair) % de blanc"
-Cliquer 'Comme Windows'; Start-Sleep 1
+Cliquer 'Same as Windows'; Start-Sleep 1
 Verifier 'et revient en clair avec lui' ((Fond-Clair) -gt 10) "$(Fond-Clair) % de blanc"
 
 # --- Elle touche une réponse dans la page : Calque l'écrit dans la note, et la page le dit
@@ -142,14 +142,14 @@ $question = 'Que fait-on de la nouvelle règle ?'
 $reponse = "La garder, avec un coup d'archer plus faible"
 Cliquer-Dans-La-Page $reponse; Start-Sleep 1; Photo 'reponse'; Noms 'noms-page.txt' (Page)
 Verifier 'la page dit que sa réponse est notée' ([bool](Dans-La-Page "C’est enregistré dans ta note" 'Text' 10))
-Verifier "la réponse s'écrit dans la note" ([bool](Trouver "Retirer ta réponse : $question"))
+Verifier "la réponse s'écrit dans la note" ([bool](Trouver "Remove your answer: $question"))
 # Elle se ravise dans la note : la page l'apprend aussi. Puis elle y revient.
-Cliquer "Retirer ta réponse : $question"
+Cliquer "Remove your answer: $question"
 Verifier "retirée de la note, elle s'efface de la page" ([bool](Dans-La-Page 'En attendant' 'Text' 10))
 Cliquer-Dans-La-Page $reponse
-Verifier 'touchée de nouveau, elle revient' ([bool](Trouver "Retirer ta réponse : $question"))
-Cliquer 'Fiche' 'RadioButton'; Start-Sleep 1; Photo 'fiche'
-Cliquer 'Jouer' 'RadioButton'; Start-Sleep 1; Cliquer 'Jouer' 'Button'
+Verifier 'touchée de nouveau, elle revient' ([bool](Trouver "Remove your answer: $question"))
+Cliquer 'Text' 'RadioButton'; Start-Sleep 1; Photo 'fiche'
+Cliquer 'Play' 'RadioButton'; Start-Sleep 1; Cliquer 'Play' 'Button'
 $jeu = Le-Jeu 'MonJeu.exe'
 Verifier "le premier combat s'ouvre" ($jeu -and $jeu.CommandLine -match '--combat 1 .*--regle avant')
 $vue = if ($jeu) { LaisserLaPlace $jeu; Sa-Fenetre $jeu }
@@ -162,7 +162,7 @@ $autre = Le-Jeu 'MonJeu.exe' 20 $jeu.ProcessId
 Verifier "un clic sur un autre combat l'ouvre à sa place" ($autre -and $autre.CommandLine -match '--combat 3 ')
 $vue = if ($autre) { LaisserLaPlace $autre; Sa-Fenetre $autre }
 Start-Sleep 6; Photo 'combat-3'
-Cliquer 'Ta note' 'Edit'
+Cliquer 'Your note' 'Edit'
 Taper 'Les lames tombent trop vite.'; Start-Sleep 1; Photo 'note'
 $note = La-Note $cle 'jouer'
 Verifier 'la note dit où en était le combat' ($note.texte -eq 'Les lames tombent trop vite.' -and $note.ou.ici -match '^combat 3, graine 7, à \d+ s') "« $($note.ou.ici) »"
@@ -171,12 +171,12 @@ Verifier 'celle de la page porte la réponse, mot pour mot' ($dites.Count -eq 1 
 
 # --- Elle dit à son agent de lire ses notes. Il les lit, puis y répond par un nouveau dépôt
 $dit = En-PowerShell (Exemple 'SKILL.md' 'powershell')
-Verifier "l'agent lit la réponse" ($dit -match '^2 notes attendent une suite\.' -and $dit -match "$([regex]::Escape($question))\s+→ $([regex]::Escape($reponse))")
-Verifier "l'agent lit la note" ($dit -match 'Les lames tombent trop vite\.' -and $dit -match 'Le jeu disait « combat 3, graine 7') "`n$dit"
+Verifier "l'agent lit la réponse" ($dit -match '^2 notes are waiting for a follow-up\.' -and $dit -match "$([regex]::Escape($question))\s+→ $([regex]::Escape($reponse))")
+Verifier "l'agent lit la note" ($dit -match 'Les lames tombent trop vite\.' -and $dit -match 'The game said “combat 3, graine 7') "`n$dit"
 # Pendant ce temps, elle a réduit la fenêtre. Quand elle la rouvre, elle est sur l'accueil, et la suite l'y attend.
 [Win]::ShowWindow($fenetre, 6) | Out-Null; Start-Sleep 1
 $dit = En-Bash "$deposer && `"`$CALQUE`" --notes"
-Verifier "une suite déposée, plus aucune note n'attend" ($dit -match "Aucune note n'attend de suite") "`n$dit"
+Verifier "une suite déposée, plus aucune note n'attend" ($dit -match 'No note is waiting for a follow-up') "`n$dit"
 $exe = Get-ChildItem "$range\*\jeu\MonJeu.exe" | Select-Object -First 1
 $noms = if ($exe) { @(fsutil hardlink list $exe.FullName).Count }
 Verifier "le même programme livré deux fois n'est gardé qu'une fois" ($noms -eq 2) "$noms noms pour un fichier"
@@ -184,8 +184,8 @@ Verifier "le même programme livré deux fois n'est gardé qu'une fois" ($noms -
 Start-Sleep 4
 Verifier 'une livraison ne rouvre pas la fenêtre réduite' ([Win]::Place($fenetre).G -lt -1000)
 [Win]::ShowWindow($fenetre, 9) | Out-Null; Start-Sleep 2; Photo 'retour-a-l-accueil'; Noms 'noms-retour.txt'
-Verifier "elle la rouvre sur l'accueil, avec la suite" ([bool](Trouver "Ouvrir « $sujet »" 'Button'))
-Verifier "et peut revenir d'où elle vient" ([bool](Trouver "Revenir à « $sujet »"))
+Verifier "elle la rouvre sur l'accueil, avec la suite" ([bool](Trouver "Open `“$sujet`”" 'Button'))
+Verifier "et peut revenir d'où elle vient" ([bool](Trouver "Back to `“$sujet`”"))
 Verifier 'le jeu se cache pendant ce temps' ($vue -and -not [Win]::IsWindowVisible($vue))
 
 # --- Le jeu sans l'exporter, avec un éditeur de Godot : le plus ancien dont Calque ouvre les jeux
@@ -194,12 +194,12 @@ $chantier = New-Item -ItemType Directory -Force "$env:TEMP\chantier"
 Ecrire "$chantier\depot.json" ('{ "sujet": "Le chantier", "fil": "Tools", "vues": [ { "vue": "jouer", "programme": "EDITEUR", "projet": "PROJET", "arguments": [PILOTE, "--combat", "2"] } ] }'.
     Replace('EDITEUR', "$Godot\$ancien".Replace('\', '/')).Replace('PROJET', $projet.Replace('\', '/')).Replace('PILOTE', $pilote))
 $dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer `"`$TEMP/chantier`""
-Verifier 'un projet se dépose sans export' ($dit -match 'Déposé : ' -and $dit -match "la liste a des dossiers, et ce sujet n'est dans aucun") "`n$dit"
+Verifier 'un projet se dépose sans export' ($dit -match 'Delivered: ' -and $dit -match 'the list has folders, and this subject is in none of them') "`n$dit"
 # L'agent a oublié de dire où le ranger. Il se rattrape, et la liste le suit.
 $dit = En-Bash "$calque_sh`n`"`$CALQUE`" --ranger `"Le chantier`" --dossier Combat && `"`$CALQUE`" --rangement"
-Verifier "l'agent range la liste" ($dit -match "(?s)« Combat »\s+- Le chantier .*- Un auto-battler d'essai " -and $dit -notmatch 'Sans dossier') "`n$dit"
+Verifier "l'agent range la liste" ($dit -match "(?s)`“Combat`”\s+- Le chantier .*- Un auto-battler d'essai " -and $dit -notmatch 'No folder') "`n$dit"
 if (Trouver 'Le chantier' 'ListItem' 10) {
-    Cliquer 'Le chantier' 'ListItem'; Start-Sleep 1; Cliquer 'Jouer' 'Button'
+    Cliquer 'Le chantier' 'ListItem'; Start-Sleep 1; Cliquer 'Play' 'Button'
     $jeu = Le-Jeu $ancien
     $vue = if ($jeu) { LaisserLaPlace $jeu; Sa-Fenetre $jeu }
     Start-Sleep 5; Photo 'sans-export'
@@ -233,7 +233,7 @@ if (-not $calque.HasExited) { $calque.Kill() }
 $devant = [Win]::GetForegroundWindow(); $debut = Get-Date
 $dit = En-Bash "$calque_sh`n`"`$CALQUE`" --accueil; echo `"code `$?`""
 $duree = ((Get-Date) - $debut).TotalSeconds
-Verifier "la commande rend la main tout de suite" ($dit -match 'Calque était fermé' -and $dit -match 'code 0$' -and $duree -lt 8) ("en {0:0.0} s : {1}" -f $duree, $dit)
+Verifier "la commande rend la main tout de suite" ($dit -match 'Calque was closed' -and $dit -match 'code 0$' -and $duree -lt 8) ("en {0:0.0} s : {1}" -f $duree, $dit)
 $calque = Attendre { Get-Process Calque -ErrorAction SilentlyContinue | Where-Object Path -eq $programme | Select-Object -First 1 } 10
 $fenetre = if ($calque) { Attendre { [Win]::Fenetres($calque.Id) | Where-Object { [Win]::IsWindowVisible($_) -and [Win]::Place($_).G -lt -1000 } | Select-Object -First 1 } 30 }
 Start-Sleep 3; Photo 'ouvert-reduit'

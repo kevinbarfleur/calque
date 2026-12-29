@@ -39,6 +39,10 @@ Kévin lit le `change` du dernier dépôt, pas ceux d'avant. S'il n'a pas regard
 
 **L'accueil.** Kévin l'a demandé le 27 décembre : son Calque est réduit la plupart du temps, et « quand il la réouvre, il est sur l'accueil et il voit tout de suite » ce qu'il y a à regarder. Ta livraison y apparaît avec une image, son `titre`, son `change` et le nombre de tes questions. Choisis l'image avec `image` : une belle vue, plus large que haute, qui dit de quoi il s'agit. Sans elle, Calque prend une image de tes vues ou de ta page.
 
+**La langue.** À partir de la 1.3, la fenêtre de Calque est en anglais. Tes livraisons, elles, restent en français, la langue dans laquelle il te parle : titres, textes, documents. Mets `lang="fr"` dans `<html>` : les mots que le style des documents ajoute lui-même suivent cette langue.
+
+**La sorte.** Calque montre d'un petit signe si ta livraison est un jeu, une question, un document, un film, un son ou des images. Il le trouve tout seul, d'après tes vues : tu n'as rien à écrire. Un jeu passe en premier dans son dossier.
+
 ## Les sujets
 
 Un sujet est ce que Kévin choisit dans la liste : un lieu, un film, une musique, une interface. Plusieurs fils déposent dans le même sujet, sous le même nom (« Aubépine »). Calque réunit leurs vues derrière un bouton : World apporte la carte, les dessins et la fiche, Levels apporte le niveau.
@@ -108,7 +112,7 @@ Le programme l'ouvre aux deux largeurs, en clair et en sombre, dit ce qui manque
 
 ## Lire ses notes
 
-Dans Calque, Kévin écrit une note à côté de ce qu'il regarde, avec des photos s'il veut, ou dit « C'est bon ». Elle s'enregistre toute seule et reste accrochée à cette vue. **Rien ne vous est envoyé** : il vient vous dire de les lire, quand il a fini.
+Dans Calque, Kévin écrit une note à côté de ce qu'il regarde, avec des photos s'il veut, ou dit « C'est bon » (« All good » depuis la 1.3). Elle s'enregistre toute seule et reste accrochée à cette vue. **Rien ne vous est envoyé** : il vient vous dire de les lire, quand il a fini.
 
 Elles sont sur son ordinateur, dans son dossier `Documents\GitHub\calque`, sous `livrables\<sujet>\retours\<date>\`. Prends-les avec `device_list_dir`, puis `device_stage_files`. Si ce dossier ne t'est pas encore ouvert, demande-le une fois avec `device_request_folder_access`, en lecture seule. Tu n'y arrives pas ? Demande-les à Tools.
 

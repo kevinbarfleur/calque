@@ -3,7 +3,7 @@
 
 use super::entete::{DansLEntete as _, Deplace as _, vide};
 use super::mode_d_emploi::Chapitre;
-use super::rayons::{Nommage, Vise, avec_ses_nouveaux, compte, pastille};
+use super::rayons::{Nommage, Vise, avec_ses_nouveaux, compte, pastille, signe_de_la_ligne};
 use super::{Fenetre, entete};
 use crate::apparence;
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
@@ -71,7 +71,7 @@ impl Fenetre {
                         IconButton::new(
                             "liste.nouveau-dossier",
                             IconName::FolderPlus,
-                            "Nouveau dossier",
+                            "New folder",
                         )
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.nommer(Nommage::Nouveau(None), window, cx);
@@ -126,7 +126,7 @@ impl Fenetre {
                                 .px(space::MD)
                                 .py(space::LG)
                                 .text_color(couleurs.text_secondary)
-                                .child("Aucun livrable pour l'instant."),
+                                .child("No deliverables yet."),
                         )
                     }),
             )
@@ -181,8 +181,8 @@ impl Fenetre {
         let couleurs = cx.theme().colors;
         let sujets: Vec<&Sujet> = biblio.sujets.iter().collect();
         let nouveaux = self.combien_de_nouveaux(&sujets, cx);
-        let ligne = ListRow::new("liste.accueil", "Accueil")
-            .announce(avec_ses_nouveaux("Accueil", nouveaux))
+        let ligne = ListRow::new("liste.accueil", "Home")
+            .announce(avec_ses_nouveaux("Home", nouveaux))
             .metrics(RowMetrics {
                 min_height: px(36.),
                 ..RowMetrics::of(ControlSize::Medium)
@@ -229,7 +229,12 @@ impl Fenetre {
         let id = SharedString::from(format!("liste.sujet.{cle}"));
         let vise = Vise::Sujet(cle.clone());
         let ligne = ListRow::new(id.clone(), sujet.nom.clone())
-            .icon(sujet.genre().map_or(IconName::File, |genre| genre.icone()))
+            .leading(signe_de_la_ligne(
+                sujet.sorte(),
+                &id,
+                self.est_nouveau(sujet, cx),
+                &couleurs,
+            ))
             .second_line(
                 div()
                     .flex()
@@ -266,7 +271,7 @@ impl Fenetre {
             .px(space::SM)
             .pb(space::SM)
             .child(
-                ListRow::new("liste.mode-d-emploi", "Mode d'emploi")
+                ListRow::new("liste.mode-d-emploi", "Guide")
                     .icon(IconName::BookOpen)
                     .selected(self.mode_d_emploi.is_some())
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -301,13 +306,13 @@ impl Fenetre {
             .child(bouton(
                 Couleurs::Systeme,
                 IconName::Monitor,
-                "Comme Windows",
+                "Same as Windows",
             ))
-            .child(bouton(Couleurs::Clair, IconName::Sun, "Clair"))
-            .child(bouton(Couleurs::Sombre, IconName::Moon, "Sombre"))
+            .child(bouton(Couleurs::Clair, IconName::Sun, "Light"))
+            .child(bouton(Couleurs::Sombre, IconName::Moon, "Dark"))
             .child(div().flex_1())
             .child(if self.nouvelle_version.is_some() {
-                Button::new("version.nouvelle", "Nouvelle version")
+                Button::new("version.nouvelle", "New version")
                     .size(ControlSize::Small)
                     .icon(IconName::RotateCcw)
                     .on_click(cx.listener(|this, _, _, cx| this.passer_la_releve(cx)))

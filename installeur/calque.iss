@@ -19,8 +19,8 @@ AppId={{BCDB0914-F7DB-4898-B896-7A91A52998FF}
 AppName=Calque
 AppVersion={#Version}
 VersionInfoVersion={#Version}
-VersionInfoDescription=Installer Calque
-OutputBaseFilename=Installer-Calque-{#Version}
+VersionInfoDescription=Calque Setup
+OutputBaseFilename=Calque-Setup-{#Version}
 DefaultDirName={localappdata}\Programs\Calque
 DirExistsWarning=no
 PrivilegesRequired=lowest
@@ -43,46 +43,51 @@ WizardSmallImageFile=images\icone.png
 SetupIconFile=images\installeur.ico
 
 [Languages]
-Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-SetupWindowTitle=Installer Calque
-WizardSelectDir=Où installer Calque ?
-SelectDirDesc=N'importe où : ton agent saura le retrouver.
-SelectDirLabel3=Il s'installe pour toi seulement, dans ce dossier.
-SelectDirBrowseLabel=Pour un autre dossier, clique sur Parcourir.
-DiskSpaceMBLabel=Il lui faut [mb] Mo.
+SetupWindowTitle=Install Calque
+WizardSelectDir=Where should Calque go?
+SelectDirDesc=Anywhere: your agent will find it.
+SelectDirLabel3=It installs for you only, in this folder.
+SelectDirBrowseLabel=For another folder, click Browse.
+DiskSpaceMBLabel=It needs [mb] MB.
 ; Celle-ci ne se montre que pour une nouvelle version : il n'y a pas de dossier à choisir.
-WizardReady=Une nouvelle version de Calque
-ReadyLabel1=Elle prend la place de l'ancienne, dans le même dossier.
-ReadyLabel2b=Tes livrables, tes notes et tes réglages ne bougent pas. Si Calque est ouvert, il se ferme d'abord.
-WizardPreparing=Un instant
-PreparingDesc=Si Calque est ouvert, il se ferme.
-WizardInstalling=Un instant
-InstallingLabel=Calque se met en place.
-FinishedHeadingLabel=Calque est installé
-FinishedLabelNoIcons=Ouvre-le : il te donne un message à coller à ton agent, dans ton projet. L'agent fait le reste.
-FinishedLabel=Ouvre-le : il te donne un message à coller à ton agent, dans ton projet. L'agent fait le reste.
+WizardReady=A new version of Calque
+ReadyLabel1=It takes the place of the old one, in the same folder.
+ReadyLabel2b=Your deliverables, your notes and your settings do not move. If Calque is open, it closes first.
+WizardPreparing=One moment
+PreparingDesc=If Calque is open, it closes.
+WizardInstalling=One moment
+InstallingLabel=Calque is being put in place.
+FinishedHeadingLabel=Calque is installed
+FinishedLabelNoIcons=Open it: it gives you a message to paste to your agent, in your project. The agent does the rest.
+FinishedLabel=Open it: it gives you a message to paste to your agent, in your project. The agent does the rest.
 ClickFinish=
-ExitSetupTitle=Arrêter
-ExitSetupMessage=Calque n'est pas encore installé. Arrêter quand même ?
-UninstallAppTitle=Enlever Calque
-UninstallAppFullTitle=Enlever Calque
-UninstallStatusLabel=Calque s'en va de cet ordinateur.
-ConfirmUninstall=Enlever Calque de cet ordinateur ?%n%nTes livrables, tes notes et tes réglages restent où ils sont.
-UninstalledAll=Calque est enlevé. Tes livrables, tes notes et tes réglages sont restés où ils étaient.
+ExitSetupTitle=Stop
+ExitSetupMessage=Calque is not installed yet. Stop anyway?
+UninstallAppTitle=Remove Calque
+UninstallAppFullTitle=Remove Calque
+UninstallStatusLabel=Calque is leaving this computer.
+ConfirmUninstall=Remove Calque from this computer?%n%nYour deliverables, your notes and your settings stay where they are.
+UninstalledAll=Calque is removed. Your deliverables, your notes and your settings stayed where they were.
 
 [Files]
 Source: "{#Programme}\Calque.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Programme}\LISEZ-MOI.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Programme}\LICENCES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Programme}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Programme}\LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+; Leurs noms d'avant la 1.3.
+[InstallDelete]
+Type: files; Name: "{app}\LISEZ-MOI.txt"
+Type: files; Name: "{app}\LICENCES.txt"
 
 [Icons]
 Name: "{userprograms}\Calque"; Filename: "{app}\Calque.exe"
 Name: "{userdesktop}\Calque"; Filename: "{app}\Calque.exe"; Check: SurLeBureau
 
 [Run]
-Filename: "{app}\Calque.exe"; Description: "Ouvrir Calque"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Calque.exe"; Description: "Open Calque"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\Calque-avant.exe"
@@ -192,7 +197,7 @@ procedure InitializeWizard();
 begin
   Raccourci := TNewCheckBox.Create(WizardForm);
   Raccourci.Parent := WizardForm.SelectDirPage;
-  Raccourci.Caption := 'Mettre aussi un raccourci sur le Bureau';
+  Raccourci.Caption := 'Also put a shortcut on the Desktop';
   Raccourci.Checked := True;
   Raccourci.Left := WizardForm.DirEdit.Left;
   Raccourci.Top := WizardForm.DirEdit.Top + WizardForm.DirEdit.Height + ScaleY(18);
@@ -213,8 +218,8 @@ begin
   { Le message pour l'agent ne sert qu'une fois. }
   if (Page = wpFinished) and NouvelleVersion() then
   begin
-    WizardForm.FinishedHeadingLabel.Caption := 'Calque est à jour';
-    WizardForm.FinishedLabel.Caption := 'Tes livrables, tes notes et tes réglages sont là où tu les as laissés.';
+    WizardForm.FinishedHeadingLabel.Caption := 'Calque is up to date';
+    WizardForm.FinishedLabel.Caption := 'Your deliverables, your notes and your settings are where you left them.';
   end;
 end;
 

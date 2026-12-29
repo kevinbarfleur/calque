@@ -15,6 +15,7 @@ use gpui_kit::{
     StyledImage as _, Window, canvas, div, img, px,
 };
 use live::{Keyboard, State};
+use std::path::Path;
 use std::sync::atomic::Ordering;
 use ui::markdown::ChatMarkdown;
 use ui::tokens::{radius, space, text};
@@ -46,7 +47,7 @@ impl Fenetre {
                 .map(|depot| depot.problemes.join("\n"))
                 .filter(|problemes| !problemes.is_empty())
                 .map(SharedString::from);
-            return self.dire("Ce dépôt ne contient rien à montrer.", problemes, cx);
+            return self.dire("This delivery holds nothing to show.", problemes, cx);
         };
         if let Some((titre, detail)) = self.en_route(vue) {
             return self.dire(titre, Some(detail), cx);
@@ -133,11 +134,11 @@ impl Fenetre {
         let peut = empeche.is_none();
         let sous = match self.en_face(montre) {
             Some(vers) => format!(
-                "Le jeu s'ouvre ici. Ctrl + Tab passe à « {} » et ramène au jeu, Maj + Échap te rend la \
-                 souris.",
+                "The game opens here. Ctrl + Tab goes to “{}” and back to the game, Shift + Esc gives you back the \
+                    mouse.",
                 vers.nom()
             ),
-            None => "Le jeu s'ouvre ici. Maj + Échap te rend la souris.".to_string(),
+            None => "The game opens here. Shift + Esc gives you back the mouse.".to_string(),
         };
         let carte = div()
             .w(px(440.))
@@ -164,7 +165,7 @@ impl Fenetre {
             })
             .child(
                 div().flex().child(
-                    Button::new("jouer", "Jouer")
+                    Button::new("jouer", "Play")
                         .variant(ButtonVariant::Primary)
                         .size(ControlSize::Large)
                         .icon(IconName::Play)
@@ -209,10 +210,12 @@ impl Fenetre {
 
     /// Où en est le paquet du dépôt, tant que ses fichiers ne sont pas tous à leur place.
     fn en_route(&self, vue: VueMontree) -> Option<(&'static str, SharedString)> {
-        const ARRIVE: &str = "Ce livrable est arrivé, Calque le range";
+        const ARRIVE: &str = "This deliverable has arrived, Calque is unpacking it";
         let paquet = vue.depot.depot.paquet.as_ref()?;
         Some(match self.depliages.get(&vue.depot.dossier) {
-            Some(Depliage::Rate(erreur)) => ("Ce livrable n'a pas pu être rangé", erreur.clone()),
+            Some(Depliage::Rate(erreur)) => {
+                ("This deliverable could not be unpacked", erreur.clone())
+            }
             Some(Depliage::EnCours { fait, total }) => {
                 let part = fait.load(Ordering::Relaxed) * 100 / (*total).max(1);
                 (ARRIVE, format!("{} %", part.min(100)).into())
@@ -221,8 +224,8 @@ impl Fenetre {
                 paquet::Etat::Deplie => return None,
                 paquet::Etat::ADeplier => (ARRIVE, SharedString::default()),
                 paquet::Etat::EnRoute { arrives } => (
-                    "Ce livrable est encore en route",
-                    format!("{arrives} morceaux arrivés sur {}.", paquet.morceaux).into(),
+                    "This deliverable is still on its way",
+                    format!("{arrives} pieces of {} have arrived.", paquet.morceaux).into(),
                 ),
             },
         })
@@ -232,7 +235,7 @@ impl Fenetre {
     fn empechement(&self, vue: VueMontree, element: &Element) -> Option<SharedString> {
         systeme::trouver_programme(&vue.depot.dossier, &element.programme)
             .is_none()
-            .then(|| "Le programme n'est pas encore sur cet ordinateur.".into())
+            .then(|| "The program is not on this computer yet.".into())
     }
 
     /// L'image montrée derrière le bouton « Jouer ».
@@ -268,20 +271,20 @@ impl Fenetre {
         let demarre = jeu.is_none();
         let depasse = self.versions.contains_key(&montre.sujet.cle);
         let etat: SharedString = match jeu {
-            None => "Le jeu s'ouvre…".into(),
+            None => "The game is opening…".into(),
             Some(jeu) if jeu.est_sourd() => {
-                "Ce jeu ne sait pas t'emmener à un endroit du plan : il commence à son départ."
+                "This game cannot take you to a place on the map: it begins at its starting point."
                     .into()
             }
             Some(jeu) if jeu.clavier == Keyboard::Game => match self.en_face(montre) {
                 Some(vers) => format!(
-                    "Ctrl + P : photo. Ctrl + Tab : « {} ». Maj + Échap : souris.",
+                    "Ctrl + P: photo. Ctrl + Tab: “{}”. Shift + Esc: mouse.",
                     vers.nom()
                 )
                 .into(),
-                None => "Tu joues. Ctrl + P : photo. Maj + Échap : souris.".into(),
+                None => "You are playing. Ctrl + P: photo. Shift + Esc: mouse.".into(),
             },
-            Some(_) => "Clique dans le jeu pour y jouer.".into(),
+            Some(_) => "Click in the game to play.".into(),
         };
         let (etat, teinte) = match &self.annonce {
             Some(annonce) => (
@@ -296,7 +299,7 @@ impl Fenetre {
         };
         let cadence = jeu
             .and_then(|jeu| jeu.cadence)
-            .map(|cadence| format!("{} images/s", cadence.frames));
+            .map(|cadence| format!("{} fps", cadence.frames));
         let vue = cx.entity().downgrade();
         let zone = canvas(
             move |place, window, cx| {
@@ -346,7 +349,7 @@ impl Fenetre {
                     }))
                     .when(depasse, |barre| {
                         barre.child(
-                            Button::new("niveau.derniere", "Jouer la dernière version")
+                            Button::new("niveau.derniere", "Play the latest version")
                                 .icon(IconName::Play)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.jouer_la_derniere(cx);
@@ -354,7 +357,7 @@ impl Fenetre {
                         )
                     })
                     .child(
-                        Button::new("niveau.photo", "Photo pour ta note")
+                        Button::new("niveau.photo", "Photo for your note")
                             .icon(IconName::Camera)
                             .disabled(demarre)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -362,12 +365,12 @@ impl Fenetre {
                             })),
                     )
                     .child(
-                        Button::new("niveau.relancer", "Relancer")
+                        Button::new("niveau.relancer", "Restart")
                             .icon(IconName::RotateCcw)
                             .on_click(cx.listener(|this, _, _, cx| this.jouer(cx))),
                     )
                     .child(
-                        Button::new("niveau.arreter", "Arrêter")
+                        Button::new("niveau.arreter", "Stop")
                             .icon(IconName::Square)
                             .on_click(cx.listener(|this, _, _, cx| this.arreter_le_jeu(cx))),
                     ),
@@ -385,7 +388,7 @@ impl Fenetre {
                             .items_center()
                             .justify_center()
                             .text_color(gpui_kit::white().opacity(0.7))
-                            .child("Le jeu s'ouvre…")
+                            .child("The game is opening…")
                     }),
             )
             .into_any_element()
@@ -420,11 +423,7 @@ impl Fenetre {
             .clone();
         match lue {
             Ok(texte) => self.texte_a_lire(chemin.display().to_string().into(), texte, cx),
-            Err(erreur) => self.dire(
-                format!("« {fichier} » ne peut pas être lu."),
-                Some(erreur),
-                cx,
-            ),
+            Err(erreur) => self.dire(format!("“{fichier}” cannot be read."), Some(erreur), cx),
         }
     }
 
@@ -465,35 +464,44 @@ impl Fenetre {
     ) -> AnyElement {
         let affiche = self.affiche(vue, element, window, cx);
         let empeche = self.empechement(vue, element);
-        let programme = systeme::trouver_programme(&vue.depot.dossier, &element.programme);
-        let arguments = element.arguments.clone();
+        let (dossier, a_lancer) = (vue.depot.dossier.clone(), element.clone());
         let peut = empeche.is_none();
-        let sous = empeche.unwrap_or_else(|| "Il s'ouvre dans sa propre fenêtre.".into());
+        let sous = empeche.unwrap_or_else(|| "It opens in its own window.".into());
         self.a_lancer(
             Genre::Programme,
             element,
             affiche,
             vec![
-                Button::new("programme.lancer", "Lancer")
+                Button::new("programme.lancer", "Launch")
                     .variant(ButtonVariant::Primary)
                     .size(ControlSize::Large)
                     .icon(IconName::Play)
                     .disabled(!peut)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(programme) = &programme
-                            && let Err(erreur) = systeme::lancer_a_part(programme, &arguments)
-                        {
-                            log::error!("{} : {erreur}", programme.display());
-                            this.message = Some(super::Message::rate(format!(
-                                "Le programme ne s'est pas lancé : {erreur}"
-                            )));
-                            cx.notify();
-                        }
+                        this.lancer_a_part(&dossier, &a_lancer, cx);
                     })),
             ],
             sous,
             cx,
         )
+    }
+
+    /// Lance un programme dans sa propre fenêtre.
+    pub(super) fn lancer_a_part(
+        &mut self,
+        dossier: &Path,
+        element: &Element,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(programme) = systeme::trouver_programme(dossier, &element.programme)
+            && let Err(erreur) = systeme::lancer_a_part(&programme, &element.arguments)
+        {
+            log::error!("{}: {erreur}", programme.display());
+            self.message = Some(super::Message::rate(format!(
+                "The program did not start: {erreur}"
+            )));
+            cx.notify();
+        }
     }
 
     /// Une carte au centre, avec ses boutons.
@@ -613,7 +621,7 @@ impl Fenetre {
     /// servir.
     pub(super) fn rien_a_voir(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> AnyElement {
         if self.empreinte.is_none() {
-            return self.dire("Lecture des livrables…", None, cx);
+            return self.dire("Reading the deliverables…", None, cx);
         }
         let couleurs = cx.theme().colors;
         let petit = |texte: SharedString, teinte| {
@@ -626,10 +634,10 @@ impl Fenetre {
         let problemes = biblio.problemes.join("\n");
         let racine = self.racine.display();
         let ou = if self.racine.is_dir() {
-            format!("Les livrables sont rangés dans {racine}.")
+            format!("The deliverables are stored in {racine}.")
         } else {
             format!(
-                "Les livrables seront rangés dans {racine}, un dossier qui n'existe pas encore."
+                "The deliverables will be stored in {racine}, a folder that does not exist yet."
             )
         };
         div()
@@ -650,12 +658,12 @@ impl Fenetre {
                             .text_size(text::HEADLINE.0)
                             .line_height(text::HEADLINE.1)
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Rien à voir pour l'instant"),
+                            .child("Nothing to see yet"),
                     )
                     .child(div().text_color(couleurs.text_secondary).child(
-                        "Tes agents rangent ici ce qu'ils te livrent. Tu l'essaies, et tu leur réponds au \
-                         même endroit. Pour qu'un agent sache s'en servir, colle-lui ce message, là où tu \
-                         lui parles de ton jeu :",
+                        "Your agents put here what they deliver to you. You try it, and you answer them in the \
+                            same place. So that an agent knows how to use it, paste this message where you \
+                            talk to it about your game:",
                     ))
                     .child(self.message_a_copier(cx))
                     .child(
@@ -663,14 +671,14 @@ impl Fenetre {
                             .flex()
                             .gap(space::MD)
                             .child(
-                                Button::new("accueil.mode-d-emploi", "Comment ça marche")
+                                Button::new("accueil.mode-d-emploi", "How it works")
                                     .icon(IconName::BookOpen)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.ouvrir_le_mode_d_emploi(Chapitre::default(), cx);
                                     })),
                             )
                             .child(
-                                Button::new("accueil.dossier", "Choisir le dossier")
+                                Button::new("accueil.dossier", "Choose the folder")
                                     .icon(IconName::FolderOpen)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.choisir_le_dossier(cx);

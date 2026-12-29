@@ -1,144 +1,146 @@
-# Le dossier à déposer
+# The folder to deliver
 
-Un dépôt est un dossier : tes fichiers, et un `depot.json` qui les décrit. Ce qui commence par un point n'est pas copié.
+A delivery is a folder: your files, and a `depot.json` that describes them. Anything starting with a dot is not copied.
 
 ```json
 {
-  "sujet": "Les combats",
+  "sujet": "Fights",
   "dossier": "Combat",
-  "fil": "Règles",
-  "titre": "Les archers visent le plus faible",
-  "change": "Les archers changent de cible quand la leur recule. Essayé sur 1 000 combats, pas encore avec trois soigneurs.",
-  "a_regarder": ["Est-ce qu'on comprend pourquoi l'archer change de cible ?", "Le deuxième combat traîne-t-il ?"],
+  "fil": "Rules",
+  "titre": "Archers aim at the weakest",
+  "change": "Archers switch targets when theirs steps back. Tried over 1,000 fights, not yet with three healers.",
+  "a_regarder": ["Can you tell why the archer switches targets?", "Does the second fight drag?"],
   "image": "archers.png",
-  "vues": [ { "vue": "fiche", "fichier": "regle.md" } ]
+  "vues": [ { "vue": "fiche", "fichier": "rule.md" } ]
 }
 ```
 
-| Champ | Ce qu'il dit |
+The field names never change. What you write in them is in the person's language.
+
+| Field | What it says |
 |---|---|
-| `sujet` | Ce que la personne choisit dans la liste de gauche. Obligatoire. Toujours écrit pareil : un autre nom ouvre un autre sujet. |
-| `dossier` | Le dossier de la liste où ranger ce sujet, 40 lettres au plus. Reprends un nom qui existe déjà : `--rangement` les donne. Il ne sert que si personne n'a encore rangé ce sujet : ce qui est rangé à la main ne bouge pas. |
-| `remplace` | Les sujets que cette livraison rend périmés, par leur nom : `["Le vieil essai"]`. Ils partent dans les archives, sans rien effacer. Pas besoin pour une version plus récente du même sujet : elle remplace déjà les vues qu'elle apporte. |
-| `fil` | Qui livre : ton rôle, ou le nom de ta conversation. Obligatoire. C'est à lui que la personne laisse sa note, et `--notes "Règles"` la donne. |
-| `titre` | Cette livraison en quelques mots. |
-| `change` | Ce qui est nouveau, en une ou deux phrases. Ce qui est seulement proposé, ou pas essayé, se dit ici. |
-| `a_regarder` | Les questions auxquelles tu veux une réponse. Une ou deux ; quatre au plus. |
-| `image` | L'image qui représente cette livraison sur l'accueil de Calque : un fichier du dossier, en PNG, JPG ou WebP, plus large que haut, 1280 pixels de large si possible. Elle se voit en grand, sans texte à lire dedans. Sans elle, Calque prend une image de tes vues, ou de ta page. |
-| `vues` | Ce qu'il y a à voir. La première est celle qui s'ouvre. |
-| `date` | En temps universel, `2026-12-24T22:10:00Z`. Calque l'écrit pour toi si elle manque. |
+| `sujet` | The subject: what the person picks in the list on the left. Required. Always written the same way: another name opens another subject. |
+| `dossier` | The folder of the list where this subject goes, 40 letters at most. Reuse a name that already exists: `--rangement` gives them. It only counts if nobody has put this subject somewhere yet: what is arranged by hand does not move. |
+| `remplace` | The subjects this delivery makes out of date, by name: `["The old test"]`. They go to the archives, and nothing is erased. No need for a newer version of the same subject: it already replaces the views it brings. |
+| `fil` | The thread, that is, who delivers: your role, or the name of your conversation. Required. It is who the person leaves their note to, and `--notes "Rules"` gives it back. |
+| `titre` | This delivery in a few words. |
+| `change` | What is new, in one or two sentences. What is only proposed, or not tried, is said here. |
+| `a_regarder` | The questions you want an answer to. One or two; four at most. |
+| `image` | The image that stands for this delivery on Calque's home screen: a file of the folder, in PNG, JPG or WebP, wider than it is tall, 1280 pixels wide if possible. It is seen large, with no text to read in it. Without it, Calque takes an image from your views, or from your page. |
+| `vues` | The views: what there is to see. The first one is the one that opens. |
+| `date` | In universal time, `2026-12-24T22:10:00Z`. Calque writes it for you if it is missing. |
 
-La personne lit le `change` de la dernière livraison, pas ceux d'avant. Si elle n'a pas regardé les précédentes, reprends ce qu'elles apportaient.
+The person reads the `change` of the last delivery, not the ones before. If they have not looked at the previous ones, say again what those brought.
 
-## Les versions
+## Versions
 
-Pour chaque sorte de vue, Calque montre le dépôt le plus récent qui l'apporte. Une nouvelle version du jeu ne fait pas disparaître la page d'équilibrage : redépose seulement ce qui a changé. En revanche, une vue remplace en entier la précédente de la même sorte : si la vue `dessins` avait six images et que tu en changes une, redonne les six.
+For each kind of view, Calque shows the most recent delivery that brings it. A new version of the game does not make the balancing page disappear: deliver again only what changed. On the other hand, a view entirely replaces the previous one of the same kind: if the `dessins` view had six images and you change one, give all six again.
 
-## Les vues
+## The views
 
-Chaque vue a une sorte (`vue`), et un seul élément écrit directement dedans, ou une liste `elements`. Un élément peut avoir un `titre` et un `texte`. Les chemins partent du dossier, avec des barres `/`.
+Each view has a kind (`vue`), and either a single element written directly in it, or a list, `elements`. An element can have a title (`titre`) and a text (`texte`). Paths start from the folder, with forward slashes `/`.
 
-### `jouer` : un jeu, dans la fenêtre
+### `jouer`: a game, in the window
 
 ```json
-{ "vue": "jouer", "programme": "jeu/MonJeu.exe", "arguments": ["--", "--combat", "2"], "affiche": "affiche.jpg" }
+{ "vue": "jouer", "programme": "jeu/MyGame.exe", "arguments": ["--", "--combat", "2"], "affiche": "poster.jpg" }
 ```
 
-Tout est dans [jeu.md](jeu.md).
+Everything is in [jeu.md](jeu.md).
 
-### `dessins` : des images
+### `dessins`: images
 
 ```json
 { "vue": "dessins", "elements": [
-  { "titre": "La boutique, vide", "fichier": "boutique-vide.png" },
-  { "titre": "La boutique, un objet survolé", "fichier": "boutique-survol.png", "texte": "Le prix passe en rouge s'il manque de l'or." } ] }
+  { "titre": "The shop, empty", "fichier": "shop-empty.png" },
+  { "titre": "The shop, one item hovered", "fichier": "shop-hover.png", "texte": "The price turns red when there is not enough gold." } ] }
 ```
 
-PNG, JPG ou WebP. On s'y rapproche à la molette.
+PNG, JPG or WebP. The wheel zooms in.
 
-### `carte` : un plan, avec des lieux
+### `carte`: a map, with places
 
 ```json
 { "vue": "carte", "elements": [
-  { "titre": "Le premier acte", "fichier": "acte-1.png",
+  { "titre": "Act one", "fichier": "act-1.png",
     "repere": { "pixel": [0, 0], "metres": [0, 0], "pas": [1, 1] },
-    "sortes": [ { "nom": "Combats", "couleur": "#a3261a" }, { "nom": "Boutiques", "couleur": "#b07a17" } ],
-    "lieux": [ { "nom": "Le gué", "sorte": "Combats", "x": 420, "y": 310, "texte": "Premier combat à deux archers.\nLe joueur a déjà vu un bouclier." } ] } ] }
+    "sortes": [ { "nom": "Fights", "couleur": "#a3261a" }, { "nom": "Shops", "couleur": "#b07a17" } ],
+    "lieux": [ { "nom": "The ford", "sorte": "Fights", "x": 420, "y": 310, "texte": "First fight with two archers.\nThe player has already seen a shield." } ] } ] }
 ```
 
-- Un élément par étage ou par acte, dans l'ordre. `"en_premier": true` choisit celui qui s'ouvre ; sinon, c'est le premier.
-- `lieux` : placés dans les unités du jeu, `x` et `y` en 2D, `x`, `y` (la hauteur du sol) et `z` en 3D. Ou directement sur l'image : `"pixel": [40, 50]`. Mets le point sur la chose elle-même : si elle prend la place, le joueur arrive à deux pas.
-- `repere` fait le lien entre les deux : un pixel connu, sa position dans le jeu (`metres` : x et y en 2D, x et z en 3D), et ce que vaut un pixel vers la droite, puis vers le bas (`pas`). Avec lui, Calque montre où est le joueur et l'emmène au lieu choisi. Il n'est pas utile si tous les lieux sont en pixels et que personne ne se promène.
-- `hauteurs`, en 3D : `[24.3, 33.0]`, entre quelles hauteurs se trouve l'étage. La carte s'ouvre à celui du joueur.
-- `sortes` : la légende, dans l'ordre voulu. Un clic cache ou montre une sorte. Sans couleur, Calque en choisit une.
-- La première ligne du texte d'un lieu se lit en premier, les suivantes en plus petit. N'écris pas les noms sur l'image : Calque le fait.
+- One element per floor or per act, in order. `"en_premier": true` picks the one that opens; otherwise, the first.
+- `lieux`: the places, in the units of the game, `x` and `y` in 2D, `x`, `y` (the height of the ground) and `z` in 3D. Or directly on the image: `"pixel": [40, 50]`. Put the point on the thing itself: if it takes up the space, the player arrives two steps away.
+- `repere` links the two: a known pixel, its position in the game (`metres`: x and y in 2D, x and z in 3D), and what one pixel is worth to the right, then downwards (`pas`). With it, Calque shows where the player is and takes them to the chosen place. It is not needed if every place is in pixels and nobody walks around.
+- `hauteurs`, in 3D: `[24.3, 33.0]`, between which heights the floor lies. The map opens on the player's floor.
+- `sortes`: the legend, in the order you want. A click hides or shows a kind. Without a colour, Calque picks one.
+- The first line of a place's text is read first, the next ones smaller. Don't write the names on the image: Calque does it.
 
-### `fiche` : un texte en Markdown
+### `fiche`: a text in Markdown
 
 ```json
-{ "vue": "fiche", "elements": [ { "titre": "La règle", "fichier": "regle.md" }, { "titre": "Un exemple", "fichier": "exemple.md" } ] }
+{ "vue": "fiche", "elements": [ { "titre": "The rule", "fichier": "rule.md" }, { "titre": "An example", "fichier": "example.md" } ] }
 ```
 
-### `page` : une page web
+### `page`: a web page
 
 ```json
 { "vue": "page", "fichier": "index.html" }
 ```
 
-Mets dans le dossier tout ce qu'elle charge : scripts, polices, images, données. Elle s'ouvre dans la fenêtre, sans internet. Une page en ligne se donne avec `"adresse": "https://…"`, et s'ouvre alors dans le navigateur de la personne.
+Put everything it loads in the folder: scripts, fonts, images, data. It opens in the window, without the internet. An online page is given with `"adresse": "https://…"`, and then opens in the person's browser.
 
-- **La largeur.** 852 pixels quand Calque s'ouvre, environ 1280 en plein écran sur un écran de 1920. Regarde-la aux deux : sous 1000 pixels, une seule colonne se lit mieux. Ce qui glisse du doigt ne glisse pas à la souris : mets-le sur plusieurs rangées.
-- **Le style** d'une page qui se lit (des résultats, un audit, une proposition, des choix à faire) est fourni par Calque, avec ses lettres, ses tableaux et ses questions : [document.md](document.md). Une page qui est une scène du jeu garde l'air du jeu.
-- **Le clair et le sombre.** La personne choisit dans Calque, et la page le sait par `prefers-color-scheme`. Un document dans le style de Calque suit tout seul.
-- **Le son** ne part qu'après un premier clic : c'est la règle du moteur. Calque le coupe quand on passe à une autre vue, et le rend au retour.
-- **Un film dans la page** part tout seul s'il a `muted`.
-- **La souris et le clavier.** `requestPointerLock()` marche au moment d'un clic ; Échap la rend, et la page doit accepter de la perdre. Ctrl + Tab, Ctrl + P et Ctrl + un chiffre restent à Calque.
-- **La 3D.** WebGL 2 marche. Il arrive que Windows relance ce qui dessine : écoute `webglcontextlost`, appelle `preventDefault()`, et reconstruis la scène à `webglcontextrestored`. Sinon, il reste un carré blanc.
+- **The width.** 852 pixels when Calque opens, about 1280 in full screen on a 1920 screen. Look at it at both: under 1000 pixels, a single column reads better. What slides with a finger does not slide with a mouse: put it on several rows.
+- **The style** of a page that is read (results, an audit, a proposal, choices to make) comes with Calque, with its letters, its tables and its questions: [document.md](document.md). A page that is a scene of the game keeps the look of the game.
+- **Light and dark.** The person chooses in Calque, and the page knows it through `prefers-color-scheme`. A document in Calque's style follows on its own.
+- **Sound** only starts after a first click: it is the engine's rule. Calque cuts it when switching to another view, and gives it back on return.
+- **A film in the page** starts by itself if it has `muted`.
+- **Mouse and keyboard.** `requestPointerLock()` works at the moment of a click; Esc releases it, and the page must accept losing it. Ctrl + Tab, Ctrl + P and Ctrl + a digit belong to Calque.
+- **3D.** WebGL 2 works. Windows sometimes restarts what draws: listen to `webglcontextlost`, call `preventDefault()`, and rebuild the scene on `webglcontextrestored`. Otherwise, a white square remains.
 
-Pour la voir comme elle s'ouvrira, sans rien installer, Edge la photographie sans fenêtre, aux deux largeurs, en clair et en sombre. Avec Git Bash :
+To see it as it will open, without installing anything, Edge photographs it without a window, at both widths, in light and in dark. With Git Bash:
 
 ```bash
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 PAGE="file:///$(cygpath -m "$PWD/index.html")"
-for ton in clair:1 sombre:0; do for largeur in 852 1280; do
-  "$EDGE" --headless --user-data-dir="$(cygpath -w "$TEMP/regarder")" --allow-file-access-from-files --virtual-time-budget=4000 \
-    --blink-settings=preferredColorScheme=${ton#*:} --window-size=$largeur,1600 \
-    --screenshot="$(cygpath -w "$PWD/.vue-${ton%:*}-$largeur.png")" "$PAGE"
+for tone in light:1 dark:0; do for width in 852 1280; do
+  "$EDGE" --headless --user-data-dir="$(cygpath -w "$TEMP/look")" --allow-file-access-from-files --virtual-time-budget=4000 \
+    --blink-settings=preferredColorScheme=${tone#*:} --window-size=$width,1600 \
+    --screenshot="$(cygpath -w "$PWD/.view-${tone%:*}-$width.png")" "$PAGE"
 done; done
 ```
 
-Ouvre les quatre images, `.vue-clair-852.png` et les trois autres. Pour une page plus longue, augmente `1600`, et découpe l'image pour la lire. Puis essaie les boutons, si tu as de quoi piloter un navigateur.
+Open the four images, `.view-light-852.png` and the three others. For a longer page, increase `1600`, and cut the image up to read it. Then try the buttons, if you have a way to drive a browser.
 
-### `film` et `musique`
+### `film` and `musique`
 
 ```json
-{ "vue": "film", "fichier": "le-coup-critique.mp4" }
+{ "vue": "film", "fichier": "the-critical-hit.mp4" }
 ```
 
 ```json
-{ "vue": "musique", "elements": [ { "titre": "La victoire", "fichier": "victoire.ogg" }, { "titre": "La défaite", "fichier": "defaite.ogg" } ] }
+{ "vue": "musique", "elements": [ { "titre": "Victory", "fichier": "victory.ogg" }, { "titre": "Defeat", "fichier": "defeat.ogg" } ] }
 ```
 
-MP4 (H.264) ou WebM ; MP3, OGG, WAV, M4A ou FLAC. Une page lit les mêmes. Un bouton « Noter le moment » écrit dans la note où on en est : « À 0 min 47 de « La victoire » : ».
+MP4 (H.264) or WebM; MP3, OGG, WAV, M4A or FLAC. A page plays the same ones. A “Note the moment” button writes in the note how far one is: “At 0 min 47 of “Victory”:”.
 
-### `programme` : un programme dans sa propre fenêtre
+### `programme`: a program in its own window
 
 ```json
-{ "vue": "programme", "programme": "outil/Editeur.exe", "affiche": "affiche.jpg" }
+{ "vue": "programme", "programme": "tool/Editor.exe", "affiche": "poster.jpg" }
 ```
 
-Pour ce qui ne s'ouvre pas dans Calque : un outil, ou un jeu fait avec un autre moteur que Godot.
+For what does not open inside Calque: a tool, or a game made with another engine than Godot.
 
-## Où c'est rangé
+## Where it is stored
 
-`--deposer` range la copie dans `livrables/<sujet>/<date>-<fil>/`. Les notes sont à côté, dans `livrables/<sujet>/retours/<date>/` :
+`--deposer` stores the copy in `livrables/<subject>/<date>-<thread>/`. The notes are next to it, in `livrables/<subject>/retours/<date>/`:
 
-- `retour.json` : la vue et le dépôt dont la note parle (`vue`, `depot`), ce que la personne a écrit (`texte`), ce qu'elle a répondu dans ta page (`reponses`), et si elle a dit que c'est bon (`avis`) ;
-- ses photos ;
-- `niveau.txt` : ce que le jeu a écrit pendant qu'on y jouait, erreurs comprises.
+- `retour.json`: the view and the delivery the note is about (`vue`, `depot`), what the person wrote (`texte`), what they answered in your page (`reponses`), and whether they said it is good (`avis`);
+- their photos;
+- `niveau.txt`: what the game wrote while it was being played, errors included.
 
-`--notes` te donne tout ça en clair : tu n'as pas à le chercher.
+`--notes` gives you all of this in plain words: you don't have to look for it.
 
-`livrables/dossiers.json` retient les dossiers de la liste. Il ne se change que par `--ranger`, ou à la souris dans Calque.
+`livrables/dossiers.json` remembers the folders of the list. It is only changed by `--ranger`, or with the mouse in Calque.
 
-Si les conversations ont une adresse, `livrables/fils.json` peut la donner, `{ "Règles": "https://…" }` : un bouton à côté du nom du fil l'ouvre alors dans le navigateur.
+If conversations have an address, `livrables/fils.json` can give it, `{ "Rules": "https://…" }`: a button next to the name of the thread then opens it in the browser.

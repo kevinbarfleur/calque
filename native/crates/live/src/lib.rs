@@ -116,9 +116,9 @@ pub enum LiveError {
 impl fmt::Display for LiveError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoProgram(path) => write!(f, "le programme n'est pas là : {}", path.display()),
-            Self::Unsupported => f.write_str("un niveau ne se joue dans Calque que sous Windows"),
-            Self::Io(error) => write!(f, "le programme n'a pas pu démarrer : {error}"),
+            Self::NoProgram(path) => write!(f, "the program is not there: {}", path.display()),
+            Self::Unsupported => f.write_str("a game plays inside Calque on Windows only"),
+            Self::Io(error) => write!(f, "the program could not start: {error}"),
         }
     }
 }

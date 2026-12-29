@@ -36,6 +36,47 @@ window.Calque = (() => {
   };
   const ic = (nom) => `<svg class="i${PLEINS[nom] ? ' plein' : ''}" viewBox="0 0 16 16" aria-hidden="true"><path d="${PLEINS[nom] ?? TRAITS[nom]}"/></svg>`;
 
+  /* ---------- la langue de la page : celle de <html lang="…"> ----------
+     Calque connaît ces deux-là. Pour une autre, la page donne les mêmes mots avant ce script :
+       window.MOTS_DE_CALQUE = { trancher: 'Per decidere', ... }. Ce qui manque reste en anglais. */
+
+  const LANGUE = document.documentElement.lang || 'en';
+  const MOTS = {
+    en: {
+      trancher: 'To decide', tranche: 'Decided', attend: 'Nothing changes before your answer.',
+      repos: 'Your answer will be saved in your note.', repos_tous: 'Your answers will be saved in your note.',
+      notee: 'Saved in your note.', notee_tous: 'Saved in your note.',
+      dehors: 'Outside Calque, your answer is not saved. You will be able to copy it.', dehors_tous: 'Outside Calque, your answers are not saved. You will be able to copy them.',
+      seule: 'Outside Calque, your answer is not saved.', seule_tous: 'Outside Calque, your answers are not saved.',
+      copier: 'Copy my answer', copier_tous: 'Copy my answers', copie: 'Copied',
+      efface: 'Clear all', change: 'Change my mind', remet: 'Put it back', facon: 'In your own words', sans_titre: 'Untitled',
+      oui: 'Good', non: 'To change', deux_points: ': ',
+      ecouter: 'Play', arreter: 'Stop', moment: 'Go to another moment',
+      image: 'Large image', image_avant: 'Previous image', image_apres: 'Next image', image_ferme: 'Close the image',
+      fiche_avant: 'Previous card', fiche_apres: 'Next card', fiche_ferme: 'Close the card',
+    },
+    fr: {
+      trancher: 'À trancher', tranche: 'Tranché', attend: 'Rien ne change avant ta réponse.',
+      repos: 'Ta réponse s’enregistrera dans ta note.', repos_tous: 'Tes réponses s’enregistreront dans ta note.',
+      notee: 'C’est enregistré dans ta note.', notee_tous: 'C’est enregistré dans ta note.',
+      dehors: 'Hors de Calque, ta réponse ne s’enregistre pas. Tu pourras la copier.', dehors_tous: 'Hors de Calque, tes réponses ne s’enregistrent pas. Tu pourras les copier.',
+      seule: 'Hors de Calque, ta réponse ne s’enregistre pas.', seule_tous: 'Hors de Calque, tes réponses ne s’enregistrent pas.',
+      copier: 'Copier ma réponse', copier_tous: 'Copier mes réponses', copie: 'Copié',
+      efface: 'Tout effacer', change: 'Changer d’avis', remet: 'Remettre comme avant', facon: 'À ta façon', sans_titre: 'Sans titre',
+      oui: 'Ça va', non: 'À changer', deux_points: ' : ',
+      ecouter: 'Écouter', arreter: 'Arrêter', moment: 'Aller à un autre moment',
+      image: 'Image en grand', image_avant: 'Image précédente', image_apres: 'Image suivante', image_ferme: 'Fermer l’image',
+      fiche_avant: 'Fiche précédente', fiche_apres: 'Fiche suivante', fiche_ferme: 'Fermer la fiche',
+    },
+  };
+  const M = { ...MOTS.en, ...MOTS[LANGUE.slice(0, 2).toLowerCase()], ...window.MOTS_DE_CALQUE };
+  /* un nombre, écrit comme dans cette langue, et relu */
+  const nombre = (v, chiffres = 1) => {
+    try { return (+v).toLocaleString(LANGUE, { maximumFractionDigits: chiffres, numberingSystem: 'latn' }).replace('\u2212', '-'); } catch { return String(+v); }
+  };
+  const VIRGULE = nombre(1.5).replace(/\d/g, '') || '.';
+  const relis = (t) => [...t].filter((c) => /[-\d]/.test(c) || c === VIRGULE).join('').replace(VIRGULE, '.');
+
   /* ---------- les espaces qu'on ne coupe pas : avant « : » et « ? », entre un nombre et son unité ---------- */
 
   const UNITES = 'm|cm|km|s|ms|min|h|px|ans?|fois|combats?|parties?';
@@ -67,13 +108,6 @@ window.Calque = (() => {
      Une réponse est un texte, mot pour mot : une ligne par chose choisie.
      Hors de Calque, dans un navigateur, rien ne s'enregistre : un bouton copie les réponses.
      ========================================================================================================== */
-
-  const PHRASES = {                         // pour une question, puis pour un formulaire
-    repos: ['Ta réponse s’enregistrera dans ta note.', 'Tes réponses s’enregistreront dans ta note.'],
-    notee: ['C’est enregistré dans ta note.', 'C’est enregistré dans ta note.'],
-    dehors: ['Hors de Calque, ta réponse ne s’enregistre pas. Tu pourras la copier.', 'Hors de Calque, tes réponses ne s’enregistrent pas. Tu pourras les copier.'],
-    seule: ['Hors de Calque, ta réponse ne s’enregistre pas.', 'Hors de Calque, tes réponses ne s’enregistrent pas.'],
-  };
 
   const pont = window.chrome?.webview;      // absent dans un navigateur
   const dis = (message) => {
@@ -114,14 +148,14 @@ window.Calque = (() => {
       c.remove();
       b.focus();
     }
-    b.textContent = 'Copié';
+    b.textContent = M.copie;
   }
 
   function suites() {
     for (const l of lignes) {
       const la = l.questions.some((q) => dites.has(q.nom)), etat = la ? (relie ? 'notee' : 'seule') : pont ? 'repos' : 'dehors';
-      const phrase = `<span>${colle(PHRASES[etat][l.questions.length > 1 ? 1 : 0])}</span>`;
-      const copier = relie ? '' : `<button type="button" data-copie>${dites.size > 1 ? 'Copier mes réponses' : 'Copier ma réponse'}</button>`;
+      const phrase = `<span>${colle(M[l.questions.length > 1 ? `${etat}_tous` : etat])}</span>`;
+      const copier = relie ? '' : `<button type="button" data-copie>${dites.size > 1 ? M.copier_tous : M.copier}</button>`;
       const html = la ? `${phrase}${copier}<button type="button">${l.effacer}</button>` : l.repos || phrase;
       if (l.html !== html || $('[data-copie]', l.ou)) l.ou.innerHTML = l.html = html;
     }
@@ -133,7 +167,7 @@ window.Calque = (() => {
     if (avant) {
       ou.after(avant.ou);
       avant.questions.push(q);
-      avant.effacer = 'Tout effacer';
+      avant.effacer = M.efface;
       return;
     }
     const repos = suite?.innerHTML.trim(), l = { ou: suite ?? el('<p class="suite"></p>'), questions: [q], repos, effacer, html: repos };
@@ -154,7 +188,7 @@ window.Calque = (() => {
 
   /* lit : la réponse telle qu'elle est dans la page. montre : la remet dans la page, donnée ligne par ligne. */
   function question(ou, { nom, lit, montre, suite, effacer = 'Effacer', sous = ou }) {
-    nom ||= 'Sans titre';
+    nom ||= M.sans_titre;
     if (questions.some((q) => q.nom === nom)) console.warn(`Deux questions s'appellent « ${nom} » : donne à l'une un autre data-question.`);
     const q = { ou, nom, montre, note: () => repondre(nom, lit()) };
     ligne(q, sous, suite, effacer);
@@ -191,11 +225,11 @@ window.Calque = (() => {
     const carte = T.matches('.trancher'), O = $('.options', T) ?? T, libre = carte ? $('.champ', T) : null;
     const close = $('.close', T), ouverte = $('.ouverte', T);
     const plusieurs = O.hasAttribute('data-plusieurs'), options = () => $$('.option', O), dit = (o) => mots($('b', o) ?? o);
-    if (carte && !$('.rubrique', T)) $('h2', T)?.before(el(`<p class="rubrique">${T.matches('.fait') ? 'Tranché' : 'À trancher'}</p>`));
+    if (carte && !$('.rubrique', T)) $('h2', T)?.before(el(`<p class="rubrique">${T.matches('.fait') ? M.tranche : M.trancher}</p>`));
     const rouvre = () => {
       if (!close || close.hidden) return;
       T.classList.remove('fait');
-      $('.rubrique', T).textContent = 'À trancher';
+      $('.rubrique', T).textContent = M.trancher;
       close.hidden = true;
       if (ouverte) ouverte.hidden = false;
     };
@@ -209,8 +243,8 @@ window.Calque = (() => {
     const nom = T.dataset.question ?? O.dataset.question ?? mots($('h2', T));
     const q = question(T, {
       nom,
-      effacer: 'Changer d’avis',
-      suite: carte ? $$('.suite', T).find((s) => !s.closest('.close')) ?? (ouverte ?? T).appendChild(el('<p class="suite">Rien ne change avant ta réponse.</p>')) : null,
+      effacer: M.change,
+      suite: carte ? $$('.suite', T).find((s) => !s.closest('.close')) ?? (ouverte ?? T).appendChild(el(`<p class="suite">${M.attend}</p>`)) : null,
       lit: () => [...options().filter(enfonce).map(dit), libre?.value.trim()].filter(Boolean).join('\n'),
       montre: (lignes) => {
         if (lignes.length) rouvre();
@@ -220,7 +254,7 @@ window.Calque = (() => {
       },
     });
     if (libre) {
-      if (!libre.hasAttribute('aria-label')) libre.setAttribute('aria-label', `${nom} À ta façon`);
+      if (!libre.hasAttribute('aria-label')) libre.setAttribute('aria-label', `${nom} ${M.facon}`);
       quandOnEcrit(libre, q.note);
     }
     O.addEventListener('click', (e) => {
@@ -248,7 +282,7 @@ window.Calque = (() => {
     if (liste && $$('.juge', liste).some((x) => x !== J && x.dataset.nom === nom)) console.warn(`Deux choses à juger s'appellent « ${nom} » : une seule réponse vaudrait pour les deux.`);
     const autre = memes(J)[0], disent = (liste ?? autre?.closest('.a-juger'))?.dataset;
     J.innerHTML = Object.keys(signes).map((v) => {
-      const dit = disent?.[v] ?? (v === 'oui' ? 'Ça va' : 'À changer');
+      const dit = disent?.[v] ?? (M[v]);
       return `<button type="button" value="${v}" aria-pressed="false" title="${echappe(dit)}" aria-label="${echappe(`${nom} : ${dit}`)}">${ic(signes[v])}</button>`;
     }).join('');
     J.addEventListener('click', (e) => {
@@ -273,14 +307,14 @@ window.Calque = (() => {
     for (const J of restent) annonce(J);
   });
   function aJuger(L) {
-    const verdicts = [['oui', L.dataset.oui ?? 'Ça va'], ['non', L.dataset.non ?? 'À changer']];
+    const verdicts = [['oui', L.dataset.oui ?? M.oui], ['non', L.dataset.non ?? M.non]];
     const pris = (v) => $$('.juge', L).filter((J) => jugement(J) === v).map((J) => J.dataset.nom);
     const q = question(L, {
       nom: L.dataset.question,
-      effacer: 'Tout effacer',
-      lit: () => verdicts.map(([v, dit]) => [dit, pris(v)]).filter(([, noms]) => noms.length).map(([dit, noms]) => `${dit} : ${noms.join(', ')}`).join('\n'),
+      effacer: M.efface,
+      lit: () => verdicts.map(([v, dit]) => [dit, pris(v)]).filter(([, noms]) => noms.length).map(([dit, noms]) => `${dit}${M.deux_points}${noms.join(', ')}`).join('\n'),
       montre: (lignes) => {
-        const noms = verdicts.map(([v, dit]) => [v, `, ${lignes.find((l) => l.startsWith(`${dit} : `))?.slice(dit.length + 3) ?? ''}, `]);
+        const noms = verdicts.map(([v, dit]) => [v, `, ${lignes.find((l) => l.startsWith(dit + M.deux_points))?.slice(dit.length + M.deux_points.length) ?? ''}, `]);
         for (const J of $$('.juge', L)) {
           const avis = noms.find(([, dits]) => dits.includes(`, ${J.dataset.nom}, `))?.[0] ?? null;
           for (const x of [J, ...memes(J)]) marque(x, avis);
@@ -294,7 +328,7 @@ window.Calque = (() => {
   function curseur(C) {
     const I = $('input', C), unite = C.dataset.unite ?? '', sortie = $('output', C) ?? C.appendChild(document.createElement('output'));
     const [bas, haut] = [+(I.min || 0), +(I.max || 100)], chiffres = (String(I.step).split('.')[1] ?? '').length;
-    const dit = () => (+I.value).toLocaleString('fr-FR', { maximumFractionDigits: chiffres }) + unite;
+    const dit = () => nombre(I.value, chiffres) + unite;
     const montre = () => {
       I.style.setProperty('--v', (I.value - bas) / (haut - bas) * 100);
       sortie.textContent = colle(dit());
@@ -304,10 +338,10 @@ window.Calque = (() => {
     if (!C.dataset.question) return;
     const q = question(C, {
       nom: C.dataset.question,
-      effacer: 'Remettre comme avant',
+      effacer: M.remet,
       lit: () => simple(dit()),
       montre: ([ligne]) => {
-        const v = ligne ? ligne.slice(0, ligne.length - simple(unite ? `0${unite}` : '0').length + 1).replace(/\s/g, '').replace(',', '.') : I.defaultValue;
+        const v = ligne ? relis(ligne.slice(0, ligne.length - simple(unite ? `0${unite}` : '0').length + 1)) : I.defaultValue;
         if (v === I.value) return;
         I.value = v;
         I.dispatchEvent(new Event('input', { bubbles: true }));
@@ -379,16 +413,16 @@ window.Calque = (() => {
   }
   /* <div class="lecteur" data-son="sons/pluie.mp3" data-nom="La pluie"></div> */
   function lecteur(L) {
-    const nom = L.dataset.nom ?? '', suite = nom ? ` : ${nom}` : '';
+    const nom = L.dataset.nom ?? '', suite = nom ? M.deux_points + nom : '';
     L.innerHTML = `<button type="button" class="bouton fort seul">${ic('joue')}</button>${nom ? `<span class="nom">${echappe(nom)}</span>` : ''}`
-      + `<span class="fil"><button type="button" aria-label="${echappe(`Aller à un autre moment${suite}`)}"><i></i></button></span><span class="ou-est"></span>`;
+      + `<span class="fil"><button type="button" aria-label="${echappe(M.moment + suite)}"><i></i></button></span><span class="ou-est"></span>`;
     const [joue, fil] = $$('button', L), ou = $('.ou-est', L);
     let arrete = null;
     const a = son(L.dataset.son, () => {
       if (arrete !== a.paused) {
         arrete = a.paused;
         joue.innerHTML = ic(arrete ? 'joue' : 'pause');
-        joue.setAttribute('aria-label', (arrete ? 'Écouter' : 'Arrêter') + suite);
+        joue.setAttribute('aria-label', (arrete ? M.ecouter : M.arreter) + suite);
       }
       $('i', fil).style.setProperty('--p', a.duration ? a.currentTime / a.duration : 0);
       ou.textContent = a.error ? 'absent' : minutes(a.currentTime || a.duration || 0);
@@ -419,7 +453,7 @@ window.Calque = (() => {
       if (arrete === a.paused) return;
       arrete = a.paused;
       b.innerHTML = ic(arrete ? 'joue' : 'pause');
-      b.setAttribute('aria-label', `${arrete ? 'Écouter' : 'Arrêter'} : ${nom}`);
+      b.setAttribute('aria-label', (arrete ? M.ecouter : M.arreter) + M.deux_points + nom);
     });
     b.onclick = () => bascule(a);
   }
@@ -458,7 +492,7 @@ window.Calque = (() => {
     const D = typeof boite === 'string' ? $(boite) : boite, n = Math.max(...series.map((s) => s.valeurs.length));
     const sommet = max ?? rond(Math.max(...series.flatMap((s) => s.valeurs))), grises = series.filter((s) => !s.ici);
     const couleur = (s) => (s.ici ? 'var(--bleu)' : `var(--serie-${Math.min(3, grises.indexOf(s) + 1)})`);
-    const nombre = (v) => (+v).toLocaleString('fr-FR', { maximumFractionDigits: 1 }), dit = (v) => (v == null ? '–' : nombre(v) + colle(unite));
+    const dit = (v) => (v == null ? '–' : nombre(v) + colle(unite));
     const fin = (s) => s.valeurs.findLastIndex((v) => v != null), auBout = (s) => `${s.nom}, ${dit(s.valeurs[fin(s)])}`;
 
     aLaLargeur(D, (L) => {
@@ -543,19 +577,19 @@ window.Calque = (() => {
 
   /* ---------- voir en grand : on touche une .vignette, les flèches passent à la suivante, Échap referme ---------- */
 
-  const passe = (quoi) => ['avant', 'suivant'].map((s, i) => `<button type="button" class="bouton seul" data-va="${i ? 1 : -1}" aria-label="${quoi} ${i ? 'suivante' : 'précédente'}">${ic(s)}</button>`).join('');
+  const passe = (quoi) => ['avant', 'suivant'].map((s, i) => `<button type="button" class="bouton seul" data-va="${i ? 1 : -1}" aria-label="${M[`${quoi}_${i ? 'apres' : 'avant'}`]}">${ic(s)}</button>`).join('');
   let G = null, vues = [], vue = 0;
   function enGrand(i) {
     vue = (i + vues.length) % vues.length;
     const v = vues[vue], image = $('img', v), b = $('b', v);
     G.innerHTML = `<img src="${echappe(v.dataset.grand || image.getAttribute('src'))}" alt="${echappe(image.alt || mots(b))}"><div class="bas"><p><b>${b?.innerHTML ?? ''}</b> ${$('i', v)?.innerHTML ?? ''}</p>`
-      + `${vues.length > 1 ? passe('Image') : ''}<button type="button" class="bouton seul" data-va="0" aria-label="Fermer l’image">${ic('ferme')}</button></div>`;
+      + `${vues.length > 1 ? passe('image') : ''}<button type="button" class="bouton seul" data-va="0" aria-label="${M.image_ferme}">${ic('ferme')}</button></div>`;
   }
   document.addEventListener('click', (e) => {
     const v = e.target.closest('.vignette');
     if (!v) return;
     if (!G) {
-      G = document.body.appendChild(el('<dialog class="grand" tabindex="-1" aria-label="Image en grand"></dialog>'));
+      G = document.body.appendChild(el(`<dialog class="grand" tabindex="-1" aria-label="${M.image}"></dialog>`));
       G.addEventListener('click', (x) => {
         const va = x.target.closest('[data-va]')?.dataset.va;
         if (x.target === G || va === '0') G.close(); else if (va) { enGrand(vue + +va); G.focus(); }
@@ -577,8 +611,8 @@ window.Calque = (() => {
     F.innerHTML = `<div class="fiche"><div class="vue">${si(f.fond, `<img src="${echappe(f.fond)}" alt="">`)}${si(f.image, `<img${f.pleine ? '' : ' class="lui"'} src="${echappe(f.image)}" alt="${echappe(f.nom)}">`)}</div>`
       + `<div class="mots">${si(f.sur, `<p class="sur">${f.sur}</p>`)}<h2 id="nom-de-la-fiche">${f.nom}</h2>${si(f.dit, `<p class="dit">${f.dit}</p>`)}`
       + `${si(f.faits?.length, `<dl class="faits">${(f.faits ?? []).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`)}`
-      + `<div class="bas"><span>${f.bas ?? ''}</span>${fichier.length > 1 ? passe('Fiche') : ''}</div></div>`
-      + `<button type="button" class="bouton seul fermer" data-va="0" aria-label="Fermer la fiche">${ic('ferme')}</button></div>`;
+      + `<div class="bas"><span>${f.bas ?? ''}</span>${fichier.length > 1 ? passe('fiche') : ''}</div></div>`
+      + `<button type="button" class="bouton seul fermer" data-va="0" aria-label="${M.fiche_ferme}">${ic('ferme')}</button></div>`;
     const nom = simple(mots($('h2', F)));
     if (!$('.juge', F) && $$('.a-juger .juge').some((J) => J.dataset.nom === nom)) {
       $('.bas > span', F).prepend(el(`<span class="juge" data-nom="${echappe(nom)}"></span>`));

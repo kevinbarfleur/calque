@@ -9,7 +9,9 @@ use jiff::Timestamp;
 use std::path::Path;
 
 /// Ce qu'on écrit à la place d'un nom pour sortir un sujet de son dossier.
-const AUCUN: &str = "aucun";
+const AUCUN: &str = "none";
+/// Son nom dans les versions d'avant la 1.3.
+const AUCUN_AVANT: &str = "aucun";
 
 /// Ce qu'il faut ranger, dans les mots de l'agent.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -23,22 +25,22 @@ pub struct ARanger {
 pub(super) fn montrer(biblio: &Bibliotheque, maintenant: Timestamp) -> String {
     let ligne = |sujet: &Sujet| {
         let etat = match sujet.etat() {
-            Etat::AVoir => "à voir",
-            Etat::Note => "avec des notes",
-            Etat::Bon => "c'est bon",
+            Etat::AVoir => "to see",
+            Etat::Note => "with notes",
+            Etat::Bon => "all good",
         };
         let quand = temps::long(sujet.date(), maintenant);
-        format!("- {} ({etat} ; {quand})", sujet.nom)
+        format!("- {} ({etat}; {quand})", sujet.nom)
     };
     let rayons = biblio.rayons();
     let libres: Vec<String> = biblio.sans_rayon().map(ligne).collect();
     let mut parts = vec![format!(
-        "La liste de Calque : {}, {}.",
-        combien(biblio.sujets.len(), "sujet"),
-        combien(rayons.len(), "dossier")
+        "Calque's list: {}, {}.",
+        combien(biblio.sujets.len(), "subject"),
+        combien(rayons.len(), "folder")
     )];
     if !libres.is_empty() {
-        parts.push(format!("Sans dossier\n{}", libres.join("\n")));
+        parts.push(format!("No folder\n{}", libres.join("\n")));
     }
     for rayon in &rayons {
         let sujets: Vec<String> = (rayon.sujets.iter()).map(|sujet| ligne(sujet)).collect();
@@ -47,11 +49,11 @@ pub(super) fn montrer(biblio: &Bibliotheque, maintenant: Timestamp) -> String {
         } else {
             sujets.join("\n")
         };
-        parts.push(format!("« {} »\n{sujets}", rayon.nom));
+        parts.push(format!("“{}”\n{sujets}", rayon.nom));
     }
     if let Some(sujet) = biblio.sujets.first() {
         parts.push(format!(
-            "Pour ranger : Calque.exe --ranger \"{}\" --dossier \"Nom du dossier\"",
+            "To organise: Calque.exe --ranger \"{}\" --dossier \"Folder name\"",
             sujet.nom
         ));
     }
@@ -66,19 +68,19 @@ pub(super) fn ranger(livrables: &Path, voulu: &ARanger) -> Result<String, String
     let dossiers = || enumerer(rayons.iter().map(|rayon| rayon.nom));
     let Some(dossier) = &voulu.dossier else {
         return Err(format!(
-            "Il faut dire où : --dossier <nom>, après les sujets. Il y a déjà {}. « {AUCUN} » sort un \
-             sujet de son dossier.",
+            "Say where: --dossier <name>, after the subjects. There is already {}. “{AUCUN}” takes a \
+                subject out of its folder.",
             dossiers()
         ));
     };
     if voulu.quoi.is_empty() {
         return Err(format!(
-            "Il faut dire quoi : --ranger <sujet> --dossier <nom>. Les sujets : {}.",
+            "Say what: --ranger <subject> --dossier <name>. The subjects: {}.",
             sujets()
         ));
     }
     // Un dossier garde le nom qu'il a déjà.
-    let nom = if cle(dossier) == AUCUN {
+    let nom = if [AUCUN, AUCUN_AVANT].contains(&cle(dossier).as_str()) {
         String::new()
     } else {
         let nom = nom_valable(dossier)?;
@@ -98,8 +100,8 @@ pub(super) fn ranger(livrables: &Path, voulu: &ARanger) -> Result<String, String
             dits.extend(rayon.sujets.iter().map(|sujet| sujet.nom.as_str()));
         } else {
             return Err(format!(
-                "Rien n'a bougé : « {quoi} » n'est ni un sujet ni un dossier. Les sujets : {}. Les \
-                 dossiers : {}.",
+                "Nothing moved: “{quoi}” is neither a subject nor a folder. The subjects: {}. The \
+                    folders: {}.",
                 sujets(),
                 dossiers()
             ));
@@ -117,12 +119,12 @@ pub(super) fn ranger(livrables: &Path, voulu: &ARanger) -> Result<String, String
             rayons.ranger(&seuls, &nom);
         }
     })
-    .map_err(|erreur| format!("Rien n'a bougé : {erreur}"))?;
+    .map_err(|erreur| format!("Nothing moved: {erreur}"))?;
     let dits = enumerer(dits.into_iter());
     Ok(if nom.is_empty() {
-        format!("Sans dossier : {dits}.")
+        format!("No folder: {dits}.")
     } else {
-        format!("Dans le dossier « {nom} » : {dits}.")
+        format!("In the folder “{nom}”: {dits}.")
     })
 }
 
@@ -130,9 +132,9 @@ pub(super) fn ranger(livrables: &Path, voulu: &ARanger) -> Result<String, String
 pub(super) fn ou_est(biblio: &Bibliotheque, sujet: &str) -> String {
     let rayon = biblio.nomme(sujet).and_then(|sujet| biblio.rayon_de(sujet));
     match rayon {
-        Some(nom) => format!(", dans le dossier « {nom} »"),
+        Some(nom) => format!(", in the folder “{nom}”"),
         None if biblio.rayons().is_empty() => String::new(),
-        None => ", tout en haut, sans dossier".to_string(),
+        None => ", at the very top, with no folder".to_string(),
     }
 }
 
@@ -146,7 +148,7 @@ pub(super) fn remplaces(biblio: &Bibliotheque, depot: &Depot) -> String {
     if partis.is_empty() {
         return String::new();
     }
-    format!("\nDans les archives : {}.", enumerer(partis.into_iter()))
+    format!("\nIn the archives: {}.", enumerer(partis.into_iter()))
 }
 
 /// Ce que la personne voit déjà à côté de cette livraison. L'agent ne le sait plus toujours : il le lit
@@ -171,14 +173,14 @@ pub(super) fn voisins(biblio: &Bibliotheque, depot: &Depot) -> Option<String> {
                 .map_or("", |lu| lu.depot.titre.as_str());
             match titre {
                 "" => format!("\n  - {} ({quand})", sujet.nom),
-                titre => format!("\n  - {} ({quand}) : {titre}", sujet.nom),
+                titre => format!("\n  - {} ({quand}): {titre}", sujet.nom),
             }
         })
         .collect();
     (!voisins.is_empty()).then(|| {
         format!(
-            "dans « {} », la personne a aussi ceci. Ce que ton travail rend périmé se nomme dans \
-             « remplace », et part dans les archives :{}",
+            "in “{}”, the person also has this. What your work makes out of date is named in \
+                “remplace”, and goes to the archives:{}",
             rayon.nom,
             voisins.concat()
         )
@@ -187,7 +189,7 @@ pub(super) fn voisins(biblio: &Bibliotheque, depot: &Depot) -> Option<String> {
 
 pub(super) fn combien(nombre: usize, quoi: &str) -> String {
     match nombre {
-        0 => format!("aucun {quoi}"),
+        0 => format!("no {quoi}"),
         1 => format!("1 {quoi}"),
         _ => format!("{nombre} {quoi}s"),
     }
@@ -222,9 +224,9 @@ mod tests {
     fn liste(ici: &Path) -> String {
         montrer(&bibliotheque::lire(ici), Timestamp::now())
             .lines()
-            .take_while(|ligne| !ligne.starts_with("Pour ranger"))
+            .take_while(|ligne| !ligne.starts_with("To organise"))
             .filter(|ligne| !ligne.is_empty())
-            .map(|ligne| ligne.split(" ;").next().unwrap_or(ligne))
+            .map(|ligne| ligne.split(";").next().unwrap_or(ligne))
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -241,29 +243,29 @@ mod tests {
         let dit = ranger(ici, &a_ranger(&["la plage", "Le Port"], "Lieux"));
         assert_eq!(
             dit,
-            Ok("Dans le dossier « Lieux » : « La plage » et « Le port ».".to_string())
+            Ok("In the folder “Lieux”: “La plage” and “Le port”.".to_string())
         );
         // Un dossier entier change de nom, et un dossier garde le sien s'il est écrit autrement.
         ranger(ici, &a_ranger(&["monstre"], "Créatures")).unwrap();
         let dit = ranger(ici, &a_ranger(&["un-vieil-essai"], "archive"));
         assert_eq!(
             dit,
-            Ok("Dans le dossier « Archives » : « Un vieil essai ».".to_string())
+            Ok("In the folder “Archives”: “Un vieil essai”.".to_string())
         );
         let dit = ranger(ici, &a_ranger(&["Le port"], "LIEU")).unwrap();
-        assert!(dit.contains("« Lieux »"), "{dit}");
+        assert!(dit.contains("“Lieux”"), "{dit}");
         ranger(ici, &a_ranger(&["Le port"], "aucun")).unwrap();
         assert_eq!(
             liste(ici),
-            "La liste de Calque : 4 sujets, 3 dossiers.\n\
-             Sans dossier\n\
-             - Le port (à voir\n\
-             « Créatures »\n\
-             - Le crabe (à voir\n\
-             « Lieux »\n\
-             - La plage (à voir\n\
-             « Archives »\n\
-             - Un vieil essai (à voir"
+            "Calque's list: 4 subjects, 3 folders.\n\
+             No folder\n\
+             - Le port (to see\n\
+             “Créatures”\n\
+             - Le crabe (to see\n\
+             “Lieux”\n\
+             - La plage (to see\n\
+             “Archives”\n\
+             - Un vieil essai (to see"
         );
         // Sorti en entier, un dossier disparaît.
         ranger(ici, &a_ranger(&["Archives", "Créatures", "Lieux"], "aucun")).unwrap();
@@ -275,16 +277,16 @@ mod tests {
         let racine = livrables(&[("La plage", "Lieux"), ("Le port", "")]);
         let ici = racine.path();
         for (voulu, dit) in [
-            (a_ranger(&["Le port"], ""), "Il y a déjà « Lieux »."),
+            (a_ranger(&["Le port"], ""), "There is already “Lieux”."),
             (
                 a_ranger(&[], "Lieux"),
-                "Les sujets : « La plage » et « Le port ».",
+                "The subjects: “La plage” and “Le port”.",
             ),
             (
                 a_ranger(&["Le port", "Le crabe"], "Lieux"),
-                "« Le crabe » n'est ni un sujet ni un dossier",
+                "“Le crabe” is neither a subject nor a folder",
             ),
-            (a_ranger(&["Le port"], &"a".repeat(41)), "trop long"),
+            (a_ranger(&["Le port"], &"a".repeat(41)), "too long"),
         ] {
             let erreur = ranger(ici, &voulu).unwrap_err();
             assert!(erreur.contains(dit), "{erreur}");
@@ -314,26 +316,29 @@ mod tests {
         use super::super::Commande::{Deposer, Verifier};
         let dit = livrer("la plage", Verifier).unwrap();
         assert!(
-            dit.contains("dans « Lieux », la personne a aussi ceci"),
+            dit.contains("in “Lieux”, the person also has this"),
             "{dit}"
         );
         assert!(dit.contains("- Le port ("), "{dit}");
         assert!(!dit.contains("- La plage ("), "{dit}");
         assert!(!dit.contains("- Le crabe ("), "{dit}");
         let dit = livrer("Le radeau", Verifier).unwrap_err();
-        assert!(dit.contains("« Le radeau » n'est pas un sujet"), "{dit}");
+        assert!(dit.contains("“Le radeau” is not a subject"), "{dit}");
         let dit = livrer("La baie", Verifier).unwrap_err();
-        assert!(dit.contains("est le sujet de cette livraison"), "{dit}");
+        assert!(dit.contains("is the subject of this delivery"), "{dit}");
         let dit = livrer("la plage", Deposer).unwrap();
-        assert!(dit.contains("Dans les archives : « La plage »."), "{dit}");
+        assert!(dit.contains("In the archives: “La plage”."), "{dit}");
     }
 
     #[test]
     fn un_livrable_dit_ou_il_se_pose() {
         let racine = livrables(&[("La plage", "Lieux"), ("Le port", "")]);
         let biblio = bibliotheque::lire(racine.path());
-        assert_eq!(ou_est(&biblio, "la-plage"), ", dans le dossier « Lieux »");
-        assert_eq!(ou_est(&biblio, "le-port"), ", tout en haut, sans dossier");
+        assert_eq!(ou_est(&biblio, "la-plage"), ", in the folder “Lieux”");
+        assert_eq!(
+            ou_est(&biblio, "le-port"),
+            ", at the very top, with no folder"
+        );
         let sans = livrables(&[("Le port", "")]);
         assert_eq!(ou_est(&bibliotheque::lire(sans.path()), "le-port"), "");
     }

@@ -73,10 +73,10 @@ impl Bouton {
 
     fn nom(self) -> &'static str {
         match self {
-            Self::Reduire => "Réduire",
-            Self::Agrandir => "Agrandir",
-            Self::Retablir => "Rétablir",
-            Self::Fermer => "Fermer",
+            Self::Reduire => "Minimise",
+            Self::Agrandir => "Maximise",
+            Self::Retablir => "Restore",
+            Self::Fermer => "Close",
         }
     }
 

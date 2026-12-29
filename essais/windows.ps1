@@ -45,11 +45,11 @@ $place = [Win]::Place($fenetre)
 $centre = @([int](($place.G + $place.D) / 2 - 40), [int](($place.H + $place.B) / 2))
 [Win]::SetCursorPos($centre[0], $centre[1]) | Out-Null
 Molette 4; Start-Sleep 1; Photo 'zoom'
-Cliquer "Voir l'image entière"; Start-Sleep 1
+Cliquer 'See the whole image'; Start-Sleep 1
 
 # --- Les autres vues, au clavier puis à la souris
 Touches 0x11, 0x33; Start-Sleep 1; Photo 'dessins'
-Cliquer 'Fiche'; Start-Sleep 1; Photo 'fiche'
+Cliquer 'Text'; Start-Sleep 1; Photo 'fiche'
 
 # --- Une page, un film, une musique : le moteur de pages de Windows, dans la fenêtre
 $cle = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
@@ -64,7 +64,7 @@ if ($page) {
     Verifier 'la page tient dans la fenêtre' (DansLaFenetre $page)
     $jaune = Cube
     Verifier 'la page dessine en 3D' ([bool]$jaune) ("{0:0} % du jaune de la 3D" -f $jaune)
-    Cliquer 'Photo de la vue'; Start-Sleep 1; Photo 'photo-de-la-page'
+    Cliquer 'Photo of the view'; Start-Sleep 1; Photo 'photo-de-la-page'
     Verifier 'la note de la page a sa photo' (Photos-Jointes 'chanson' 'page' 1)
     # Le programme du moteur qui dessine s'arrête parfois ; Windows en relance un autre, la page reste.
     $avant = Moteur-De-Pages 'gpu-process'
@@ -74,8 +74,8 @@ if ($page) {
     Verifier 'la page reste quand son dessin repart de zéro' ($avant -and $neuf -and (Cube)); Photo 'page-redessinee'
     # Celui qui tient la page peut s'arrêter aussi : là, Calque le dit et propose de recommencer.
     Moteur-De-Pages 'renderer' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    Verifier "une page qui s'arrête le dit" ([bool](Trouver 'Réessayer') -and -not (Page)); Photo 'page-arretee'
-    Cliquer 'Réessayer'
+    Verifier "une page qui s'arrête le dit" ([bool](Trouver 'Try again') -and -not (Page)); Photo 'page-arretee'
+    Cliquer 'Try again'
     Verifier 'Réessayer la ramène' ([bool](Cube 20)); Photo 'page-revenue'
     $page = Page
     # Un raccourci de Calque marche aussi quand la page a le clavier.
@@ -96,18 +96,18 @@ if ($page) {
     $ou = (La-Note 'chanson' 'film').ou_des_photos.'photo-1.png'
     Verifier "la photo d'un film dit à quel moment" ($ou.secondes -gt 0) "à $($ou.secondes) s"
     # La barre d'espace lance la musique. « Noter le moment » l'écrit dans la note, qui attend la suite.
-    Cliquer 'Musique'; Start-Sleep 3
+    Cliquer 'Music'; Start-Sleep 3
     Verifier 'la musique se montre dans Calque' ([bool](Page))
     $p = [Win]::Place((Page))
     Cliquer-A ($p.G + 40) ($p.H + 40); Touches 0x20; Start-Sleep 2
-    Cliquer 'Noter le moment'; Taper 'un peu fort.'; Start-Sleep 1; Photo 'musique'
+    Cliquer 'Note the moment'; Taper 'un peu fort.'; Start-Sleep 1; Photo 'musique'
     $note = La-Note 'chanson' 'musique'
-    Verifier 'la note dit à quel moment du morceau' ($note.texte -match '^À 0 min 0[1-3] : un peu fort\.$') $note.texte
+    Verifier 'la note dit à quel moment du morceau' ($note.texte -match '^At 0 min 0[1-3]: un peu fort\.$') $note.texte
     # Une image copiée ailleurs, comme une capture d'écran.
     [System.Windows.Forms.Clipboard]::SetImage((New-Object System.Drawing.Bitmap 320, 200))
-    Cliquer 'Coller une image'
+    Cliquer 'Paste an image'
     Verifier 'une image collée rejoint la note' (Photos-Jointes 'chanson' 'musique' 1)
-    Cliquer "C'est bon"; Start-Sleep 1; Photo 'c-est-bon'
+    Cliquer 'All good'; Start-Sleep 1; Photo 'c-est-bon'
     $note = La-Note 'chanson' 'musique'
     Verifier "« C'est bon » s'ajoute à la note" ($note.avis -eq 'bon' -and $note.texte -match 'un peu fort' -and $note.photos.Count -eq 1)
 }
@@ -115,13 +115,13 @@ if ($page) {
 # --- La liste : la personne fait un dossier, y glisse un sujet, en archive un autre
 function Rangement { $fichier = "$livrables\dossiers.json"; if (Test-Path $fichier) { Get-Content $fichier -Raw -Encoding UTF8 | ConvertFrom-Json } }
 function Dedans($nom) { (Rangement).dossiers | Where-Object nom -eq $nom | ForEach-Object { $_.sujets } }
-Cliquer 'Nouveau dossier'; Taper 'Lieux'; Start-Sleep 1; Photo 'nouveau-dossier'; Taper '{ENTER}'
+Cliquer 'New folder'; Taper 'Lieux'; Start-Sleep 1; Photo 'nouveau-dossier'; Taper '{ENTER}'
 Verifier 'un dossier se crée' ([bool](Trouver 'Lieux') -and (Rangement).dossiers.nom -eq 'Lieux')
 $prise = Trouver 'La cabane' 'ListItem'; $but = Trouver 'Lieux'
 Glisser $prise.X $prise.Y $but.X $but.Y; Photo 'range'
 Verifier "un sujet s'y glisse à la souris" ([bool](Attendre { (Dedans 'Lieux') -contains 'cabane' } 3))
 Clic-Droit 'La chanson' 'ListItem'; Photo 'menu'
-Cliquer 'Archiver'
+Cliquer 'Archive'
 Verifier "un autre s'archive par son menu" ([bool](Attendre { (Rangement).archives.chanson } 3) -and (Trouver 'Archives'))
 # Le menu se suit aussi aux flèches. Sa première ligne renomme.
 Clic-Droit 'Lieux' 'ListItem'; Taper '{DOWN}'; Start-Sleep 1; Photo 'menu-au-clavier'; Taper '{ENTER}'; Start-Sleep 1; Taper 'Les lieux{ENTER}'
@@ -130,17 +130,17 @@ Verifier 'un dossier se renomme au clavier, depuis son menu' ([bool](Attendre { 
 $dit = & $Programme --livrables $livrables --ranger 'La chanson' --dossier 'Musiques' | Out-String
 Verifier 'un agent range par une commande' ([bool](Trouver 'Musiques') -and (Dedans 'Musiques') -contains 'chanson') $dit.Trim()
 $dit = & $Programme --livrables $livrables --rangement | Out-String
-Verifier 'et lit la liste comme la personne la voit' ($dit -match '(?s)« Les lieux »\s+- La cabane .*« Musiques »\s+- La chanson ') "`n$dit"
+Verifier 'et lit la liste comme la personne la voit' ($dit -match '(?s)“Les lieux”\s+- La cabane .*“Musiques”\s+- La chanson ') "`n$dit"
 Start-Sleep 1; Photo 'liste-rangee'; Noms 'noms-liste.txt'
 Cliquer 'La cabane' 'ListItem'; Start-Sleep 1
 Verifier 'la page se cache quand on la quitte' (-not (Page))
 
 # --- Le niveau, depuis un lieu de la carte
 Qui-Travaille 'avant le niveau'
-Cliquer 'Carte'
+Cliquer 'Map'
 Cliquer 'Le coffre'; Start-Sleep 1; Photo 'lieu'
 $debut = Get-Date
-Cliquer 'Y aller'
+Cliquer 'Go there'
 $jeu = Le-Jeu 'Cabane.exe' 15
 Verifier 'le niveau se lance' ([bool]$jeu) $(if ($jeu) { $jeu.CommandLine })
 if ($jeu) {
@@ -157,22 +157,22 @@ if ($jeu) {
     Verifier 'le niveau est né à sa place, sans sauter' ($jeu.CommandLine -like "*$voulu*") $voulu
     # La carte montre où l'on est, et change d'étage toute seule.
     function PresDe($lieu) {
-        $ici = Trouver 'Tu es ici'; $la = Trouver $lieu
+        $ici = Trouver 'You are here'; $la = Trouver $lieu
         if (-not $ici -or -not $la) { return "marque : $([bool]$ici), lieu : $([bool]$la)" }
         [int][Math]::Sqrt([Math]::Pow($ici.X - $la.X, 2) + [Math]::Pow($ici.Y - $la.Y, 2))
     }
-    Cliquer 'Carte' 'RadioButton'; Start-Sleep 1; Photo 'carte-avec-le-joueur'; Noms 'noms-carte.txt'
+    Cliquer 'Map' 'RadioButton'; Start-Sleep 1; Photo 'carte-avec-le-joueur'; Noms 'noms-carte.txt'
     Verifier 'la carte cache le niveau' (-not [Win]::IsWindowVisible($vue))
     $ecart = PresDe 'Le coffre'
     Verifier 'le joueur est arrivé au coffre' ($ecart -is [int] -and $ecart -le 30) "à $ecart pixels"
     Cliquer "Sur l'estrade"; Start-Sleep 1
     Cliquer "Le bout de l'estrade"; Start-Sleep 1; Photo 'lieu-en-haut'
-    Cliquer 'Y aller'; Start-Sleep 3; Photo 'niveau-en-haut'
+    Cliquer 'Go there'; Start-Sleep 3; Photo 'niveau-en-haut'
     Verifier 'y aller remontre le même niveau' ([Win]::IsWindowVisible($vue))
-    Cliquer 'Carte' 'RadioButton'; Start-Sleep 1; Photo 'carte-en-haut'
+    Cliquer 'Map' 'RadioButton'; Start-Sleep 1; Photo 'carte-en-haut'
     $ecart = PresDe "Le bout de l'estrade"
     Verifier "la carte s'ouvre à l'étage du joueur" ($ecart -is [int] -and $ecart -le 30) "à $ecart pixels"
-    Cliquer 'Jouer' 'RadioButton'; Start-Sleep 1; Photo 'retour-au-niveau'
+    Cliquer 'Play' 'RadioButton'; Start-Sleep 1; Photo 'retour-au-niveau'
     Verifier 'revenir remontre le niveau' ([Win]::IsWindowVisible($vue))
     # Le clavier va au niveau quand on clique dedans, et revient avec Maj + Échap.
     Cliquer-A ([int](($n.G + $n.D) / 2)) ([int](($n.H + $n.B) / 2))
@@ -191,7 +191,7 @@ if ($jeu) {
     Verifier 'Ctrl + Tab reste aux autres programmes quand on ne joue pas' $prise
     Cliquer-A ([int](($n.G + $n.D) / 2)) ([int](($n.H + $n.B) / 2))
     Touches 0x11, 0x09
-    Verifier 'Ctrl + Tab passe du niveau à la carte' ((Attendre { -not [Win]::IsWindowVisible($vue) } 3) -and [Win]::GetForegroundWindow() -eq $fenetre -and (Trouver 'Tu es ici'))
+    Verifier 'Ctrl + Tab passe du niveau à la carte' ((Attendre { -not [Win]::IsWindowVisible($vue) } 3) -and [Win]::GetForegroundWindow() -eq $fenetre -and (Trouver 'You are here'))
     Photo 'bascule-carte'
     Touches 0x11, 0x09
     $la = Attendre { [Win]::IsWindowVisible($vue) -and [Win]::GetForegroundWindow() -eq $vue } 3
@@ -212,11 +212,11 @@ if ($jeu) {
     $n3 = [Win]::Place($vue)
     Verifier 'le niveau grandit avec la fenêtre' (($n3.D - $n3.G) -gt ($n2.D - $n2.G) -and (DansLaFenetre $vue)) "de $($n2.D - $n2.G) à $($n3.D - $n3.G) pixels de large"
     [Win]::ShowWindow($fenetre, 9) | Out-Null; Start-Sleep 1
-    Cliquer 'Photo de la vue'; Start-Sleep 1; Photo 'photo-jointe'
+    Cliquer 'Photo of the view'; Start-Sleep 1; Photo 'photo-jointe'
 }
 
 # --- La note du niveau
-Cliquer 'Ta note' 'Edit'
+Cliquer 'Your note' 'Edit'
 Taper 'Les colonnes sont trop hautes.'; Start-Sleep 1; Photo 'note'
 $note = La-Note 'cabane' 'jouer'
 Verifier 'la note est enregistrée pendant qu''on écrit' ($note.texte -eq 'Les colonnes sont trop hautes.')
@@ -245,7 +245,7 @@ if ($jeu) {
         LaisserLaPlace $neuf; $script:jeu = $neuf
         [bool](Sa-Fenetre $neuf) -and [bool](Attendre { -not (Get-Process -Id $quitte -ErrorAction SilentlyContinue) } 20)
     }
-    Cliquer 'Jouer' 'RadioButton'
+    Cliquer 'Play' 'RadioButton'
     Dire "pour information : Direct3D 12 s'ouvre à la place du premier : $(Changer 'Avec Direct3D 12')"
     Start-Sleep 6; Photo 'direct3d'
     Qui-Travaille 'avec Direct3D 12'
@@ -273,12 +273,12 @@ if ($jeu) {
 }
 
 # --- L'arrêt : le niveau ne survit pas à Calque, la phrase qu'on tapait, si
-Cliquer 'Jouer' 'RadioButton'
-Cliquer 'Ta note' 'Edit'
+Cliquer 'Play' 'RadioButton'
+Cliquer 'Your note' 'Edit'
 Taper '^{END}{ENTER}Il manque une porte.'
 if ($jeu) {
     # Par le bouton, comme une personne : Windows lui donne les lettres, puis le clic, dans cet ordre.
-    Cliquer 'Fermer'
+    Cliquer 'Close'
     Verifier 'Calque se ferme' ($calque.WaitForExit(8000))
     Start-Sleep 1
     Verifier 'le niveau se ferme avec lui' (-not (Get-Process -Id $jeu.ProcessId -ErrorAction SilentlyContinue))
@@ -300,15 +300,15 @@ Verifier "une page s'entend, puis se tait quand on la quitte" ($montree -eq "s'e
 # Le même programme avec un octet de plus : Windows l'ouvre pareil, et ce n'est plus le même fichier.
 $arrivee = Join-Path $Sortie 'Calque.exe'
 Copy-Item $Programme $arrivee; $flux = [IO.File]::Open($arrivee, 'Append'); $flux.WriteByte(0); $flux.Close()
-Verifier 'la nouvelle version se voit' ([bool](Trouver 'Nouvelle version' '' 10)); Photo 'nouvelle-version'
-Cliquer 'Nouvelle version'
+Verifier 'la nouvelle version se voit' ([bool](Trouver 'New version' '' 10)); Photo 'nouvelle-version'
+Cliquer 'New version'
 Verifier "l'ancienne se ferme" ($calque.WaitForExit(15000))
 $releve = Attendre { Get-Process | Where-Object { $_.Path -eq $Programme } | Select-Object -First 1 } 10
 $fenetre = if ($releve) { Attendre { LaFenetre $releve.Id } 20 }
 Verifier 'la nouvelle prend sa place' ([bool]$fenetre -and (Get-Item $Programme).Length -eq (Get-Item $arrivee).Length)
 Verifier "l'ancienne s'efface" ([bool](Attendre { -not (Test-Path (Join-Path (Split-Path $Programme) 'Calque-avant.exe')) } 10))
 Start-Sleep 5; Photo 'releve'
-Verifier 'il ne reste rien à remplacer' (-not (Trouver 'Nouvelle version' '' 1))
+Verifier 'il ne reste rien à remplacer' (-not (Trouver 'New version' '' 1))
 if ($releve) { $calque = $releve; $calque.CloseMainWindow() | Out-Null; $calque.WaitForExit(8000) | Out-Null }
 if (-not $calque.HasExited) { $calque.Kill() }
 Verifier 'Calque retient sa fenêtre' (Test-Path "$env:CALQUE_PROFIL\reglages.json")

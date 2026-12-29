@@ -74,7 +74,7 @@ const SIGNES: &[(&[&str], IconName, Teinte)] = &[
     (
         &[
             "lieu", "niveau", "level", "carte", "map", "monde", "world", "zone", "region", "biome",
-            "endroit", "scene", "environ", "arene", "arena",
+            "endroit", "place", "scene", "environ", "arene", "arena",
         ],
         IconName::Map,
         Vert,
@@ -436,9 +436,9 @@ mod tests {
             ("Archives", IconName::Archive),
             ("Lieux", IconName::Map),
             ("Les niveaux", IconName::Map),
-            ("Créatures", IconName::Ghost),
+            ("Creatures", IconName::Ghost),
             ("Boss du port", IconName::Skull),
-            ("Personnages", IconName::Users),
+            ("Characters", IconName::Users),
             ("Héros", IconName::Users),
             ("Équipements", IconName::Backpack),
             ("Équipe", IconName::Users),

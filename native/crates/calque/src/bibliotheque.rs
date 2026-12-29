@@ -20,6 +20,7 @@ use crate::depot::{self, Depot, Element, Genre};
 use crate::paquet;
 use crate::rayons::{self, Rayons};
 use crate::retours::{self, Avis, Retour};
+use crate::sortes;
 use crate::temps;
 use jiff::Timestamp;
 use std::collections::{BTreeMap, HashMap};
@@ -65,9 +66,9 @@ impl Etat {
 
     pub fn titre(self) -> &'static str {
         match self {
-            Self::AVoir => "À voir",
-            Self::Note => "Avec tes notes",
-            Self::Bon => "C'est bon",
+            Self::AVoir => "To see",
+            Self::Note => "With your notes",
+            Self::Bon => "All good",
         }
     }
 }
@@ -101,6 +102,8 @@ pub struct Sujet {
     pub depots: Vec<DepotLu>,
     /// Du plus récent au plus ancien.
     pub retours: Vec<Retour>,
+    /// La page qu'il montre pose une question.
+    pub demande: bool,
 }
 
 impl Sujet {
@@ -262,7 +265,7 @@ pub fn lire(racine: &Path) -> Bibliotheque {
     if let Ok(texte) = std::fs::read_to_string(racine.join(FILS)) {
         match serde_json::from_str(texte.trim_start_matches('\u{feff}')) {
             Ok(fils) => biblio.fils = fils,
-            Err(erreur) => biblio.problemes.push(format!("{FILS} : {erreur}")),
+            Err(erreur) => biblio.problemes.push(format!("{FILS}: {erreur}")),
         }
     }
     match Rayons::lire(racine) {
@@ -291,7 +294,7 @@ fn lire_sujet(dossier: &Path, problemes: &mut Vec<String>) -> Option<Sujet> {
         };
         match lire_depot(&dossier, &fichier, &texte) {
             Ok(depot) => depots.push(depot),
-            Err(erreur) => problemes.push(format!("{cle}/{} : {erreur}", nom_de(&dossier))),
+            Err(erreur) => problemes.push(format!("{cle}/{}: {erreur}", nom_de(&dossier))),
         }
     }
     depots.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.cle.cmp(&a.cle)));
@@ -301,18 +304,29 @@ fn lire_sujet(dossier: &Path, problemes: &mut Vec<String>) -> Option<Sujet> {
         .filter_map(|dossier| match retours::lire(dossier) {
             Ok(retour) => retour,
             Err(erreur) => {
-                problemes.push(format!("{cle}/{RETOURS}/{} : {erreur}", nom_de(dossier)));
+                problemes.push(format!("{cle}/{RETOURS}/{}: {erreur}", nom_de(dossier)));
                 None
             }
         })
         .collect();
     retours.sort_by(|a, b| b.cle.cmp(&a.cle));
+    let page = (depots.iter()).find_map(|lu| {
+        Some((
+            lu,
+            lu.depot.vues.iter().find(|vue| vue.genre == Genre::Page)?,
+        ))
+    });
+    let demande = page.is_some_and(|(lu, vue)| {
+        let pages = vue.elements.iter().filter_map(|page| page.fichier.clone());
+        sortes::demandent(&lu.dossier, pages)
+    });
     Some(Sujet {
         cle,
         nom,
         dossier: dossier.to_path_buf(),
         depots,
         retours,
+        demande,
     })
 }
 
@@ -328,9 +342,9 @@ fn lire_depot(dossier: &Path, fichier: &Path, texte: &str) -> Result<DepotLu, St
         for element in &vue.elements {
             for fichier in [&element.fichier, &element.affiche].into_iter().flatten() {
                 if !reste_dans_le_depot(fichier) {
-                    problemes.push(format!("« {fichier} » sort du dossier du dépôt"));
+                    problemes.push(format!("“{fichier}” leads outside the delivery folder"));
                 } else if arrive && !dossier.join(fichier).is_file() {
-                    problemes.push(format!("il manque « {fichier} »"));
+                    problemes.push(format!("“{fichier}” is missing"));
                 }
             }
         }
@@ -637,8 +651,8 @@ mod tests {
         assert_eq!(
             biblio.sujets[0].depots[0].problemes,
             [
-                "« ../secret.md » sort du dossier du dépôt",
-                "il manque « sang.mp4 »"
+                "“../secret.md” leads outside the delivery folder",
+                "“sang.mp4” is missing"
             ]
         );
     }
@@ -656,7 +670,7 @@ mod tests {
         let problemes = || lire(dossier.path()).sujets[0].depots[0].problemes.clone();
         assert_eq!(problemes(), Vec::<String>::new());
         std::fs::write(depot.join(".deplie"), "").unwrap();
-        assert_eq!(problemes(), ["il manque « sang.mp4 »"]);
+        assert_eq!(problemes(), ["“sang.mp4” is missing"]);
     }
 
     #[test]

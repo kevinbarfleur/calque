@@ -55,7 +55,7 @@ impl Jeu {
         sur_touche: impl Fn(Hotkey) + Send + 'static,
     ) -> Result<Self, String> {
         let lien = Lien::ouvrir()
-            .inspect_err(|erreur| log::warn!("pas de lien avec le niveau : {erreur}"))
+            .inspect_err(|erreur| log::warn!("no link with the level: {erreur}"))
             .ok();
         let lancement = Launch {
             program: programme,
@@ -68,7 +68,7 @@ impl Jeu {
         };
         let session = Session::start(&lancement, fenetre).map_err(|erreur| erreur.to_string())?;
         log::info!(
-            "niveau lancé : {} ({}, dépôt {})",
+            "level started: {} ({}, delivery {})",
             lancement.program.display(),
             cible.sujet,
             cible.depot
@@ -99,7 +99,7 @@ impl Jeu {
             || cadence.map(|c| c.frames) != self.cadence.map(|c| c.frames)
             || clavier != self.clavier;
         if etat != self.etat {
-            log::info!("niveau : {etat:?}");
+            log::info!("level: {etat:?}");
         }
         self.etat = etat;
         self.cadence = cadence;

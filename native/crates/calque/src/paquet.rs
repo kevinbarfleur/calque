@@ -44,9 +44,9 @@ fn morceau(depot: &Path, rang: u32) -> PathBuf {
 pub fn deplier(depot: &Path, paquet: &Paquet, fait: &AtomicU64) -> Result<(), String> {
     ouvrir_et_ranger(depot, paquet, fait).map_err(|erreur| match erreur.kind() {
         std::io::ErrorKind::StorageFull => {
-            "Il n'y a plus assez de place sur le disque pour ranger ce livrable.".to_string()
+            "There is not enough room left on the disk to unpack this deliverable.".to_string()
         }
-        _ => format!("Ce livrable est arrivé abîmé, il faut le renvoyer. ({erreur})"),
+        _ => format!("This deliverable arrived damaged, it has to be sent again. ({erreur})"),
     })?;
     std::fs::write(depot.join(DEPLIE), "").map_err(|erreur| erreur.to_string())?;
     for rang in 1..=paquet.morceaux {
@@ -115,7 +115,7 @@ impl Morceaux {
         }
         if total != paquet.octets {
             return Err(std::io::Error::other(format!(
-                "{total} octets sur {}",
+                "{total} bytes out of {}",
                 paquet.octets
             )));
         }
@@ -231,7 +231,7 @@ mod tests {
         octets[2] ^= 1;
         std::fs::write(morceau(depot, 2), octets).unwrap();
         let erreur = deplier(depot, &paquet, &AtomicU64::new(0)).unwrap_err();
-        assert!(erreur.contains("abîmé"), "{erreur}");
+        assert!(erreur.contains("damaged"), "{erreur}");
         assert_eq!(etat(depot, &paquet), Etat::ADeplier);
         assert!(morceau(depot, 1).exists(), "les morceaux restent");
     }

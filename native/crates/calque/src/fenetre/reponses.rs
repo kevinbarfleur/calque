@@ -160,7 +160,7 @@ impl Fenetre {
                     let retirer = IconButton::new(
                         format!("reponse.{rang}.retirer"),
                         IconName::X,
-                        format!("Retirer ta réponse : {}", dite.question),
+                        format!("Remove your answer: {}", dite.question),
                     )
                     .size(ControlSize::Small)
                     .on_click(
@@ -210,7 +210,7 @@ pub(super) fn une_reponse(dite: &Reponse, cx: &Context<Fenetre>) -> AnyElement {
             ),
         )
         .when(reste > 0, |bloc| {
-            bloc.child(discret().child(format!("et {reste} autres")))
+            bloc.child(discret().child(format!("and {reste} more")))
         })
         .into_any_element()
 }

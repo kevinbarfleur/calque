@@ -1,34 +1,32 @@
 extends Node
-## Le lien entre un jeu et Calque, l'application où l'on essaie ce que les agents livrent.
+## The link between a game and Calque, the application where a person tries what agents deliver.
 ##
-## Calque lance le jeu avec « -- --calque <port> ». Ce script s'y connecte. Quand Calque montre autre
-## chose, ou que sa fenêtre est réduite, le jeu se tait et ne dessine plus. Lancé sans Calque, il ne fait
-## rien.
+## Calque starts the game with “-- --calque <port>”, and this script connects to it. When Calque shows
+## something else, or when its window is minimised, the game goes silent and stops drawing. Started
+## without Calque, this script does nothing.
 ##
-## Pour s'en servir, l'ajouter aux chargements automatiques du projet, sous le nom « Calque ». Ensuite,
-## selon le jeu :
+## To use it, add it to the project's autoloads, under the name “Calque”. Then, depending on the game:
 ##
-## - On s'y promène, en 3D ou en 2D : rien à écrire. Calque montre le joueur sur la carte. Quand on
-##   choisit un endroit de la carte, le script y emmène le joueur.
-## - Il n'y a pas de joueur à suivre (un auto-battler, des cartes, un menu) : dire où on en est, chaque
-##   fois que ça change, avec « Calque.dire("combat 2, graine 42, vague 3") ». La note laissée dans Calque
-##   répète ces mots : de quoi retrouver ce qui était à l'écran. Un jeu où l'on se promène peut le faire
-##   aussi.
+## - The player walks around, in 3D or in 2D: nothing to write. Calque shows the player on the map, and
+##   when a place is chosen on the map, the script takes the player there.
+## - There is no player to follow (an auto-battler, cards, a menu): say where the game is, each time it
+##   changes, with “Calque.dire("fight 2, seed 42, wave 3")”. The note left in Calque repeats these words:
+##   enough to find again what was on screen. A game where one walks around can do it too.
 ##
-## Le joueur est trouvé tout seul : c'est le CharacterBody3D ou le CharacterBody2D qui porte la caméra, ses
-## pieds à l'origine. Pour désigner un autre nœud : « Calque.suivre(noeud) ». S'il a une méthode
-## « poser », elle sert à le déplacer : « poser(pieds: Vector3, vers: Vector3) » en 3D, pour qu'il arrive
-## face à la chose demandée, ou là où la vue porte le plus loin ; « poser(ou: Vector2) » en 2D.
+## The player is found on its own: the CharacterBody3D or CharacterBody2D that carries the camera, with
+## its origin at its feet. To name another node: “Calque.suivre(node)”. If it has a “poser” method, that
+## is what moves it: “poser(feet: Vector3, towards: Vector3)” in 3D, so that it arrives facing the thing
+## asked for, or where the view goes furthest; “poser(where: Vector2)” in 2D.
 ##
-## Un niveau peut n'être qu'un morceau de la carte : vers un endroit sans sol, le joueur ne part pas, et
-## le niveau l'écrit à l'écran.
+## A level can be only a piece of the map: towards a place without ground, the player does not leave, and
+## the level says so on screen.
 ##
-## En 3D, les positions sont en mètres, dans les axes du niveau : x vers l'est, y vers le haut, z vers le
-## sud. Un cap se lit comme sur une boussole : 0 au nord (-z), 90 à l'est. En 2D, ce sont les x et y du jeu.
+## In 3D, positions are in metres, along the axes of the level: x to the east, y up, z to the south. A
+## heading reads as on a compass: 0 is north (-z), 90 is east. In 2D, they are the x and y of the game.
 
-## Le joueur vient d'être emmené quelque part par Calque : un Vector3, ou un Vector2 en 2D.
+## Calque has just taken the player somewhere: a Vector3, or a Vector2 in 2D.
 signal emmene(ou)
-## On voit le jeu dans Calque, ou on ne le voit plus : l'occasion de se mettre en pause.
+## The game shows in Calque, or no longer does: a chance to pause.
 signal montre(oui: bool)
 
 const RYTHME := 0.1
@@ -59,12 +57,12 @@ func _ready() -> void:
 		_finir()
 
 
-## Dit où on en est, dans les mots du jeu.
+## Says where the game is, in its own words.
 func dire(mots: String) -> void:
 	_mots = mots
 
 
-## Désigne le joueur, un Node3D ou un Node2D, quand il ne porte pas la caméra.
+## Names the player, a Node3D or a Node2D, when it does not carry the camera.
 func suivre(noeud: Node) -> void:
 	_designe = noeud
 
@@ -190,7 +188,7 @@ func _emmener(joueur: Node3D, ou: Vector3) -> void:
 		# Le niveau a des sols, puisqu'il y en a un sous le joueur, même loin : là-bas, il tomberait.
 		var ici := joueur.global_position
 		if _obstacle(joueur, ici + Vector3.UP, ici + Vector3.DOWN * 500.0).is_finite():
-			_ecrire("Cet endroit n'est pas encore bâti dans ce niveau.")
+			_ecrire("This place is not built yet in this level.")
 			return
 		pieds = ou
 	var vers := ou + Vector3.UP * 0.9
@@ -211,7 +209,7 @@ func _emmener(joueur: Node3D, ou: Vector3) -> void:
 func _emmener_2d(joueur: Node2D, ou: Vector2) -> void:
 	var la := _place_libre_2d(joueur, ou)
 	if not la.is_finite():
-		_ecrire("Il n'y a pas de place libre à cet endroit.")
+		_ecrire("There is no free space at this place.")
 		return
 	if joueur.has_method("poser"):
 		joueur.call("poser", la)

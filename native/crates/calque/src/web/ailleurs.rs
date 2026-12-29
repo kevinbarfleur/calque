@@ -21,6 +21,6 @@ impl Moteur {
     }
 
     pub fn etat(&self) -> Etat {
-        Etat::Absent("les pages ne se montrent dans Calque que sous Windows".to_string())
+        Etat::Absent("pages only show in Calque on Windows".to_string())
     }
 }

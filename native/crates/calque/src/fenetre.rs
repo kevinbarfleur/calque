@@ -279,7 +279,7 @@ pub fn ouvrir(demandes: Demandes, cx: &mut App) {
         let (fenetre, _) = match ouverte.await {
             Ok(ouverte) => ouverte,
             Err(erreur) => {
-                log::error!("la fenêtre ne s'est pas ouverte : {erreur:#}");
+                log::error!("the window did not open: {erreur:#}");
                 cx.update(|cx| cx.quit());
                 return;
             }
@@ -347,7 +347,7 @@ impl Fenetre {
         let champ = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(4, 14)
-                .placeholder("Ce qui va, ce qui ne va pas…")
+                .placeholder("What works, what doesn't…")
         });
         let nom_du_rayon = cx.new(|cx| InputState::new(window, cx));
         cx.subscribe_in(&nom_du_rayon, window, |this, _, evenement, window, cx| {
@@ -449,7 +449,7 @@ impl Fenetre {
             accueil: Accueil::default(),
             ages_comptes: Instant::now(),
         };
-        log::info!("livrables : {}", this.racine.display());
+        log::info!("deliverables: {}", this.racine.display());
         this.relire(window, cx);
         this
     }
@@ -522,7 +522,7 @@ impl Fenetre {
         let existe = (biblio.sujet(&demande.sujet))
             .is_some_and(|sujet| (sujet.vues(None).iter()).any(|vue| vue.genre == demande.vue));
         if !existe {
-            log::warn!("un agent demande une vue qui n'existe pas : {demande:?}");
+            log::warn!("an agent asks for a view that does not exist: {demande:?}");
             return;
         }
         let deja_la = self.montre(&biblio).is_some_and(|montre| {
@@ -565,9 +565,9 @@ impl Fenetre {
         match programme.passer_la_releve(nouvelle) {
             Ok(()) => cx.quit(),
             Err(erreur) => {
-                log::error!("la nouvelle version ne s'ouvre pas : {erreur}");
+                log::error!("the new version does not open: {erreur}");
                 self.message = Some(Message::rate(format!(
-                    "La nouvelle version ne s'ouvre pas : {erreur}"
+                    "The new version does not open: {erreur}"
                 )));
                 cx.notify();
             }
@@ -589,7 +589,7 @@ impl Fenetre {
         }
         if biblio.problemes != self.biblio.problemes {
             for probleme in &biblio.problemes {
-                log::warn!("livrables : {probleme}");
+                log::warn!("deliverables: {probleme}");
             }
         }
         let connue = self.empreinte;
@@ -732,11 +732,11 @@ impl Fenetre {
                 let _ = this.update(cx, |this, cx| {
                     match resultat {
                         Ok(()) => {
-                            log::info!("déplié : {}", dossier.display());
+                            log::info!("unpacked: {}", dossier.display());
                             this.depliages.remove(&dossier);
                         }
                         Err(erreur) => {
-                            log::error!("{} : {erreur}", dossier.display());
+                            log::error!("{}: {erreur}", dossier.display());
                             this.depliages
                                 .insert(dossier, Depliage::Rate(erreur.into()));
                         }
@@ -999,7 +999,7 @@ impl Fenetre {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Choisir le dossier des livrables".into()),
+            prompt: Some("Choose the deliverables folder".into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(chemins))) = reponse.await else {
@@ -1009,7 +1009,7 @@ impl Fenetre {
                 return;
             };
             let _ = this.update(cx, |this, cx| {
-                log::info!("livrables : {}", chemin.display());
+                log::info!("deliverables: {}", chemin.display());
                 this.ecrire_les_notes();
                 reglages::changer(cx, |reglages| reglages.livrables = Some(chemin.clone()));
                 this.racine = chemin;
@@ -1103,7 +1103,7 @@ impl Fenetre {
         let element = &vue.elements[montre.rang];
         let raccourcis = self.raccourcis.clone();
         let lance = systeme::trouver_programme(&vue.depot.dossier, &element.programme)
-            .ok_or_else(|| "Le programme de ce jeu n'est pas sur cet ordinateur.".to_string())
+            .ok_or_else(|| "This game's program is not on this computer.".to_string())
             .and_then(|programme| {
                 let (fenetre, zone) = systeme::poignee(window)
                     .zip(systeme::sur_ecran(
@@ -1144,11 +1144,9 @@ impl Fenetre {
                 self.surveiller_le_jeu(window, cx);
             }
             Err(erreur) => {
-                log::error!("le jeu ne s'est pas lancé : {erreur}");
-                self.erreur_du_jeu = Some((
-                    cible,
-                    format!("Le jeu ne s'est pas lancé : {erreur}").into(),
-                ));
+                log::error!("the game did not start: {erreur}");
+                self.erreur_du_jeu =
+                    Some((cible, format!("The game did not start: {erreur}").into()));
             }
         }
         cx.notify();
@@ -1172,11 +1170,11 @@ impl Fenetre {
                             this.jeu = None;
                             if let Some(code) = code.filter(|code| *code != 0) {
                                 log::error!(
-                                    "le jeu s'est arrêté tout seul (code {code}) : {}",
+                                    "the game stopped on its own (code {code}): {}",
                                     crate::jeu::journal().display()
                                 );
-                                let erreur = "Le jeu s'est arrêté tout seul. Dis-le dans ta \
-                                              note : ce qu'il a écrit y sera joint.";
+                                let erreur = "The game stopped on its own. Say so in your \
+                                    note: what it wrote will be attached.";
                                 this.erreur_du_jeu = Some((cible, erreur.into()));
                             }
                             cx.notify();
@@ -1380,7 +1378,10 @@ impl Fenetre {
         let demande = self.proposee.clone()?;
         let couleurs = cx.theme().colors;
         let nom = &biblio.sujet(&demande.sujet)?.nom;
-        let phrase = format!("Un agent te montre « {nom} », vue {}.", demande.vue.nom());
+        let phrase = format!(
+            "An agent is showing you “{nom}”, view {}.",
+            demande.vue.nom()
+        );
         Some(
             div()
                 .flex_none()
@@ -1394,14 +1395,14 @@ impl Fenetre {
                 .border_color(couleurs.hairline())
                 .child(div().flex_1().min_w_0().truncate().child(phrase))
                 .child(
-                    Button::new("proposition.aller", "Y aller")
+                    Button::new("proposition.aller", "Go there")
                         .size(ControlSize::Small)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.montrer_la_demande(&demande, cx);
                         })),
                 )
                 .child(
-                    IconButton::new("proposition.laisser", IconName::X, "Pas maintenant")
+                    IconButton::new("proposition.laisser", IconName::X, "Not now")
                         .size(ControlSize::Small)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.proposee = None;
@@ -1422,9 +1423,9 @@ impl Fenetre {
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let nom = match (self.mode_d_emploi, montre) {
-            (Some(_), _) => Some(SharedString::from("Mode d'emploi")),
+            (Some(_), _) => Some(SharedString::from("Guide")),
             (None, Some(montre)) => Some(montre.sujet.nom.clone().into()),
-            (None, None) => (!biblio.sujets.is_empty()).then(|| "Accueil".into()),
+            (None, None) => (!biblio.sujets.is_empty()).then(|| "Home".into()),
         };
         let genres: Vec<Genre> = montre
             .iter()
@@ -1439,7 +1440,7 @@ impl Fenetre {
                 .map(|genre| Segment::new(genre.cle(), genre.nom()).icon(genre.icone()))
                 .collect();
             let genres = genres.clone();
-            Segmented::new("vues", "Vue", segments)
+            Segmented::new("vues", "View", segments)
                 .selection(choisi)
                 .on_change(
                     cx.listener(move |this, rang: &usize, _, cx| {
@@ -1460,7 +1461,7 @@ impl Fenetre {
             .flatten();
         let bouton = bouton.or_else(|| {
             let (cle, nom) = d_ou?;
-            let revenir = Button::new("accueil.revenir", format!("Revenir à « {nom} »"))
+            let revenir = Button::new("accueil.revenir", format!("Back to “{nom}”"))
                 .variant(ButtonVariant::Ghost)
                 .size(ControlSize::Small)
                 .icon(IconName::ArrowLeft)
@@ -1471,7 +1472,7 @@ impl Fenetre {
             IconButton::new(
                 "mode-d-emploi.fermer",
                 IconName::ArrowLeft,
-                "Revenir aux livrables",
+                "Back to the deliverables",
             )
             .on_click(cx.listener(|this, _, _, cx| this.fermer_le_mode_d_emploi(cx)))
         });
@@ -1483,9 +1484,9 @@ impl Fenetre {
                 IconName::PanelLeft
             },
             if liste {
-                "Cacher la liste"
+                "Hide the list"
             } else {
-                "Montrer la liste"
+                "Show the list"
             },
         )
         .on_click(cx.listener(|this, _, _, cx| this.basculer_la_liste(cx)));
@@ -1498,9 +1499,9 @@ impl Fenetre {
                     IconName::PanelRight
                 },
                 if note {
-                    "Cacher ta note"
+                    "Hide your note"
                 } else {
-                    "Montrer ta note"
+                    "Show your note"
                 },
             )
             .on_click(cx.listener(|this, _, _, cx| this.basculer_la_note(cx)))
