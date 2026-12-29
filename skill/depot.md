@@ -135,7 +135,7 @@ For what does not open inside Calque: a tool, or a game made with another engine
 
 `--deposer` stores the copy in `livrables/<subject>/<date>-<thread>/`. The notes are next to it, in `livrables/<subject>/retours/<date>/`:
 
-- `retour.json`: the view and the delivery the note is about (`vue`, `depot`), what the person wrote (`texte`), what they answered in your page (`reponses`), and whether they said it is good (`avis`);
+- `retour.json`: the view and the delivery the note is about (`vue`, `depot`), what the person wrote (`texte`), what they answered in your page (`reponses`), what they wrote on its blocks (`blocs`, each with the first words of the block and its place), and whether they said it is good (`avis`);
 - their photos;
 - `niveau.txt`: what the game wrote while it was being played, errors included.
 

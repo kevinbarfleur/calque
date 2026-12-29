@@ -27,6 +27,8 @@ import zipfile
 LIVRABLES = pathlib.Path(os.environ.get("CALQUE_LIVRABLES", "/mnt/project-files/calque/livrables"))
 # Les paquets prêts à partir, à côté des livrables.
 ENVOIS = LIVRABLES.with_name("envois")
+# La page qui ouvre Calque, la même que dans native/crates/calque/src/programme.rs.
+PAGE = "https://kevinbarfleur.github.io/calque/"
 SUR_LE_PC = "C:\\Users\\kbarf\\Documents\\GitHub\\calque\\livrables"
 VUES = ("jouer", "carte", "dessins", "fiche", "page", "film", "musique", "programme")
 IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
@@ -338,10 +340,6 @@ def deposer(dossier):
     cible, rang = sujet / nom, 2
     while cible.exists():
         cible, rang = sujet / f"{nom}-{rang}", rang + 1
-    fils = LIVRABLES / "fils.json"
-    if not fils.is_file() or depot["fil"] not in json.loads(fils.read_text(encoding="utf-8")):
-        print(f"À savoir : le fil « {depot['fil']} » n'est pas dans fils.json. Dis-le à Tools.")
-
     copier([nom for nom in fichiers_de(dossier) if nom != "depot.json"], dossier, cible)
     # Le style des documents voyage avec eux : ils se lisent pareil hors de Calque.
     for ou in {dossier_du_style(dossier, page) for page in pages(depot)} - {None}:
@@ -353,6 +351,7 @@ def deposer(dossier):
     print(f"Déposé : {cible}")
     print(f"{len(fichiers_de(cible))} fichiers, {octets / 1e6:.1f} Mo.")
     print("Préviens le fil Tools avec ce chemin : il le copie sur l'ordinateur de Kévin.")
+    print(f"Le lien qui l'ouvre dans Calque, à donner à Kévin une fois copié : {PAGE}#{cle(depot['sujet'])}/{depot['vues'][0]['vue']}")
 
 
 def emballer(depot):
@@ -389,8 +388,7 @@ def emballer(depot):
 def reste():
     """Les dépôts pas encore copiés, en envois prêts à faire."""
     envois, total = [[]], 0
-    fils = LIVRABLES / "fils.json"
-    a_envoyer = [(fils, fils.name)] if fils.is_file() else []
+    a_envoyer = []
     for fichier in sorted(LIVRABLES.glob("*/*/depot.json")):
         if not (fichier.parent / MARQUE).exists():
             a_envoyer += [(c, c.relative_to(ENVOIS).as_posix()) for c in emballer(fichier.parent)]

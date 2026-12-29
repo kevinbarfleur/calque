@@ -6,7 +6,7 @@ The application where you try what your agents deliver, and where you leave them
 TO START
 
 Open Calque, click “Copy the message”, and paste it to the agent that works on your project, where you talk to it
-about your game. It does the rest. Everything is explained in Calque, at the bottom of the list: “Guide”.
+about your game. It does the rest. Everything is explained in Calque: the “?” at the bottom of the list.
 
 The home screen shows what is new. Calque goes back to it on its own when an agent delivers: leave it minimised in
 the taskbar, and open it again when you want to look.

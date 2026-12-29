@@ -132,9 +132,10 @@ Start-Sleep 3; Photo 'equilibrage'
 function Fond-Clair { if ($p = Page) { [int](Part $p 0xff 0xff 0xff) } else { 0 } }
 function Fond-Sombre { if ($p = Page) { [int](Part $p 0x13 0x13 0x16) } else { 0 } }
 Verifier "la page d'équilibrage se montre, en clair" ($page -and (Fond-Clair) -gt 10) "$(Fond-Clair) % de blanc"
-Cliquer 'Dark'; Start-Sleep 1; Photo 'equilibrage-sombre'
+# Le même bouton passe de Windows au clair, puis au sombre, et revient.
+Cliquer 'Colours: same as Windows'; Cliquer 'Colours: light'; Start-Sleep 1; Photo 'equilibrage-sombre'
 Verifier 'elle passe en sombre avec Calque' ((Fond-Sombre) -gt 10 -and (Fond-Clair) -lt 10) "$(Fond-Sombre) % de noir, $(Fond-Clair) % de blanc"
-Cliquer 'Same as Windows'; Start-Sleep 1
+Cliquer 'Colours: dark'; Start-Sleep 1
 Verifier 'et revient en clair avec lui' ((Fond-Clair) -gt 10) "$(Fond-Clair) % de blanc"
 
 # --- Elle touche une réponse dans la page : Calque l'écrit dans la note, et la page le dit
@@ -148,6 +149,17 @@ Cliquer "Remove your answer: $question"
 Verifier "retirée de la note, elle s'efface de la page" ([bool](Dans-La-Page 'En attendant' 'Text' 10))
 Cliquer-Dans-La-Page $reponse
 Verifier 'touchée de nouveau, elle revient' ([bool](Trouver "Remove your answer: $question"))
+# Elle écrit sur un bloc de la page : sous la souris, il propose « Note », et le clavier passe dans la colonne.
+$e = Dans-La-Page 'Add a note here' 'Button' 10
+Verifier 'un bloc propose une note' ([bool]$e)
+if ($e) {
+    Cliquer-A $e.X $e.Y; Start-Sleep 1
+    Taper 'Encore trop fort.'; Start-Sleep 1; Photo 'note-sur-un-bloc'
+    $blocs = (La-Note $cle 'page').blocs
+    Verifier 'ce qu''on y écrit va dans la note' ($blocs.Count -eq 1 -and $blocs[0].texte -eq 'Encore trop fort.' -and $blocs[0].extrait) "« $($blocs[0].extrait) »"
+    Verifier 'le bloc porte son numéro' ([bool](Dans-La-Page 'Note 1:' 'Button' 10))
+    Verifier 'et sa carte est dans la colonne' ([bool](Trouver 'Go to note 1'))
+}
 Cliquer 'Text' 'RadioButton'; Start-Sleep 1; Photo 'fiche'
 Cliquer 'Play' 'RadioButton'; Start-Sleep 1; Cliquer 'Play' 'Button'
 $jeu = Le-Jeu 'MonJeu.exe'

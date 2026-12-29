@@ -103,6 +103,7 @@ The person's note saves itself as they write, and stays attached to the view. No
 `--notes` gives everything that is waiting for a follow-up; `--notes "Fights"`, the notes of a subject; `--notes "Rules"`, the ones left on what that thread delivered. For each one:
 
 - the answers touched in your page, each under its question and word for word;
+- what they wrote on a block of your page (a paragraph, a picture, a row of a table), under the first words of that block and the title it is under;
 - the text, with the image, the moment of the film or the place in the game the person was looking at while writing;
 - the paths of their photos. Open them: they often show what the text does not say.
 

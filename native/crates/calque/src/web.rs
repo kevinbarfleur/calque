@@ -11,7 +11,7 @@
 use crate::depot::Genre;
 use crate::document;
 use crate::raccourcis::Raccourci;
-use crate::retours::Reponse;
+use crate::retours::{Bloc, Reponse};
 use live::ScreenRect;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -83,6 +83,8 @@ pub enum Dit {
     Lire,
     /// Tout ce qui est répondu dans la page, dans son ordre.
     Reponses { reponses: Vec<Reponse> },
+    /// On veut écrire sur un de ses blocs, ou relire ce qu'on y a écrit.
+    Annoter { bloc: Bloc },
 }
 
 /// Ce que Calque demande au moteur.
@@ -251,9 +253,24 @@ impl Web {
 
     /// Dit à une page ce qu'on lui a répondu, si c'est elle qui est montrée.
     pub fn rappeler(&self, dossier: &Path, page: &str, reponses: &[&Reponse]) {
+        self.dire(dossier, page, rappel(reponses));
+    }
+
+    /// Montre dans la page les blocs annotés, chacun avec son numéro. `ici` est celui qu'on est en train
+    /// d'écrire.
+    pub fn numeroter(&self, dossier: &Path, page: &str, blocs: &[(usize, &Bloc)], ici: &str) {
+        self.dire(dossier, page, numeros(blocs, ici));
+    }
+
+    /// Fait défiler la page jusqu'à un bloc, ou jusqu'à une question.
+    pub fn viser(&self, dossier: &Path, page: &str, cible: &Cible) {
+        self.dire(dossier, page, cible.message());
+    }
+
+    fn dire(&self, dossier: &Path, page: &str, message: String) {
         self.moteur.ordonner(Ordre::Dire {
             chez: Chez::de(dossier, page),
-            message: rappel(reponses),
+            message,
         });
     }
 
@@ -317,6 +334,36 @@ fn rappel(reponses: &[&Reponse]) -> String {
         .map(|dite| serde_json::json!({ "question": dite.question, "reponse": dite.reponse }))
         .collect();
     serde_json::json!({ "calque": "reponses", "reponses": reponses }).to_string()
+}
+
+fn numeros(blocs: &[(usize, &Bloc)], ici: &str) -> String {
+    let notes: Vec<_> = (blocs.iter())
+        .map(|(numero, bloc)| {
+            serde_json::json!({ "numero": numero, "ancre": bloc.ancre, "extrait": bloc.extrait })
+        })
+        .collect();
+    serde_json::json!({ "calque": "notes", "notes": notes, "ici": ici }).to_string()
+}
+
+/// Un endroit d'une page où l'on veut aller.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cible {
+    Bloc { ancre: String, extrait: String },
+    Question(String),
+}
+
+impl Cible {
+    fn message(&self) -> String {
+        match self {
+            Self::Bloc { ancre, extrait } => {
+                serde_json::json!({ "calque": "aller", "ancre": ancre, "extrait": extrait })
+            }
+            Self::Question(question) => {
+                serde_json::json!({ "calque": "aller", "question": question })
+            }
+        }
+        .to_string()
+    }
 }
 
 /// Le nom sous lequel une page voit le dossier de son dépôt. Chaque dépôt a le sien : ce qu'une page
@@ -479,6 +526,31 @@ mod tests {
         let attendu = serde_json::json!({
             "calque": "reponses",
             "reponses": [{ "question": "Quel \"camp\" ?", "reponse": "Les archers\nLe géant" }],
+        });
+        assert_eq!(lu, attendu);
+    }
+
+    #[test]
+    fn une_page_dit_quel_bloc_on_annote() {
+        let dit = |message: &str| serde_json::from_str::<Dit>(message);
+        let bloc = Bloc {
+            ancre: "#feu>p:nth-child(2)".into(),
+            extrait: "Il brûle.".into(),
+            section: "Le feu".into(),
+            rang: 12,
+            ..Bloc::default()
+        };
+        let message = r##"{"calque":"annoter","bloc":{"ancre":"#feu>p:nth-child(2)","extrait":"Il brûle.","section":"Le feu","rang":12}}"##;
+        assert_eq!(dit(message).unwrap(), Dit::Annoter { bloc: bloc.clone() });
+        // Un numéro déjà posé ne redit que son nom.
+        assert!(
+            dit(r##"{"calque":"annoter","bloc":{"ancre":"#feu","extrait":"Le feu"}}"##).is_ok()
+        );
+        let lu: serde_json::Value = serde_json::from_str(&numeros(&[(3, &bloc)], "#feu")).unwrap();
+        let attendu = serde_json::json!({
+            "calque": "notes",
+            "notes": [{ "numero": 3, "ancre": "#feu>p:nth-child(2)", "extrait": "Il brûle." }],
+            "ici": "#feu",
         });
         assert_eq!(lu, attendu);
     }

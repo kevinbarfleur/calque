@@ -9,6 +9,7 @@
 //! reste), `rayons` (les dossiers de la liste), `entete` (le haut de la fenêtre).
 
 mod accueil;
+mod blocs;
 mod entete;
 mod liste;
 mod mode_d_emploi;
@@ -33,14 +34,15 @@ use crate::reglages::{self, Cadre};
 use crate::systeme;
 use crate::web::{Parole, Web};
 use accueil::Accueil;
+use blocs::{AViser, BlocOuvert};
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, PathPromptOptions,
-    Pixels, Render, SharedString, Styled as _, Task, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowOptions, div, point, px, size,
+    Pixels, Render, ScrollHandle, SharedString, Styled as _, Task, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowOptions, div, point, px, size,
 };
 use live::Hotkey;
 use mode_d_emploi::Chapitre;
@@ -132,6 +134,8 @@ pub struct Fenetre {
     page_de_la_skill: usize,
     /// L'ancienne version regardée, par sujet.
     versions: HashMap<String, Ancienne>,
+    /// La liste des versions est dépliée, dans la colonne de droite.
+    versions_depliees: bool,
     /// La vue choisie, par sujet.
     genres: HashMap<String, Genre>,
     /// Ce qu'on regardait avant de passer au niveau, par sujet.
@@ -153,6 +157,12 @@ pub struct Fenetre {
     champ: Entity<TextareaState>,
     /// La note qui est dans le champ, et son texte.
     dans_le_champ: Option<(Place, String)>,
+    /// Le bloc d'une page sur lequel on écrit, et le champ pour l'écrire.
+    bloc_ouvert: Option<BlocOuvert>,
+    champ_du_bloc: Entity<TextareaState>,
+    /// Où aller dans une page qui s'ouvre.
+    a_viser: Option<AViser>,
+    defilement_de_la_note: ScrollHandle,
     /// Les notes qui ont changé depuis leur dernière écriture sur le disque.
     a_ecrire: Vec<Place>,
     /// Pourquoi la dernière écriture n'a pas marché.
@@ -357,6 +367,13 @@ impl Fenetre {
                 .auto_grow(4, 14)
                 .placeholder("What works, what doesn't…")
         });
+        let champ_du_bloc = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10));
+        cx.subscribe(&champ_du_bloc, |this, _, evenement: &InputEvent, cx| {
+            if matches!(evenement, InputEvent::Change) {
+                this.suivre_le_champ_du_bloc(cx);
+            }
+        })
+        .detach();
         let nom_du_rayon = cx.new(|cx| InputState::new(window, cx));
         cx.subscribe_in(&nom_du_rayon, window, |this, _, evenement, window, cx| {
             this.suivre_le_nom(evenement, window, cx);
@@ -412,6 +429,7 @@ impl Fenetre {
             mode_d_emploi: None,
             page_de_la_skill: 0,
             versions: HashMap::new(),
+            versions_depliees: false,
             genres,
             avant_le_niveau: HashMap::new(),
             rangs: HashMap::new(),
@@ -424,6 +442,10 @@ impl Fenetre {
             zone: Rc::default(),
             champ,
             dans_le_champ: None,
+            bloc_ouvert: None,
+            champ_du_bloc,
+            a_viser: None,
+            defilement_de_la_note: ScrollHandle::new(),
             a_ecrire: Vec::new(),
             ecriture_ratee: None,
             ecritures: 0,
@@ -846,6 +868,7 @@ impl Fenetre {
         self.groupe_garde = None;
         if self.ouvert.as_deref() != Some(cle) {
             self.note_en_cours = None;
+            self.versions_depliees = false;
         }
         self.rattraper(cle);
         self.tenir_dans_l_onglet(cle);

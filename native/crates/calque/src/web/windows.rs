@@ -7,7 +7,7 @@
 //! `WebView2Loader.dll`, voyage avec Calque (`native/webview2`). Il est écrit à côté des réglages au
 //! premier besoin, pour que Calque reste un seul fichier.
 
-use super::{Chez, Etat, Evenement, Ordre, Raccourci, Teintes};
+use super::{Chez, Dit, Etat, Evenement, Ordre, Raccourci, Teintes};
 use live::ScreenRect;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -42,6 +42,8 @@ use windows::core::{BOOL, HRESULT, HSTRING, Interface as _, PCWSTR, PWSTR, Resul
 
 /// Le programme qui trouve le moteur de Windows. Sa licence est à côté de lui.
 const CHARGEUR: &[u8] = include_bytes!("../../../../webview2/WebView2Loader.dll");
+/// Les notes sur les blocs, ajoutées à chaque page.
+const ANNOTER: &str = include_str!("annoter.js");
 /// Réveille le fil : des ordres l'attendent.
 const DES_ORDRES: u32 = WM_APP + 1;
 
@@ -337,6 +339,7 @@ impl Hote {
             reglages.SetIsStatusBarEnabled(false)?;
             reglages.SetAreHostObjectsAllowed(false)?;
             reglages.SetIsWebMessageEnabled(true)?;
+            vue.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(ANNOTER), None)?;
             let mut jeton = 0;
 
             let ici = self.clone();
@@ -364,6 +367,10 @@ impl Hote {
                         if let Some(parole) =
                             chez.and_then(|chez| chez.entendre(&adresse, &message))
                         {
+                            // On va écrire dans la colonne : le clavier y passe.
+                            if matches!(parole.dit, Dit::Annoter { .. }) {
+                                let _ = SetForegroundWindow(ici.demande.proprietaire);
+                            }
                             (ici.demande.prevenir)(Evenement::Parole(parole));
                         }
                     }
@@ -374,7 +381,12 @@ impl Hote {
 
             let ici = self.clone();
             vue.add_NavigationCompleted(
-                &NavigationCompletedEventHandler::create(Box::new(move |_, resultat| {
+                &NavigationCompletedEventHandler::create(Box::new(move |vue, resultat| {
+                    // La toute première page a pu s'ouvrir avant que le moteur ne retienne ce programme.
+                    // Il ne s'installe qu'une fois.
+                    if let Some(vue) = vue {
+                        let _ = vue.ExecuteScript(&HSTRING::from(ANNOTER), None);
+                    }
                     if let Some(resultat) = resultat {
                         ici.arriver(&resultat)?;
                     }

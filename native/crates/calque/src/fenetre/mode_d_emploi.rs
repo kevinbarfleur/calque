@@ -180,7 +180,9 @@ impl Fenetre {
                                 1,
                                 "Subjects",
                                 "One line per thing you follow: a fight, a place, a screen. A blue dot \
-                                    marks what you have not opened yet.",
+                                    marks what you have not opened yet. The buttons above keep only what can \
+                                    be played, what waits for your answer, or your notes; the house shows \
+                                    everything again.",
                             ))
                             .child(legende(
                                 2,
@@ -190,9 +192,9 @@ impl Fenetre {
                             ))
                             .child(legende(
                                 3,
-                                "Your note",
-                                "Write, paste an image, or say “All good”. It saves itself and stays \
-                                    attached to this view.",
+                                "Your notes",
+                                "Write, paste an image, or say “All good”. In a page, point at any part of it \
+                                    and click “Note”. It saves itself and stays attached to this view.",
                             )),
                     ),
             )
@@ -217,7 +219,7 @@ impl Fenetre {
                     ))
                     .child(paragraphe(
                         "Every delivery is kept. For each kind of view, Calque shows the most \
-                            recent one; the older ones are at the bottom right, under “Versions”.",
+                            recent one; the older ones are on the right, under its title: “Version 3 of 3”.",
                     )),
             )
             .child(

@@ -43,6 +43,8 @@ Cliquer 'Install'
 Verifier "il s'installe" ([bool](Trouver 'Finish' '' 60)); Start-Sleep 1; Photo 'fini'; Noms 'noms-fini.txt'
 Verifier 'dans le dossier choisi' (Test-Path $programme) $programme
 Verifier 'il écrit où il est' ((Get-Content "$profil\programme.txt" -Raw -Encoding UTF8) -ceq $programme)
+$suivre = (Get-ItemProperty 'HKCU:\Software\Classes\calque\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+Verifier 'un lien calque:// ouvrira ce programme' ($suivre -eq "`"$programme`" --ouvrir `"%1`"") $suivre
 Verifier 'ses deux raccourcis sont là' (@($raccourcis | Where-Object { Test-Path $_ }).Count -eq 2)
 $connue = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'Calque'
 Verifier 'Windows la compte parmi ses applications' ((Split-Path -Leaf $Installeur) -eq "Calque-Setup-$($connue.DisplayVersion).exe") "version $($connue.DisplayVersion)"
@@ -79,6 +81,7 @@ Cliquer 'Yes'; Start-Sleep 4; Photo 'enleve'
 $fenetre = Attendre { (Get-Process | Where-Object MainWindowTitle -eq 'Remove Calque' | Select-Object -First 1).MainWindowHandle } 20
 Cliquer 'OK'; Start-Sleep 2
 Verifier "enlevé, il ne reste rien du programme" (-not (Test-Path $dossier) -and -not (Test-Path "$profil\programme.txt") -and -not ($raccourcis | Where-Object { Test-Path $_ }) -and $calque.HasExited) $(if (Test-Path $dossier) { (Get-ChildItem $dossier).Name -join ', ' })
+Verifier "ni du lien" (-not (Test-Path 'HKCU:\Software\Classes\calque'))
 Verifier 'et ses réglages sont gardés' (@(Get-ChildItem -Recurse -File $profil).Count -ge $garde) "$garde fichiers"
 
 Dire $(if ($rates) { "$rates essais ratés" } else { 'tout est bon' })

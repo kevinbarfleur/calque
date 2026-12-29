@@ -1,10 +1,11 @@
 //! La colonne de droite : ce que le dépôt montré apporte, et la note qu'on y laisse.
 //!
 //! Chaque vue d'un dépôt a sa note : ce qu'on écrit, des photos collées ou prises dans la vue, ce qu'on a
-//! répondu dans ses pages (`reponses`), ou « C'est bon ». Elle s'enregistre à côté du sujet pendant qu'on
+//! répondu dans ses pages (`reponses`), ou écrit sur leurs blocs (`blocs`), ou « C'est bon ». Elle s'enregistre à côté du sujet pendant qu'on
 //! écrit (`retours`), et reste là. Rien n'est envoyé : on dit à son agent de lire ses notes, et il les
 //! demande à Calque.
 
+use super::blocs::un_bloc;
 use super::entete::{BoutonsDeFenetre, Deplace as _, HAUTEUR, vide};
 use super::reponses::une_reponse;
 use super::{Ancienne, Fenetre, Message, Montre};
@@ -67,7 +68,7 @@ impl Place {
 }
 
 impl Fenetre {
-    fn note(&self, place: &Place) -> Option<&Retour> {
+    pub(super) fn note(&self, place: &Place) -> Option<&Retour> {
         self.biblio
             .sujet(&place.sujet)?
             .note(&place.depot, place.vue)
@@ -86,6 +87,7 @@ impl Fenetre {
         cx: &mut Context<Self>,
     ) {
         let place = montre.and_then(Place::de);
+        self.quitter_le_bloc(place.as_ref());
         let a_montrer = place.map(|place| {
             let texte = self.note(&place).map(|note| note.texte.clone());
             (place, texte.unwrap_or_default())
@@ -530,16 +532,16 @@ impl Fenetre {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
+                    .track_scroll(&self.defilement_de_la_note)
                     .px(space::XL)
                     .py(space::XL)
                     .flex()
                     .flex_col()
                     .gap(space::XXL)
                     .children(self.version_ancienne(montre, cx))
-                    .child(self.ce_qui_arrive(vue, cx))
+                    .child(self.ce_qui_arrive(montre.sujet, vue, maintenant, cx))
                     .child(self.ta_note(montre, cx))
-                    .children(self.tes_autres_notes(montre, vue, maintenant, cx))
-                    .children(self.les_versions(montre.sujet, vue, maintenant, cx)),
+                    .children(self.tes_autres_notes(montre, vue, maintenant, cx)),
             )
             .into_any_element()
     }
@@ -571,8 +573,15 @@ impl Fenetre {
         )
     }
 
-    /// Le titre du dépôt, ce qui a changé, ce qu'il faut regarder, et ce qui manque.
-    fn ce_qui_arrive(&self, vue: VueMontree, cx: &mut Context<Self>) -> AnyElement {
+    /// Le titre du dépôt, sa place parmi les versions, ce qui a changé, ce qu'il faut regarder, et ce qui
+    /// manque.
+    fn ce_qui_arrive(
+        &self,
+        sujet: &Sujet,
+        vue: VueMontree,
+        maintenant: Timestamp,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let depot = &vue.depot.depot;
         div()
@@ -588,6 +597,7 @@ impl Fenetre {
                         .child(depot.titre.clone()),
                 )
             })
+            .children(self.les_versions(sujet, vue, maintenant, cx))
             .when(!depot.change.is_empty(), |bloc| {
                 bloc.child(paragraphe("What changed", depot.change.clone(), cx))
             })
@@ -647,7 +657,10 @@ impl Fenetre {
                 format!("Your note could not be saved: {erreur}. Calque is trying again.").into(),
                 couleurs.hue(Status::Danger).solid,
             ),
-            None => petit(dire_ou_elle_en_est(&note), couleurs.text_tertiary),
+            None => petit(
+                dire_ou_elle_en_est(&note, montre.vue.map(|vue| vue.genre)),
+                couleurs.text_tertiary,
+            ),
         };
         let message = self.message.clone().map(|message| {
             let sens = if message.rate {
@@ -664,8 +677,7 @@ impl Fenetre {
             .flex()
             .flex_col()
             .gap(space::MD)
-            .child(intitule("Your note on this view", cx))
-            .children(self.tes_reponses(cx))
+            .child(intitule("Your notes", cx))
             .child(
                 div()
                     // Ctrl + V avec une image dans le presse-papiers joint l'image ; avec du texte,
@@ -676,8 +688,12 @@ impl Fenetre {
                         }
                     }))
                     .child(
-                        TextField::multiline("note.texte", "Your note", &self.champ)
-                            .placeholder("What works, what doesn't…"),
+                        TextField::multiline("note.texte", "Your note", &self.champ).placeholder(
+                            match montre.vue {
+                                Some(vue) if vue.genre == Genre::Page => "About the whole page…",
+                                _ => "What works, what doesn't…",
+                            },
+                        ),
                     ),
             )
             .children(
@@ -713,6 +729,8 @@ impl Fenetre {
                             })),
                     ),
             )
+            .children(self.tes_reponses(cx))
+            .children(self.tes_blocs(cx))
             .child(
                 div().flex().pt(space::XS).child(
                     Button::new("note.bon", "All good")
@@ -863,7 +881,7 @@ impl Fenetre {
             .flex()
             .flex_col()
             // Une question et sa réponse se tiennent ; d'une question à l'autre, il faut de l'air.
-            .gap(if note.reponses.is_empty() {
+            .gap(if note.reponses.is_empty() && note.blocs.is_empty() {
                 space::XS
             } else {
                 space::MD
@@ -887,6 +905,7 @@ impl Fenetre {
                     .child(format!("{nom}{version}, {quand}")),
             )
             .children(note.reponses.iter().map(|dite| une_reponse(dite, cx)))
+            .children(note.blocs.iter().map(|bloc| un_bloc(bloc, cx)))
             .when(!texte.is_empty(), |bloc| bloc.child(texte))
             .when(!photos.is_empty(), |bloc| {
                 bloc.child(
@@ -922,7 +941,8 @@ impl Fenetre {
         self.choisir_vue(vue, cx);
     }
 
-    /// Les dépôts du sujet, du plus récent au plus ancien.
+    /// Quelle version on regarde, sur combien. Le clic déplie les autres, de la plus récente à la plus
+    /// ancienne.
     fn les_versions(
         &self,
         sujet: &Sujet,
@@ -934,63 +954,106 @@ impl Fenetre {
             return None;
         }
         let couleurs = cx.theme().colors;
+        let toutes = sujet.depots.len();
+        let ici = (sujet.depots.iter()).position(|depot| depot.cle == vue.depot.cle)?;
+        let laquelle = dire_la_version(ici, toutes, self.version(&sujet.cle).is_some());
+        let depliees = self.versions_depliees;
+        let resume = div()
+            .id("versions")
+            .role(Role::Button)
+            .aria_label(format!("{laquelle}. Show all versions"))
+            .aria_expanded(depliees)
+            .flex()
+            .items_center()
+            .gap(space::SM)
+            .cursor_pointer()
+            .text_size(text::SMALL.0)
+            .line_height(text::SMALL.1)
+            .text_color(couleurs.text_secondary)
+            .hover(|style| style.text_color(couleurs.text))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.versions_depliees = !this.versions_depliees;
+                cx.notify();
+            }))
+            .child(laquelle)
+            .child(ui::disclosure::MARK.icon(
+                if depliees {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                },
+                couleurs.text_tertiary,
+            ));
         Some(
             div()
                 .flex()
                 .flex_col()
                 .gap(space::XS)
-                .child(intitule("Versions", cx))
-                .children(sujet.depots.iter().enumerate().map(|(rang, depot)| {
-                    let cle = depot.cle.clone();
-                    let sujet_cle = sujet.cle.clone();
-                    let nom = if depot.depot.titre.is_empty() {
-                        depot.depot.fil.clone()
-                    } else {
-                        depot.depot.titre.clone()
-                    };
-                    let genre = depot.depot.vues.first().map(|vue| vue.genre);
-                    let etat = sujet.etat_du_depot(&depot.cle);
-                    ListRow::new(format!("version.{}", depot.cle), nom)
-                        .second_line(
-                            div()
-                                .truncate()
-                                .text_size(text::SMALL.0)
-                                .line_height(text::SMALL.1)
-                                .text_color(couleurs.text_secondary)
-                                .child(format!(
-                                    "{}, {}{}",
-                                    depot.depot.fil,
-                                    temps::long(depot.date, maintenant),
-                                    match etat {
-                                        Etat::AVoir => "",
-                                        Etat::Note => ", with your note",
-                                        Etat::Bon => ", good",
-                                    }
-                                )),
-                        )
-                        .selected(depot.cle == vue.depot.cle)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            // La dernière version est ce qu'on voit sans rien choisir.
-                            if rang == 0 {
-                                this.versions.remove(&sujet_cle);
-                            } else {
-                                this.versions.insert(
-                                    sujet_cle.clone(),
-                                    Ancienne {
-                                        depot: cle.clone(),
-                                        choisie: true,
-                                    },
-                                );
-                            }
-                            if let Some(genre) = genre {
-                                this.choisir_vue(genre, cx);
-                            }
-                            cx.notify();
-                        }))
-                }))
+                .child(resume)
+                .children((sujet.depots.iter().enumerate()).filter(|_| depliees).map(
+                    |(rang, depot)| {
+                        let cle = depot.cle.clone();
+                        let sujet_cle = sujet.cle.clone();
+                        let nom = if depot.depot.titre.is_empty() {
+                            depot.depot.fil.clone()
+                        } else {
+                            depot.depot.titre.clone()
+                        };
+                        let genre = depot.depot.vues.first().map(|vue| vue.genre);
+                        let etat = sujet.etat_du_depot(&depot.cle);
+                        ListRow::new(format!("version.{}", depot.cle), nom)
+                            .second_line(
+                                div()
+                                    .truncate()
+                                    .text_size(text::SMALL.0)
+                                    .line_height(text::SMALL.1)
+                                    .text_color(couleurs.text_secondary)
+                                    .child(format!(
+                                        "{}, {}{}",
+                                        depot.depot.fil,
+                                        temps::long(depot.date, maintenant),
+                                        match etat {
+                                            Etat::AVoir => "",
+                                            Etat::Note => ", with your note",
+                                            Etat::Bon => ", good",
+                                        }
+                                    )),
+                            )
+                            .selected(depot.cle == vue.depot.cle)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                // La dernière version est ce qu'on voit sans rien choisir.
+                                if rang == 0 {
+                                    this.versions.remove(&sujet_cle);
+                                } else {
+                                    this.versions.insert(
+                                        sujet_cle.clone(),
+                                        Ancienne {
+                                            depot: cle.clone(),
+                                            choisie: true,
+                                        },
+                                    );
+                                }
+                                if let Some(genre) = genre {
+                                    this.choisir_vue(genre, cx);
+                                }
+                                cx.notify();
+                            }))
+                    },
+                ))
                 .into_any_element(),
         )
     }
+}
+
+/// « Version 3 of 3, the latest ». Une carte peut venir d'un dépôt plus ancien que le dernier, si celui-ci
+/// n'en apporte pas : c'est quand même la plus récente.
+fn dire_la_version(rang: usize, toutes: usize, choisie: bool) -> String {
+    let suite = match (rang, choisie) {
+        (0, _) => ", the latest",
+        (_, false) => ", the latest with this view",
+        _ => "",
+    };
+    format!("Version {} of {toutes}{suite}", toutes - rang)
 }
 
 fn intitule(texte: impl Into<SharedString>, cx: &Context<Fenetre>) -> AnyElement {
@@ -1018,11 +1081,14 @@ fn paragraphe(
 }
 
 /// Où en est la note, sous ses boutons.
-fn dire_ou_elle_en_est(note: &Retour) -> SharedString {
+fn dire_ou_elle_en_est(note: &Retour, vue: Option<Genre>) -> SharedString {
     if note.dit_quelque_chose() {
         "Saved. When you are done, tell your agent to read your notes.".into()
     } else if note.avis == Avis::Bon {
         "Saved: this view is good.".into()
+    } else if vue == Some(Genre::Page) {
+        "It saves itself. You can also point at any part of the page, and leave a note on it."
+            .into()
     } else {
         "It saves itself, and stays attached to this view.".into()
     }
@@ -1084,10 +1150,22 @@ mod tests {
     }
 
     #[test]
+    fn on_sait_quelle_version_on_regarde() {
+        assert_eq!(dire_la_version(0, 3, false), "Version 3 of 3, the latest");
+        assert_eq!(dire_la_version(2, 3, true), "Version 1 of 3");
+        assert_eq!(
+            dire_la_version(1, 3, false),
+            "Version 2 of 3, the latest with this view"
+        );
+    }
+
+    #[test]
     fn une_phrase_dit_ou_en_est_la_note() {
         let mut note = Retour::nouveau("depot", "World", Genre::Dessins);
-        let dire = |note: &Retour| dire_ou_elle_en_est(note).to_string();
+        let dire = |note: &Retour| dire_ou_elle_en_est(note, note.vue).to_string();
         assert!(dire(&note).starts_with("It saves itself"));
+        let page = Retour::nouveau("depot", "World", Genre::Page);
+        assert!(dire(&page).contains("any part of the page"));
         note.avis = Avis::Bon;
         assert_eq!(dire(&note), "Saved: this view is good.");
         note.ecrire_le_texte("Sauf le crabe.", None);

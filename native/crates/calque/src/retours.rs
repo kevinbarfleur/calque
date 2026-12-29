@@ -207,6 +207,53 @@ impl Reponse {
     }
 }
 
+/// Ce qu'on a écrit sur un bloc d'une page : un paragraphe, une image, une ligne de tableau.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Bloc {
+    /// Mot pour mot ce qui a été tapé.
+    #[serde(default)]
+    pub texte: String,
+    /// Le début de ce que dit le bloc.
+    #[serde(default)]
+    pub extrait: String,
+    /// Le titre sous lequel il est.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub section: String,
+    /// Le fichier de la page, dans le dépôt.
+    #[serde(default)]
+    pub page: String,
+    /// Le nom de la page, si la vue en montre plusieurs.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub titre: String,
+    /// Où il est dans la page, comme l'écrit une feuille de style.
+    #[serde(default)]
+    pub ancre: String,
+    /// Sa place dans la page, pour garder les notes dans l'ordre où on la lit.
+    #[serde(default)]
+    pub rang: usize,
+}
+
+impl Bloc {
+    pub fn est_le_meme(&self, autre: &Self) -> bool {
+        self.page == autre.page && self.ancre == autre.ancre
+    }
+
+    /// « On “Le début du bloc”, in “La section” (Le bilan): »
+    fn en_tete(&self) -> String {
+        let section = if self.section.is_empty() || self.section == self.extrait {
+            String::new()
+        } else {
+            format!(", in “{}”", self.section)
+        };
+        let page = if self.titre.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", self.titre)
+        };
+        format!("On “{}”{section}{page}:", self.extrait)
+    }
+}
+
 /// Une note, comme elle est écrite sur le disque.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Retour {
@@ -225,6 +272,9 @@ pub struct Retour {
     /// Ce qu'on a répondu dans les pages du dépôt.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reponses: Vec<Reponse>,
+    /// Ce qu'on a écrit sur des blocs de ces pages, dans l'ordre où on les lit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocs: Vec<Bloc>,
     /// La vue à laquelle elle est accrochée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vue: Option<Genre>,
@@ -267,12 +317,32 @@ impl Retour {
 
     /// Il y a quelque chose à y lire, à part « C'est bon ».
     pub fn dit_quelque_chose(&self) -> bool {
-        !self.texte.trim().is_empty() || !self.photos.is_empty() || !self.reponses.is_empty()
+        !self.texte.trim().is_empty()
+            || !self.photos.is_empty()
+            || !self.reponses.is_empty()
+            || !self.blocs.is_empty()
     }
 
     /// Elle ne dit rien : elle ne compte pour personne.
     pub fn est_vide(&self) -> bool {
         self.avis != Avis::Bon && !self.dit_quelque_chose()
+    }
+
+    /// Écrit sur un bloc. Sans texte, il n'y a plus rien à en dire. `rang_de` donne la place d'une page.
+    pub fn annoter(&mut self, bloc: &Bloc, texte: &str, rang_de: impl Fn(&str) -> usize) {
+        let vide = texte.trim().is_empty();
+        match self.blocs.iter().position(|autre| autre.est_le_meme(bloc)) {
+            Some(rang) if vide => {
+                self.blocs.remove(rang);
+            }
+            Some(rang) => self.blocs[rang].texte = texte.to_string(),
+            None if vide => {}
+            None => self.blocs.push(Bloc {
+                texte: texte.to_string(),
+                ..bloc.clone()
+            }),
+        }
+        ranger_les_blocs(&mut self.blocs, rang_de);
     }
 
     /// Ses lignes, et d'où chacune a été écrite.
@@ -414,11 +484,14 @@ impl Retour {
             let reponse = dite.reponse.replace('\n', "\n→ ");
             format!("{}\n→ {reponse}", dite.intitule())
         });
+        let blocs =
+            (self.blocs.iter()).map(|bloc| format!("{}\n{}", bloc.en_tete(), bloc.texte.trim()));
         let cadence = (self.images_par_seconde)
             .map(|images| format!("The game was running at {images} frames per second."));
         let parts: Vec<String> = bon
             .into_iter()
             .chain(reponses)
+            .chain(blocs)
             .chain(self.paragraphes())
             .chain(cadence)
             .chain(self.fichiers())
@@ -470,6 +543,11 @@ impl Retour {
         (!fichiers.is_empty())
             .then(|| format!("In {}:\n{}", self.dossier.display(), fichiers.join("\n")))
     }
+}
+
+/// Les blocs dans l'ordre où on les lit : page après page, de haut en bas.
+pub fn ranger_les_blocs(blocs: &mut [Bloc], rang_de: impl Fn(&str) -> usize) {
+    blocs.sort_by_key(|bloc| (rang_de(&bloc.page), bloc.rang));
 }
 
 /// La ligne vient d'une ancienne, corrigée ou coupée : au moins la moitié de ses lettres y étaient déjà,
@@ -780,6 +858,47 @@ mod tests {
                 "{absent} ne s'écrit que s'il y en a"
             );
         }
+    }
+
+    #[test]
+    fn un_agent_lit_ce_qui_est_ecrit_sur_un_bloc() {
+        let bloc = |extrait: &str, page: &str, rang| Bloc {
+            extrait: extrait.into(),
+            section: "Le feu".into(),
+            page: page.into(),
+            ancre: format!("body>p:nth-child({rang})"),
+            rang,
+            ..Bloc::default()
+        };
+        let ordre = |page: &str| usize::from(page != "a.html");
+        let mut note = note(Genre::Page, "");
+        note.annoter(&bloc("Rien.", "a.html", 1), " \n", ordre);
+        assert!(
+            note.est_vide(),
+            "un bloc ouvert sans rien écrire ne compte pas"
+        );
+        note.annoter(
+            &bloc("Il brûle trois tours.", "b.html", 2),
+            "Trop long.",
+            ordre,
+        );
+        note.annoter(&bloc("Il saute.", "a.html", 9), "Deux cases.", ordre);
+        note.annoter(&bloc("Le feu", "a.html", 3), "Et la fumée ?", ordre);
+        note.annoter(&bloc("Il saute.", "a.html", 9), "Trois cases.\n", ordre);
+        assert!(note.dit_quelque_chose());
+        assert_eq!(
+            note.en_clair(),
+            "On “Le feu”:\nEt la fumée ?\n\n\
+             On “Il saute.”, in “Le feu”:\nTrois cases.\n\n\
+             On “Il brûle trois tours.”, in “Le feu”:\nTrop long."
+        );
+        let relue: Retour = serde_json::from_str(&serde_json::to_string(&note).unwrap()).unwrap();
+        assert_eq!(relue.blocs, note.blocs);
+        for (extrait, page, rang) in [("", "b.html", 2), ("", "a.html", 9), ("", "a.html", 3)] {
+            note.annoter(&bloc(extrait, page, rang), "", ordre);
+        }
+        assert!(note.est_vide());
+        assert!(!serde_json::to_string(&note).unwrap().contains("blocs"));
     }
 
     #[test]

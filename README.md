@@ -26,7 +26,7 @@ you deliver your work to it, I try it, and I leave my notes there.
    and write what you deliver, in the language I use with you.
 ```
 
-**3. Open Calque.** The agent reads your game and delivers you a page, `CALQUE.md`: what there is to judge in this particular game, and how to show it to you. Correct it if it is wrong. Everything else is in the application, at the bottom of the list: “Guide”.
+**3. Open Calque.** The agent reads your game and delivers you a page, `CALQUE.md`: what there is to judge in this particular game, and how to show it to you. Correct it if it is wrong. Everything else is in the application: the “?” at the bottom of the list.
 
 Calque itself is in English. What your agents write in it, down to the buttons of their documents, is in the language you use with them.
 
@@ -86,6 +86,7 @@ An audit, a study, a proposal or a form all read the same way, whichever agent w
 - **It is corrected in one place.** Before showing a page, Calque puts its own version back (`document.rs`): every document already delivered follows. A page made with a more recent style than Calque's keeps its own: the number on the first line of `document.css` says so, and it goes up as soon as a file of the folder changes. A test checks it.
 - **It speaks the language of the page**, the one in `<html lang>`: English and French are ready, and a page can bring the words of another one.
 - **The page follows Calque's light or dark.** What you answer in it is saved in the note, on the right, word for word: it is `reponses`, in `retour.json`. In a browser, a button copies the answers.
+- **Any page can be annotated, block by block**, whatever its style: a paragraph, a picture, a row of a table. Calque adds this to every page it shows (`web/annoter.js`); the page has nothing to do. The notes are `blocs`, in `retour.json`.
 
 ## What can be asked at launch
 

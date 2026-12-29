@@ -102,6 +102,7 @@ fn en_ligne(texte: &str) -> String {
 /// Ce que dit une note, en quelques mots.
 fn en_bref(note: &Retour) -> String {
     let dit = (note.reponses.iter().map(|reponse| reponse.reponse.as_str()))
+        .chain(note.blocs.iter().map(|bloc| bloc.texte.as_str()))
         .chain(note.texte.lines())
         .map(en_ligne)
         .find(|ligne| !ligne.is_empty());

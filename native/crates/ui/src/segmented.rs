@@ -485,7 +485,10 @@ impl RenderOnce for Segmented {
                 node.value = count_text(segment.count);
                 // A segment's own command wins over the control's.
                 node.command = segment.command.clone().or_else(|| self.command.clone());
-                let choose = self.on_change.clone().filter(|_| live && (!chosen || self.reselect));
+                let choose = self
+                    .on_change
+                    .clone()
+                    .filter(|_| live && (!chosen || self.reselect));
                 let toggled = if chosen {
                     accesskit::Toggled::True
                 } else {
@@ -533,17 +536,21 @@ impl RenderOnce for Segmented {
                         control.on_click(move |_, window, cx| handler(index, window, cx))
                     })
                     .children(glyph.map(|glyph| {
-                        div().relative().flex().child(glyph).when(segment.dot, |glyph| {
-                            glyph.child(
-                                div()
-                                    .absolute()
-                                    .top(px(-2.))
-                                    .right(px(-3.))
-                                    .size(tokens::dot::MEDIUM)
-                                    .rounded(radius::PILL)
-                                    .bg(colors.hue(crate::Status::Progress).solid),
-                            )
-                        })
+                        div()
+                            .relative()
+                            .flex()
+                            .child(glyph)
+                            .when(segment.dot, |glyph| {
+                                glyph.child(
+                                    div()
+                                        .absolute()
+                                        .top(px(-2.))
+                                        .right(px(-3.))
+                                        .size(tokens::dot::MEDIUM)
+                                        .rounded(radius::PILL)
+                                        .bg(colors.hue(crate::Status::Progress).solid),
+                                )
+                            })
                     }))
                     .when(!alone, |control| control.child(segment.label))
                     .children(badge)

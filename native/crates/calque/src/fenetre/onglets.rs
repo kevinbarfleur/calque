@@ -37,7 +37,7 @@ impl Onglet {
     fn nom(self) -> &'static str {
         match self {
             Self::Accueil => "Home",
-            Self::Jouer => "Play",
+            Self::Jouer => "To play",
             Self::Repondre => "To answer",
             Self::Notes => "Notes",
         }
@@ -243,7 +243,7 @@ mod tests {
         let mut note = Retour::nouveau(&sujet.depots[0].cle, "Agent", Genre::Page);
         note.avis = Avis::Bon;
         note.enregistrer(&sujet.dossier, Timestamp::now()).unwrap();
-        assert_eq!(dans(Onglet::Repondre), ["jeu", "page"]);
+        assert_eq!(dans(Onglet::Repondre), ["jeu"]);
         assert!(
             dans(Onglet::Notes).is_empty(),
             "« All good » n'est pas une note"
