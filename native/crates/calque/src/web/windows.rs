@@ -180,6 +180,8 @@ struct Hote {
     /// Calque veut la page à l'écran, et elle a quelque chose à montrer.
     voulue: Cell<bool>,
     prete: Cell<bool>,
+    /// Le programme qui tenait la page s'est arrêté, et rien n'a été ouvert depuis.
+    arretee: Cell<bool>,
     /// La page ne fait aucun bruit. `None` : rien ne lui a encore été dit.
     silence: Cell<Option<bool>>,
 }
@@ -214,6 +216,7 @@ fn tourner(
             teintes: Cell::new(None),
             voulue: Cell::new(false),
             prete: Cell::new(false),
+            arretee: Cell::new(false),
             silence: Cell::new(None),
         });
         HOTE.set(Some(ici.clone()));
@@ -443,10 +446,12 @@ impl Hote {
                         log::warn!("page: a program of the engine crashed ({})", sorte.0);
                         return Ok(());
                     }
+                    log::warn!("page: the engine stopped ({})", sorte.0);
                     noter(
                         &ici.etat,
                         Etat::Rate("the Windows page engine stopped".to_string()),
                     );
+                    ici.arretee.set(true);
                     ici.prete.set(false);
                     ici.montrer_ou_cacher();
                     Ok(())
@@ -484,6 +489,12 @@ impl Hote {
     }
 
     fn arriver(&self, resultat: &ICoreWebView2NavigationCompletedEventArgs) -> Result<()> {
+        // Le moteur met de lui-même une page vide à la place de celle qui s'est arrêtée, et la dit arrivée.
+        // Montrée, elle couvrirait « Try again ».
+        if self.arretee.get() {
+            log::info!("page: the engine filled in for the page that stopped");
+            return Ok(());
+        }
         let mut reussie = BOOL(0);
         let mut erreur = COREWEBVIEW2_WEB_ERROR_STATUS::default();
         unsafe {
@@ -540,6 +551,7 @@ impl Hote {
             }
             Ordre::Aller { adresse, chez } => {
                 let Some(vue) = vue else { return };
+                self.arretee.set(false);
                 self.prete.set(false);
                 self.montrer_ou_cacher();
                 noter(&self.etat, Etat::Ouverture);
@@ -562,6 +574,7 @@ impl Hote {
                 if let Some(chez) = &*self.chez.borrow() {
                     chez.poser_le_style();
                 }
+                self.arretee.set(false);
                 if let Some(vue) = vue
                     && let Err(erreur) = unsafe { vue.Reload() }
                 {

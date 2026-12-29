@@ -39,7 +39,7 @@ Kévin lit le `change` du dernier dépôt, pas ceux d'avant. S'il n'a pas regard
 
 **L'accueil.** Kévin l'a demandé le 27 décembre : son Calque est réduit la plupart du temps, et « quand il la réouvre, il est sur l'accueil et il voit tout de suite » ce qu'il y a à regarder. Ta livraison y apparaît avec une image, son `titre`, son `change` et le nombre de tes questions. Choisis l'image avec `image` : une belle vue, plus large que haute, qui dit de quoi il s'agit. Sans elle, Calque prend une image de tes vues ou de ta page.
 
-**Le lien.** Quand tu l'invites à lire, essayer ou répondre, donne-lui le lien que `deposer.py` écrit, pas une page Claude : il l'a demandé le 29 décembre, car ce qu'il répond dans une page Claude n'arrive pas dans Calque. Un clic ouvre Calque au bon livrable. Il faut que le dépôt soit déjà copié sur son ordinateur ; sinon, Calque dit qu'il va arriver.
+**Où le trouver.** Quand tu l'invites à lire, essayer ou répondre, dis-lui que c'est dans Calque, avec le nom du livrable et son dossier : « « Les batailles » est dans Calque, dossier « Combat ». » Il ouvre Calque et le trouve. Pas de page Claude à la place : ce qu'il y répond n'arrive pas dans Calque. Attends que le dépôt soit copié sur son ordinateur pour le lui dire.
 
 **La langue.** À partir de la 1.3, la fenêtre de Calque est en anglais. Tes livraisons, elles, restent en français, la langue dans laquelle il te parle : titres, textes, documents. Mets `lang="fr"` dans `<html>` : les mots que le style des documents ajoute lui-même suivent cette langue.
 

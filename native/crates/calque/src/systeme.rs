@@ -56,49 +56,6 @@ pub fn ramener_devant(fenetre: isize) {
 #[cfg(not(windows))]
 pub fn ramener_devant(_: isize) {}
 
-/// Demande à Windows de confier à Calque les adresses `<protocole>://…`, pour cette personne seulement.
-/// L'installeur l'écrit aussi ; mais Calque se met à jour sans lui, et peut changer de dossier.
-#[cfg(windows)]
-pub fn recevoir_les_liens(protocole: &str, argument: &str) -> std::io::Result<()> {
-    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
-    let large = |texte: &str| -> Vec<u16> { texte.encode_utf16().chain([0]).collect() };
-    let racine = format!("Software\\Classes\\{protocole}");
-    let programme = std::env::current_exe()?;
-    let commande = format!("\"{}\" {argument} \"%1\"", programme.display());
-    let valeurs = [
-        (racine.clone(), "", "URL:Calque".to_string()),
-        (racine.clone(), "URL Protocol", String::new()),
-        (
-            format!("{racine}\\DefaultIcon"),
-            "",
-            format!("\"{}\",0", programme.display()),
-        ),
-        (format!("{racine}\\shell\\open\\command"), "", commande),
-    ];
-    for (cle, nom, valeur) in valeurs {
-        let (cle, nom, valeur) = (large(&cle), large(nom), large(&valeur));
-        let erreur = unsafe {
-            RegSetKeyValueW(
-                HKEY_CURRENT_USER,
-                cle.as_ptr(),
-                nom.as_ptr(),
-                REG_SZ,
-                valeur.as_ptr().cast(),
-                (valeur.len() * 2) as u32,
-            )
-        };
-        if erreur != 0 {
-            return Err(std::io::Error::from_raw_os_error(erreur as i32));
-        }
-    }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-pub fn recevoir_les_liens(_: &str, _: &str) -> std::io::Result<()> {
-    Ok(())
-}
-
 /// On se sert de Calque en ce moment : la fenêtre de devant est la sienne, ou celle d'une page qu'il
 /// montre.
 #[cfg(windows)]

@@ -74,7 +74,7 @@ if ($page) {
     Verifier 'la page reste quand son dessin repart de zéro' ($avant -and $neuf -and (Cube)); Photo 'page-redessinee'
     # Celui qui tient la page peut s'arrêter aussi : là, Calque le dit et propose de recommencer.
     Moteur-De-Pages 'renderer' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    Verifier "une page qui s'arrête le dit" ([bool](Trouver 'Try again') -and -not (Page)); Photo 'page-arretee'
+    Verifier "une page qui s'arrête le dit" ([bool](Trouver 'Try again') -and -not (Page)) ((Get-Content "$env:CALQUE_PROFIL\journal.txt" -Encoding UTF8 | Select-Object -Last 3) -join ' ; '); Photo 'page-arretee'
     Cliquer 'Try again'
     Verifier 'Réessayer la ramène' ([bool](Cube 20)); Photo 'page-revenue'
     $page = Page
@@ -297,11 +297,6 @@ function Son { Select-String -Path "$env:CALQUE_PROFIL\journal.txt" -Pattern 'pa
 Cliquer 'La chanson'; Attendre { Page } 30 | Out-Null; Start-Sleep 1; $montree = Son
 Cliquer 'La cabane'; Start-Sleep 1; $quittee = Son
 Verifier "une page s'entend, puis se tait quand on la quitte" ($montree -eq 'can be heard' -and $quittee -eq 'goes quiet') "$montree, puis $quittee"
-# --- Un lien suivi depuis une conversation : Windows lance Calque avec lui, et celui qui est ouvert y va
-$lien = Start-Process $Programme -ArgumentList '--ouvrir', 'calque://chanson' -PassThru
-Verifier 'un lien ne laisse pas un second Calque' ($lien.WaitForExit(8000))
-Verifier 'il montre ce que le lien nomme' ([bool](Attendre { Page } 20) -and [Win]::GetForegroundWindow() -eq $fenetre); Photo 'lien'
-Cliquer 'La cabane'; Start-Sleep 1
 # Le même programme avec un octet de plus : Windows l'ouvre pareil, et ce n'est plus le même fichier.
 $arrivee = Join-Path $Sortie 'Calque.exe'
 Copy-Item $Programme $arrivee; $flux = [IO.File]::Open($arrivee, 'Append'); $flux.WriteByte(0); $flux.Close()

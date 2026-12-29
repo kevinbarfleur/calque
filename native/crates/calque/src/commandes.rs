@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Chaque commande, et ce qu'elle fait.
-pub const COMMANDES: [(&str, &str); 12] = [
+pub const COMMANDES: [(&str, &str); 11] = [
     (
         "--notes [subject or thread]",
         "gives the notes waiting for a follow-up, and where their photos are",
@@ -35,14 +35,10 @@ pub const COMMANDES: [(&str, &str); 12] = [
         "brings Calque to this subject, without covering the other windows. With no subject, says what \
             it can show",
     ),
-    (
-        "--lien <subject>",
-        "gives the link that opens Calque on this subject, to put in your reply to the person",
-    ),
-    ("--vue <view>", "after --montrer or --lien: on this view"),
+    ("--vue <view>", "after --montrer: on this view"),
     (
         "--element <title>",
-        "after --montrer or --lien: on this drawing, map or chapter, by title or number",
+        "after --montrer: on this drawing, map or chapter, by title or number",
     ),
     (
         "--accueil",
@@ -119,7 +115,6 @@ pub enum Commande {
     Deposer(PathBuf),
     Notes(Option<String>),
     Montrer(AMontrer),
-    Lien(AMontrer),
     Accueil,
     Rangement,
     Revue,
@@ -171,11 +166,8 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
                 let biblio = bibliotheque::lire(livrables);
                 let ou = rangement::ou_est(&biblio, &depot.sujet);
                 let partis = rangement::remplaces(&biblio, depot);
-                let lien = lien_du_depot(&biblio, depot)
-                    .map(|lien| format!("\nGive the person this link, it opens Calque there: {lien}"))
-                    .unwrap_or_default();
                 Ok(format!(
-                    "Delivered: {}\nCalque shows it on its home screen within seconds, and in the list{ou}.{partis}{lien}",
+                    "Delivered: {}\nCalque shows it on its home screen within seconds, and in the list{ou}.{partis}",
                     cible.display()
                 ))
             })
@@ -191,7 +183,6 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
             &reglages::dossier(),
             programme::REPONSE,
         ),
-        Commande::Lien(voulu) => lien(&bibliotheque::lire(livrables), voulu),
         Commande::Accueil => aller_a_l_accueil(&reglages::dossier(), programme::REPONSE),
         Commande::Rangement => Ok(rangement::montrer(
             &bibliotheque::lire(livrables),
@@ -897,26 +888,6 @@ fn montrer(
     })
 }
 
-/// Le lien que la personne suivra depuis sa conversation, quel que soit l'outil où elle parle à son agent.
-fn lien(biblio: &Bibliotheque, voulu: &AMontrer) -> Result<String, String> {
-    let Some(nom) = &voulu.sujet else {
-        return Ok(ce_qui_se_montre(biblio));
-    };
-    trouver(biblio, nom, voulu).map(|(demande, _)| demande.lien())
-}
-
-/// Le lien de ce qu'un dépôt vient d'apporter : sa première vue.
-fn lien_du_depot(biblio: &Bibliotheque, depot: &Depot) -> Option<String> {
-    let sujet = biblio.sujet(&cle(&depot.sujet))?;
-    let vue = bibliotheque::a_ouvrir(&sujet.vues(None))?.genre;
-    let lien = AVoir {
-        sujet: sujet.cle.clone(),
-        vue,
-        rang: None,
-    };
-    Some(lien.lien())
-}
-
 /// Demande au Calque ouvert de revenir à l'accueil.
 fn aller_a_l_accueil(profil: &Path, patience: Duration) -> Result<String, String> {
     let prise = programme::demander(profil, &Demande::Accueil, patience)
@@ -1465,8 +1436,7 @@ mod tests {
         for (nom, _) in SKILL.iter().skip(1) {
             assert!(liens.contains(nom), "rien ne mène à {nom}");
         }
-        // Une adresse web est un exemple.
-        for lien in (liens.iter()).filter(|lien| !lien.starts_with("https://")) {
+        for lien in liens {
             assert!(skill.join(lien).is_file(), "{lien} n'est pas posé");
         }
         std::fs::write(projet.path().join(FICHE), "# Le jeu").unwrap();

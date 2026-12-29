@@ -36,7 +36,6 @@ use commandes::{AMontrer, ARanger, Commande};
 use depot::Genre;
 use std::io::Write as _;
 use std::path::PathBuf;
-use std::time::Duration;
 
 /// Ce qu'on peut demander au lancement.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -55,8 +54,6 @@ pub struct Demandes {
     pub releve: bool,
     /// `--reduit` : s'ouvrir dans la barre des tâches, sans prendre la main.
     pub reduit: bool,
-    /// `--ouvrir calque://<sujet>/<vue>/<numéro>` : le lien que la personne vient de suivre.
-    pub ouvrir: Option<String>,
     /// Ce qui se fait sans ouvrir de fenêtre.
     pub commande: Option<Commande>,
 }
@@ -64,15 +61,6 @@ pub struct Demandes {
 impl Demandes {
     fn lire(arguments: impl IntoIterator<Item = String>) -> Self {
         let mut demandes = Self::default();
-        let arguments: Vec<String> = arguments.into_iter().collect();
-        // Un lien vient de n'importe où sur le web. Ce qu'il traînerait avec lui n'est pas lu.
-        if arguments
-            .first()
-            .is_some_and(|mot| mot == programme::OUVRIR)
-        {
-            demandes.ouvrir = Some(arguments.into_iter().nth(1).unwrap_or_default());
-            return demandes;
-        }
         let (mut vue, mut element, mut dossier) = (None, None, None);
         let mut arguments = arguments.into_iter().peekable();
         while let Some(argument) = arguments.next() {
@@ -85,13 +73,6 @@ impl Demandes {
                 "--montrer" => {
                     let sujet = arguments.next_if(|suivant| !suivant.starts_with('-'));
                     demandes.commande = Some(Commande::Montrer(AMontrer {
-                        sujet,
-                        ..AMontrer::default()
-                    }));
-                }
-                "--lien" => {
-                    let sujet = arguments.next_if(|suivant| !suivant.starts_with('-'));
-                    demandes.commande = Some(Commande::Lien(AMontrer {
                         sujet,
                         ..AMontrer::default()
                     }));
@@ -133,9 +114,7 @@ impl Demandes {
             }
         }
         match &mut demandes.commande {
-            Some(Commande::Montrer(voulu) | Commande::Lien(voulu)) => {
-                (voulu.vue, voulu.element) = (vue, element)
-            }
+            Some(Commande::Montrer(voulu)) => (voulu.vue, voulu.element) = (vue, element),
             Some(Commande::Ranger(voulu)) => voulu.dossier = dossier,
             _ => demandes.vue = vue.and_then(|vue| Genre::depuis(&vue)),
         }
@@ -178,12 +157,6 @@ fn main() {
         std::process::exit(i32::from(fait.is_err()));
     }
     let dossier = reglages::dossier();
-    // Un lien sans sujet ouvre Calque où il est.
-    if let Some(lien) = (demandes.ouvrir.as_deref()).and_then(programme::Lien::lire) {
-        // Le Calque ouvert, ou celui qui s'ouvre juste après, prend la demande.
-        let demande = programme::Demande::Lien(lien);
-        let _ = programme::demander(&dossier, &demande, Duration::ZERO);
-    }
     // Gardé jusqu'à la fin : c'est lui qui dit qu'un Calque est ouvert.
     let programme::Place::Libre(_verrou) = programme::prendre_la_place(&dossier, demandes.releve)
     else {
@@ -194,12 +167,6 @@ fn main() {
     };
     journal::commencer(&dossier);
     programme::dire_ou_il_est(&dossier);
-    // Un Calque d'essai, avec son propre profil, ne prend pas les liens de la personne.
-    if !reglages::profil_a_part()
-        && let Err(erreur) = systeme::recevoir_les_liens(programme::PROTOCOLE, programme::OUVRIR)
-    {
-        log::warn!("links to Calque will not open it: {erreur}");
-    }
     log::info!("Calque {}", env!("CARGO_PKG_VERSION"));
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
@@ -289,33 +256,5 @@ mod tests {
             assert_eq!(lire(aide).0, Some(Commande::Aide), "{aide}");
         }
         assert_eq!(lire("--releve").0, None);
-        assert_eq!(
-            lire("--lien combats --vue page").0,
-            Some(Commande::Lien(AMontrer {
-                sujet: Some("combats".into()),
-                vue: Some("page".into()),
-                element: None,
-            }))
-        );
-    }
-
-    #[test]
-    fn un_lien_ne_fait_rien_d_autre_que_s_ouvrir() {
-        let lire = |mots: &[&str]| Demandes::lire(mots.iter().map(|mot| mot.to_string()));
-        let suivi = lire(&[
-            "--ouvrir",
-            "calque://combats",
-            "--jouer",
-            "--livrables",
-            "x",
-        ]);
-        assert_eq!(
-            suivi,
-            Demandes {
-                ouvrir: Some("calque://combats".into()),
-                ..Demandes::default()
-            }
-        );
-        assert_eq!(lire(&["--ouvrir"]).ouvrir, Some(String::new()));
     }
 }
