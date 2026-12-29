@@ -214,8 +214,8 @@ impl Fenetre {
                             you are using it, it waits until you are done.",
                     ))
                     .child(paragraphe(
-                        "A deliverable leaves the home screen when you open it, or with a click on “Seen”. To put it \
-                            back, right-click it in the list, then “Mark as not seen”.",
+                        "What you open stays on the home screen, until you click “Done” or newer deliverables \
+                            take its place. To put it back, right-click it in the list, then “Put back on the home screen”.",
                     ))
                     .child(paragraphe(
                         "Every delivery is kept. For each kind of view, Calque shows the most \

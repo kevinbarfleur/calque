@@ -673,22 +673,22 @@ impl Fenetre {
         }
     }
 
-    /// Marquer un sujet comme vu, ou le faire revenir sur l'accueil. Rien pour ce qui est archivé.
+    /// Retirer un sujet de l'accueil, ou l'y remettre. Rien pour ce qui est archivé.
     fn vu_ou_pas(&self, sujet: &Sujet, cx: &mut Context<Self>) -> Option<Action> {
         let (ici, cle) = (cx.weak_entity(), sujet.cle.clone());
-        if self.est_nouveau(sujet, cx) {
-            return Some(Action::new("vu", "Mark as seen").on_select(move |_, cx| {
-                let _ = ici.update(cx, |this, cx| {
-                    this.marquer_comme_vus(std::slice::from_ref(&cle), cx);
-                });
-            }));
+        if self.est_sur_l_accueil(sujet, cx) {
+            return Some(
+                Action::new("vu", "Take off the home screen").on_select(move |_, cx| {
+                    let _ = ici.update(cx, |this, cx| {
+                        this.retirer_de_l_accueil(std::slice::from_ref(&cle), cx);
+                    });
+                }),
+            );
         }
-        (self.peut_redevenir_nouveau(sujet, cx)).then(|| {
-            Action::new("non-vu", "Mark as not seen")
-                .subtitle("It goes back to the home screen.")
-                .on_select(move |_, cx| {
-                    let _ = ici.update(cx, |this, cx| this.marquer_comme_non_vu(&cle, cx));
-                })
+        (self.peut_revenir_sur_l_accueil(sujet, cx)).then(|| {
+            Action::new("non-vu", "Put back on the home screen").on_select(move |_, cx| {
+                let _ = ici.update(cx, |this, cx| this.remettre_sur_l_accueil(&cle, cx));
+            })
         })
     }
 
@@ -889,13 +889,13 @@ impl Fenetre {
         !self.est_archive(sujet) && !reglages::lus(cx).a_vu(&sujet.cle, &dernier.cle, dernier.date)
     }
 
-    fn est_archive(&self, sujet: &Sujet) -> bool {
+    pub(super) fn est_archive(&self, sujet: &Sujet) -> bool {
         (self.biblio.rayon_de(sujet)).is_some_and(est_les_archives)
     }
 
-    /// Il a été vu, et peut redevenir nouveau.
-    pub(super) fn peut_redevenir_nouveau(&self, sujet: &Sujet, cx: &Context<Self>) -> bool {
-        !sujet.depots.is_empty() && !self.est_archive(sujet) && !self.est_nouveau(sujet, cx)
+    /// Il n'est plus sur l'accueil, et peut y revenir.
+    pub(super) fn peut_revenir_sur_l_accueil(&self, sujet: &Sujet, cx: &Context<Self>) -> bool {
+        !sujet.depots.is_empty() && !self.est_archive(sujet) && !self.est_sur_l_accueil(sujet, cx)
     }
 
     /// Le dossier du sujet ouvert s'ouvre avec lui, sauf si on l'a replié à la main.
@@ -907,7 +907,8 @@ impl Fenetre {
         }
     }
 
-    /// Retient que le dernier dépôt du sujet ouvert a été vu.
+    /// Retient que le dernier dépôt du sujet ouvert a été vu. S'il était nouveau, il garde sa place sur
+    /// l'accueil : l'ouvrir ne l'en retire pas.
     pub(super) fn retenir_ce_qu_on_voit(&self, sujet: &Sujet, cx: &mut Context<Self>) {
         let Some(dernier) = sujet.depots.first() else {
             return;
@@ -917,8 +918,12 @@ impl Fenetre {
         {
             return;
         }
+        let nouveau = self.est_nouveau(sujet, cx);
         reglages::changer(cx, |reglages| {
             reglages.marquer_vu(&sujet.cle, &dernier.cle);
+            if nouveau {
+                reglages.garder(&sujet.cle, &dernier.cle);
+            }
         });
     }
 }

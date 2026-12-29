@@ -52,6 +52,9 @@ pub struct Reglages {
     pub vus: BTreeMap<String, String>,
     /// Un sujet jamais ouvert est nouveau si son dernier dépôt est arrivé après ce moment.
     pub vus_depuis: Option<Timestamp>,
+    /// Les livrables ouverts qui restent en grand sur l'accueil, avec le dépôt qu'on y a vu. Absent chez
+    /// quelqu'un dont Calque ne les gardait pas encore.
+    pub gardes: Option<BTreeMap<String, String>>,
 }
 
 impl Default for Reglages {
@@ -65,6 +68,7 @@ impl Default for Reglages {
             rayons: BTreeMap::new(),
             vus: BTreeMap::new(),
             vus_depuis: None,
+            gardes: None,
         }
     }
 }
@@ -85,6 +89,22 @@ impl Reglages {
     /// Le sujet redevient nouveau, quel que soit l'âge de son dernier dépôt.
     pub fn marquer_non_vu(&mut self, sujet: &str) {
         self.vus.insert(sujet.to_string(), String::new());
+        self.ne_plus_garder(sujet);
+    }
+
+    /// Ce dépôt a été ouvert, et reste en grand sur l'accueil.
+    pub fn garde(&self, sujet: &str, depot: &str) -> bool {
+        (self.gardes.as_ref()).is_some_and(|gardes| gardes.get(sujet).is_some_and(|vu| vu == depot))
+    }
+
+    pub fn garder(&mut self, sujet: &str, depot: &str) {
+        (self.gardes.get_or_insert_default()).insert(sujet.to_string(), depot.to_string());
+    }
+
+    pub fn ne_plus_garder(&mut self, sujet: &str) {
+        if let Some(gardes) = &mut self.gardes {
+            gardes.remove(sujet);
+        }
     }
 }
 
@@ -270,5 +290,21 @@ mod tests {
         assert!(!relus.a_vu("cabane", "un", vieux));
         reglages.marquer_vu("cabane", "un");
         assert!(reglages.a_vu("cabane", "un", vieux));
+    }
+
+    #[test]
+    fn un_livrable_garde_sur_l_accueil_ne_l_est_que_pour_ce_depot() {
+        let mut reglages = Reglages::default();
+        assert!(!reglages.garde("cabane", "un"));
+        reglages.garder("cabane", "un");
+        let mut relus: Reglages =
+            serde_json::from_str(&serde_json::to_string(&reglages).unwrap()).unwrap();
+        assert!(relus.garde("cabane", "un") && !relus.garde("cabane", "deux"));
+        relus.ne_plus_garder("cabane");
+        assert!(!relus.garde("cabane", "un"));
+        assert!(
+            relus.gardes.is_some(),
+            "on ne recommence pas à remplir l'accueil"
+        );
     }
 }
