@@ -74,7 +74,7 @@ if ($page) {
     Verifier 'la page reste quand son dessin repart de zéro' ($avant -and $neuf -and (Cube)); Photo 'page-redessinee'
     # Celui qui tient la page peut s'arrêter aussi : là, Calque le dit et propose de recommencer.
     Moteur-De-Pages 'renderer' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    Verifier "une page qui s'arrête le dit" ([bool](Trouver 'Try again') -and -not (Page)); Photo 'page-arretee'
+    Verifier "une page qui s'arrête le dit" ([bool](Trouver 'Try again') -and -not (Page)) ((Get-Content "$env:CALQUE_PROFIL\journal.txt" -Encoding UTF8 | Select-Object -Last 3) -join ' ; '); Photo 'page-arretee'
     Cliquer 'Try again'
     Verifier 'Réessayer la ramène' ([bool](Cube 20)); Photo 'page-revenue'
     $page = Page
