@@ -77,6 +77,7 @@ impl Demandes {
                     }));
                 }
                 "--rangement" => demandes.commande = Some(Commande::Rangement),
+                "--revue" => demandes.commande = Some(Commande::Revue),
                 "--ranger" => {
                     let mut quoi = Vec::new();
                     while let Some(nom) = arguments.next_if(|suivant| !suivant.starts_with('-')) {
@@ -207,6 +208,7 @@ mod tests {
             )
         );
         assert_eq!(lire("--rangement").0, Some(Commande::Rangement));
+        assert_eq!(lire("--revue").0, Some(Commande::Revue));
         assert_eq!(lire("--accueil").0, Some(Commande::Accueil));
         assert_eq!(lire("--reduit").0, None);
         let ranger = |quoi: &[&str], dossier: Option<&str>| {

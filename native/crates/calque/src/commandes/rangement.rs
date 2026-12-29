@@ -2,7 +2,8 @@
 
 use super::enumerer;
 use crate::bibliotheque::{self, Bibliotheque, Etat, Sujet, cle};
-use crate::rayons::{Rayons, cle_du_rayon, nom_valable};
+use crate::depot::Depot;
+use crate::rayons::{Rayons, cle_du_rayon, est_les_archives, nom_valable};
 use crate::temps;
 use jiff::Timestamp;
 use std::path::Path;
@@ -135,7 +136,56 @@ pub(super) fn ou_est(biblio: &Bibliotheque, sujet: &str) -> String {
     }
 }
 
-fn combien(nombre: usize, quoi: &str) -> String {
+/// Ce que cette livraison vient d'envoyer aux archives.
+pub(super) fn remplaces(biblio: &Bibliotheque, depot: &Depot) -> String {
+    let partis: Vec<&str> = (depot.remplace.iter())
+        .filter_map(|nom| biblio.nomme(nom))
+        .filter(|sujet| biblio.rayon_de(sujet).is_some_and(est_les_archives))
+        .map(|sujet| sujet.nom.as_str())
+        .collect();
+    if partis.is_empty() {
+        return String::new();
+    }
+    format!("\nDans les archives : {}.", enumerer(partis.into_iter()))
+}
+
+/// Ce que la personne voit déjà à côté de cette livraison. L'agent ne le sait plus toujours : il le lit
+/// au moment où il peut encore dire ce que son travail rend périmé.
+pub(super) fn voisins(biblio: &Bibliotheque, depot: &Depot) -> Option<String> {
+    let deja = biblio.nomme(&depot.sujet);
+    let ou = (deja.and_then(|sujet| biblio.rayon_de(sujet)))
+        .filter(|nom| !est_les_archives(nom))
+        .unwrap_or(&depot.dossier);
+    let rayons = biblio.rayons();
+    let rayon = (rayons.iter())
+        .find(|rayon| !ou.is_empty() && rayon.cle() == cle_du_rayon(ou))
+        .filter(|rayon| !est_les_archives(rayon.nom))?;
+    let voisins: Vec<String> = (rayon.sujets.iter())
+        .filter(|sujet| deja.is_none_or(|deja| deja.cle != sujet.cle))
+        .filter(|sujet| !depot.remplace.iter().any(|nom| cle(nom) == cle(&sujet.nom)))
+        .map(|sujet| {
+            let quand = temps::court(sujet.date(), Timestamp::now());
+            let titre = sujet
+                .depots
+                .first()
+                .map_or("", |lu| lu.depot.titre.as_str());
+            match titre {
+                "" => format!("\n  - {} ({quand})", sujet.nom),
+                titre => format!("\n  - {} ({quand}) : {titre}", sujet.nom),
+            }
+        })
+        .collect();
+    (!voisins.is_empty()).then(|| {
+        format!(
+            "dans « {} », la personne a aussi ceci. Ce que ton travail rend périmé se nomme dans \
+             « remplace », et part dans les archives :{}",
+            rayon.nom,
+            voisins.concat()
+        )
+    })
+}
+
+pub(super) fn combien(nombre: usize, quoi: &str) -> String {
     match nombre {
         0 => format!("aucun {quoi}"),
         1 => format!("1 {quoi}"),
@@ -241,6 +291,41 @@ mod tests {
         }
         assert_eq!(bibliotheque::lire(ici).sans_rayon().count(), 1);
         assert!(!ici.join(crate::rayons::FICHIER).exists());
+    }
+
+    #[test]
+    fn un_agent_voit_ce_qu_il_y_a_a_cote_et_dit_ce_qu_il_remplace() {
+        let racine = livrables(&[
+            ("La plage", "Lieux"),
+            ("Le port", "Lieux"),
+            ("Le crabe", "Créatures"),
+        ]);
+        let ici = racine.path();
+        let source = tempfile::tempdir().unwrap();
+        let livrer =
+            |remplace: &str, commande: fn(std::path::PathBuf) -> super::super::Commande| {
+                let json = serde_json::json!({
+                    "sujet": "La baie", "fil": "Agent", "dossier": "lieu", "remplace": remplace,
+                    "vues": [{ "vue": "page", "adresse": "https://exemple.fr" }],
+                });
+                std::fs::write(source.path().join("depot.json"), json.to_string()).unwrap();
+                super::super::faire(&commande(source.path().into()), ici)
+            };
+        use super::super::Commande::{Deposer, Verifier};
+        let dit = livrer("la plage", Verifier).unwrap();
+        assert!(
+            dit.contains("dans « Lieux », la personne a aussi ceci"),
+            "{dit}"
+        );
+        assert!(dit.contains("- Le port ("), "{dit}");
+        assert!(!dit.contains("- La plage ("), "{dit}");
+        assert!(!dit.contains("- Le crabe ("), "{dit}");
+        let dit = livrer("Le radeau", Verifier).unwrap_err();
+        assert!(dit.contains("« Le radeau » n'est pas un sujet"), "{dit}");
+        let dit = livrer("La baie", Verifier).unwrap_err();
+        assert!(dit.contains("est le sujet de cette livraison"), "{dit}");
+        let dit = livrer("la plage", Deposer).unwrap();
+        assert!(dit.contains("Dans les archives : « La plage »."), "{dit}");
     }
 
     #[test]

@@ -250,6 +250,8 @@ pub struct Depot {
     pub a_regarder: Vec<String>,
     /// Le dossier de la liste où ranger le sujet. Vide, il n'en demande aucun.
     pub dossier: String,
+    /// Les sujets que cette livraison rend périmés : ils partent dans les archives.
+    pub remplace: Vec<String>,
     /// L'image qui le montre sur l'accueil. Sans elle, Calque en cherche une dans ce qu'il apporte.
     pub image: Option<String>,
     pub vues: Vec<Vue>,
@@ -273,6 +275,8 @@ struct DepotBrut {
     a_regarder: Vec<String>,
     #[serde(default)]
     dossier: String,
+    #[serde(default, deserialize_with = "un_ou_plusieurs")]
+    remplace: Vec<String>,
     #[serde(default)]
     image: Option<String>,
     #[serde(default)]
@@ -318,6 +322,7 @@ impl Depot {
                 change: brut.change.trim().to_string(),
                 a_regarder: brut.a_regarder,
                 dossier: brut.dossier.trim().to_string(),
+                remplace: brut.remplace,
                 image: (brut.image.map(|image| image.trim().to_string()))
                     .filter(|image| !image.is_empty()),
                 vues,

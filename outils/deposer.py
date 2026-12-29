@@ -127,6 +127,9 @@ def verifier(dossier):
         remarques.append("« dossier » manque : ce nouveau sujet arrivera en dehors des dossiers de la liste. "
                          "Ceux du projet sont dans DEPOSER.md")
 
+    if not erreurs:
+        comparer(depot, erreurs, remarques)
+
     presents = set(fichiers_de(dossier))
     cites = {"depot.json"}
 
@@ -196,6 +199,42 @@ def verifier(dossier):
         if inutiles:
             remarques.append(f"{len(inutiles)} fichiers ne servent à aucune vue, dont « {inutiles[0]} »")
     return depot, erreurs, remarques
+
+
+def comparer(depot, erreurs, remarques):
+    """Ce que Kévin a déjà : ce que la livraison remplace, et ce qu'il y a dans le même dossier."""
+    sujets = {}
+    for ici in sorted(LIVRABLES.glob("*/")):
+        depots = sorted((json.loads(f.read_text(encoding="utf-8")) for f in ici.glob("*/depot.json")), key=lambda d: d["date"])
+        if depots:
+            sujets[ici.name] = depots
+    remplace = depot.get("remplace", [])
+    remplace = [remplace] if isinstance(remplace, str) else remplace
+    if not (isinstance(remplace, list) and all(isinstance(nom, str) for nom in remplace)):
+        erreurs.append("« remplace » : une liste de noms de sujets")
+        return
+    ici = cle(depot["sujet"])
+    for nom in remplace:
+        if cle(nom) == ici:
+            erreurs.append(f"« remplace » : « {nom} » est le sujet de cette livraison, elle remplace déjà ses vues")
+        elif cle(nom) not in sujets:
+            erreurs.append(f"« remplace » : « {nom} » n'est pas un sujet déjà déposé")
+
+    def rayon(depots):
+        return next((d["dossier"] for d in reversed(depots) if d.get("dossier")), "")
+    ou = depot.get("dossier") or rayon(sujets.get(ici, []))
+    # Un sujet qu'une livraison plus récente remplace est déjà dans les archives.
+    partis = {cle(nom) for nom in remplace}
+    for autres in sujets.values():
+        for d in autres:
+            vises = d.get("remplace", [])
+            partis |= {c for c in map(cle, [vises] if isinstance(vises, str) else vises)
+                       if c in sujets and sujets[c][-1]["date"] < d["date"]}
+    voisins = [f"\n  - {d[-1]['sujet']} ({d[-1]['date'][:10]}) : {d[-1].get('titre', '')}" for c, d in sujets.items()
+               if ou and c != ici and c not in partis and cle(rayon(d)) == cle(ou)]
+    if voisins:
+        remarques.append(f"dans « {ou} », Kévin a aussi ceci. Ce que ton travail rend périmé se nomme dans « remplace », "
+                         f"et part dans les archives :{''.join(voisins)}")
 
 
 def deja_deposes(depot, dossier):

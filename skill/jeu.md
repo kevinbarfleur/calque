@@ -50,6 +50,7 @@ func _ready() -> void:
 - **Une situation se rejoue à l'identique.** Donne une graine au hasard (`RandomNumberGenerator.seed`), et écris-la dans les arguments. Sans ça, la personne ne juge pas ce que tu as vu.
 - **Trois à cinq boutons**, chacun nommé par ce qu'on y voit, pas par son numéro.
 - **Avant et après** : quand une règle change, un bouton pour chacune, sur la même situation.
+- **Ces départs font partie du jeu.** Quand il change de programme, de scène de départ ou de façon de s'ouvrir, ils changent avec lui, le jour même. Sinon, plus rien ne se joue dans Calque, et personne ne s'en aperçoit.
 - Des boutons dans le jeu pour aller plus vite, mettre en pause ou recommencer aident beaucoup à juger un combat qui se joue tout seul.
 
 ## Dire où on en est

@@ -31,7 +31,7 @@ ordinateur : tu y déposes ce que tu fais, je l'essaie, et j'y laisse mes notes.
 
 L'application ne sait rien d'aucun jeu : elle montre des dossiers. Ce qui change d'un jeu à l'autre tient dans `CALQUE.md`, à la racine du projet. L'agent l'écrit une fois et la relit avant chaque livraison ; la personne la corrige à la main. Un exemple : [essais/combat/CALQUE.md](essais/combat/CALQUE.md).
 
-Le reste, l'agent le trouve dans [la skill](skill/SKILL.md), qui est dans `Calque.exe` : `--skill` la pose dans un projet, à l'endroit où les agents cherchent leurs modes d'emploi. Elle dit comment livrer, quelle vue choisir, comment lire les notes et comment garder la liste rangée. [Toutes les commandes](skill/SKILL.md#les-commandes) y sont ; aucune ne passe devant les fenêtres de la personne, et `--aide` les donne aussi.
+Le reste, l'agent le trouve dans [la skill](skill/SKILL.md), qui est dans `Calque.exe` : `--skill` la pose dans un projet, à l'endroit où les agents cherchent leurs modes d'emploi. Elle dit comment livrer, quelle vue choisir, comment lire les notes et comment garder la liste rangée. Chaque agent y dit ce que sa livraison remplace, et celui qui coordonne les autres passe la liste en revue avec `--revue`. [Toutes les commandes](skill/SKILL.md#les-commandes) y sont ; aucune ne passe devant les fenêtres de la personne, et `--aide` les donne aussi.
 
 ## Où est quoi
 

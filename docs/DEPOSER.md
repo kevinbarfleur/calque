@@ -62,7 +62,11 @@ Kévin a demandé des dossiers le 26 décembre : la liste devenait « le bordel 
 | `Cinématiques` | L'ouverture, les scènes, les films |
 | `Outils` | Calque et ce qui l'entoure |
 
-Le sujet s'y range en arrivant. S'il est déjà dans un dossier, il y reste : c'est peut-être Kévin qui l'y a mis. Il en manque un ? Demande à Tools. Un sujet qui a fini de servir va dans « Archives » : dis-le à Tools, qui l'y met. Rien ne s'efface, et une nouvelle livraison l'en ressort toute seule.
+Le sujet s'y range en arrivant. S'il est déjà dans un dossier, il y reste : c'est peut-être Kévin qui l'y a mis. Il en manque un ? Demande à Tools.
+
+**Dis ce que tu remplaces.** Kévin, le 28 décembre : « On se retrouve avec […] un mélange de pages de présentations qui sont toujours d'actualité, mélangées avec des présentations qui sont plus d'actualité. » Quand ta livraison rend un autre sujet périmé, nomme-le dans `depot.json` : `"remplace": ["Le vieil essai"]`. Il part dans « Archives ». `deposer.py --verifier` te donne ce qu'il y a déjà dans le même dossier. Une nouvelle version du même sujet n'en a pas besoin. Rien ne s'efface, et une nouvelle livraison ressort un sujet des archives toute seule.
+
+L'ensemble de la liste se passe en revue avec `--revue`, comme `skill/SKILL.md` l'explique à « L'agent maître ». Dans ce projet, c'est Tools qui la lance, puisque lui seul atteint l'ordinateur de Kévin. Il te demandera peut-être si ton sujet est encore vrai.
 
 ## Un niveau
 

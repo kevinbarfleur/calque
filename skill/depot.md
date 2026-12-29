@@ -19,6 +19,7 @@ Un dépôt est un dossier : tes fichiers, et un `depot.json` qui les décrit. Ce
 |---|---|
 | `sujet` | Ce que la personne choisit dans la liste de gauche. Obligatoire. Toujours écrit pareil : un autre nom ouvre un autre sujet. |
 | `dossier` | Le dossier de la liste où ranger ce sujet, 40 lettres au plus. Reprends un nom qui existe déjà : `--rangement` les donne. Il ne sert que si personne n'a encore rangé ce sujet : ce qui est rangé à la main ne bouge pas. |
+| `remplace` | Les sujets que cette livraison rend périmés, par leur nom : `["Le vieil essai"]`. Ils partent dans les archives, sans rien effacer. Pas besoin pour une version plus récente du même sujet : elle remplace déjà les vues qu'elle apporte. |
 | `fil` | Qui livre : ton rôle, ou le nom de ta conversation. Obligatoire. C'est à lui que la personne laisse sa note, et `--notes "Règles"` la donne. |
 | `titre` | Cette livraison en quelques mots. |
 | `change` | Ce qui est nouveau, en une ou deux phrases. Ce qui est seulement proposé, ou pas essayé, se dit ici. |

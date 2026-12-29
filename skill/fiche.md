@@ -16,8 +16,9 @@ Ne pose pas une question dont la réponse est dans le projet. Ce que tu as dû d
 4. **Quand je travaille sur… je montre…** : pour chaque sorte de travail, le sujet, la vue, et ce qu'elle doit contenir pour qu'on puisse décider.
 5. **Comment le jeu s'ouvre** : la commande d'export, les arguments qui mènent droit à une situation, ce que `Calque.dire` écrit. S'il manque de quoi partir d'une situation précise, c'est la première chose à ajouter au jeu : [jeu.md](jeu.md) explique comment.
 6. **Le style du jeu** : ses couleurs, sa police et ses mots, pour ce qui le montre. Les documents ont déjà le leur, celui de Calque : [document.md](document.md). Dis seulement d'où viennent leurs images, et l'`--ambiance` de chaque sujet.
-7. **Ce que la personne veut**, dans ses mots, avec la date. Rien que tu aies déduit.
-8. **À trancher**.
+7. **Qui passe la liste en revue**, et quand : l'agent maître, celui qui coordonne les autres. [SKILL.md](SKILL.md) dit comment, à « Garder la liste rangée ».
+8. **Ce que la personne veut**, dans ses mots, avec la date. Rien que tu aies déduit.
+9. **À trancher**.
 
 Avant de la garder, relis-la comme si tu ne connaissais rien au projet : saurais-tu quoi déposer demain ? Enlève chaque phrase qui serait vraie pour n'importe quel jeu.
 
@@ -66,6 +67,10 @@ unités sur trente se battent, la boutique marche, il n'y a pas encore de son.
 Fond `#17161c`, équipe orange `#e58a5c`, équipe bleue `#62a9d8`. Police : `interface/polices/`.
 On dit « manche », « unité », « graine ». Pas de rouge et vert pour comparer : ce sont déjà les dégâts et les soins.
 Un document s'ouvre sur le plateau, redessiné avec les images de `unites/`, au moment dont il parle. `--ambiance: #4a4560`.
+
+## Qui range
+La conversation « Production », qui répartit le travail : `--revue` à la fin de chaque étape, et après chaque
+export qui change les arguments du jeu.
 
 ## Ce que la personne veut
 - « Montre-moi le combat, pas un paragraphe sur le combat. » (12 mars)

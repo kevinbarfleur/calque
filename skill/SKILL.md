@@ -45,6 +45,7 @@ $calque = Get-Content "$env:LOCALAPPDATA\Calque\programme.txt" -Encoding UTF8
 | `--montrer <sujet>` | Amène Calque sur ce sujet, sans passer devant les autres fenêtres. `--vue dessins` choisit la vue, et `--element "La boutique"` l'image, le plan ou le chapitre. Sans sujet, dit ce qu'il peut montrer. |
 | `--accueil` | Amène Calque sur son accueil, où la personne voit ce qui est nouveau et ce qui l'attend. Une livraison le fait déjà. |
 | `--rangement` | Donne la liste de gauche telle que la personne la voit : ses dossiers, et ce qu'il y a dans chacun. |
+| `--revue` | Aide à remettre la liste en ordre : ce qui ne s'ouvre plus, ce qui a vieilli, et ce que montre chaque sujet. |
 | `--ranger <sujet> --dossier <nom>` | Met un ou plusieurs sujets dans un dossier de la liste. `Archives` les archive, `aucun` les en sort. |
 | `--skill .` | Remet cette skill à jour, après une nouvelle version de Calque. `CALQUE.md` ne change pas. |
 
@@ -56,7 +57,7 @@ Aucune ne passe devant les fenêtres de la personne, ni ne lui prend le clavier.
 2. **Choisis le sujet et la vue**, avec la fiche. Une livraison pose une ou deux questions, celles qui font avancer. Elle ne raconte pas ta journée.
 3. **Prépare un dossier hors du projet**, dans le dossier temporaire par exemple : tes fichiers et `depot.json`. Le format est dans [depot.md](depot.md). Lis aussi [document.md](document.md) pour ce qui se lit dans une page : Calque en fournit le style. Et [jeu.md](jeu.md) pour un jeu qui se joue dans la fenêtre.
 4. **Regarde-le comme elle le verra** : chaque image, la page à la largeur de Calque, en clair et en sombre, le jeu lancé sans fenêtre et ce qu'il écrit. Ce que tu n'as pas pu essayer, dis-le dans `change`.
-5. **Dépose.** La commande refuse un dossier incomplet et dit pourquoi. Lis aussi ses « À savoir », et où elle a rangé le sujet. **Tu n'as rien d'autre à lancer** : Calque se met de lui-même sur l'accueil, et la personne y trouve ta livraison dès qu'elle rouvre la fenêtre.
+5. **Dépose**, après un `--verifier`. La commande refuse un dossier incomplet et dit pourquoi. Lis aussi ses « À savoir » : ils disent ce que la personne a déjà à côté, et c'est le moment de nommer dans `remplace` ce que ton travail rend périmé. **Tu n'as rien d'autre à lancer** : Calque se met de lui-même sur l'accueil, et la personne y trouve ta livraison dès qu'elle rouvre la fenêtre.
 6. **Préviens en une phrase** : quoi essayer, dans quel sujet, et ce que tu veux savoir. « Le combat des deux soigneurs est dans Calque, sujet « Les combats » : est-ce qu'il traîne ? »
 
 **Dépose dès que tu as quelque chose à montrer**, sans attendre qu'on te le demande. L'accueil met ta livraison en avant avec son image, son `titre`, son `change` et le nombre de tes questions : ce sont eux qui donnent envie de l'ouvrir. Soigne-les, et choisis l'image avec `image` dans `depot.json`.
@@ -100,15 +101,35 @@ Une note porte parfois sur ta façon de montrer : « trop de texte », « mets t
 
 ## Garder la liste rangée
 
-La liste de gauche est le bureau de la personne. La tenir en ordre est ton travail, pas le sien : elle peut ranger à la souris, mais elle ne devrait jamais en avoir besoin.
+La liste de gauche est le bureau de la personne. La tenir en ordre est votre travail, pas le sien : elle peut ranger à la souris, mais elle ne devrait jamais en avoir besoin.
 
-- **Chaque dépôt nomme son dossier**, avec `dossier` dans `depot.json` : `"dossier": "Combat"`. Le sujet s'y range en arrivant.
+### Chaque agent, quand il livre
+
+- **Nomme le dossier**, avec `dossier` dans `depot.json` : `"dossier": "Combat"`. Le sujet s'y range en arrivant.
 - **Reprends les dossiers qui existent.** Regarde `--rangement` avant d'en inventer un. Un par domaine du jeu, de trois à sept en tout, avec un nom court et courant : Combat, Créatures, Personnages, Lieux, Objets, Interfaces, Sons, Documents. Calque lui donne son icône et sa couleur d'après ce nom.
-- **Archive ce qui a fini de servir** : une piste abandonnée, un essai remplacé par un autre sujet, un sujet où tout est bon et où plus rien n'est prévu. `--ranger "Le vieil essai" --dossier Archives`. Rien ne s'efface, et une nouvelle livraison en ressort le sujet toute seule.
+- **Reprends un sujet qui existe**, plutôt que d'en ouvrir un à côté. Un nouveau sujet est une nouvelle chose à suivre, pas une nouvelle étape.
+- **Dis ce que tu remplaces**, avec `remplace` : `"remplace": ["Le vieil essai"]`. Ce sujet part dans « Archives ». Tu l'as peut-être oublié, ou un autre agent l'a livré : `--verifier` te donne ce qu'il y a déjà dans le même dossier.
 - **Ce qui est déjà dans un dossier y reste**, sauf pour l'archiver ou si la personne le demande : c'est peut-être elle qui l'y a mis.
-- **Dis en une phrase ce que tu as déplacé**, quand tu ranges autre chose que ta propre livraison.
 
-C'est l'affaire d'un instant, au moment de livrer. Quand la personne dit « range la liste », passe-la en revue tout entière.
+Rien ne s'efface jamais, et une nouvelle livraison ressort toute seule un sujet des archives.
+
+### L'agent maître, de temps en temps
+
+Chacun ne voit que son travail. Il faut quelqu'un qui voie l'ensemble : c'est l'agent qui coordonne les autres, celui à qui la personne parle d'habitude. Si tu travailles seul, c'est toi. La fiche du projet dit qui c'est.
+
+Il passe la liste en revue quand une étape se termine, quand plusieurs livraisons sont arrivées depuis la dernière fois, quand le jeu change de forme, et quand la personne dit « range la liste » :
+
+1. **Lance `--revue`.** Elle commence par ce qui cloche, puis donne chaque sujet avec ce qu'il montre, de quand, et par qui.
+2. **Répare « À reprendre ».**
+   - *Ne s'ouvre plus* : redépose une version qui s'ouvre, ou archive.
+   - *Son programme a changé* : la fiche décrit une ancienne version. Redépose-la avec le bon `change`.
+   - *Rien de nouveau à jouer* : le jeu ne sait sans doute plus s'ouvrir sur une situation. C'est à réparer dans le jeu, avant les documents suivants : [jeu.md](jeu.md).
+   - *Une note attend* : fais-la suivre à l'agent qui a livré.
+3. **Relis chaque sujet**, et demande-toi s'il est encore vrai, et s'il sert encore. Archive une piste abandonnée, une proposition déjà tranchée ou déjà faite, un document qu'un autre contredit, un sujet où tout est bon et où plus rien n'est prévu : `--ranger "Le vieil essai" --dossier Archives`. Si tu ne sais pas, demande à l'agent qui l'a livré, ou laisse.
+4. **Compare avec le travail récent.** Ce qui a été fait et qui se joue, se regarde ou s'écoute, mais qui n'est pas dans Calque, se demande à son auteur.
+5. **Dis en deux phrases** à la personne ce que tu as archivé et ce qui manque.
+
+Il ne range pas à la place des autres : quand un agent oublie toujours la même chose, il corrige la fiche, ou les règles du projet.
 
 ## Ce qui ne change pas
 

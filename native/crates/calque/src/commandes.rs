@@ -3,10 +3,11 @@
 //! `Calque.exe`.
 
 mod rangement;
+mod revue;
 
 pub use rangement::ARanger;
 
-use crate::bibliotheque::{self, Bibliotheque, Sujet, cle, nom_de, reste_dans_le_depot};
+use crate::bibliotheque::{self, Bibliotheque, Etat, Sujet, cle, nom_de, reste_dans_le_depot};
 use crate::depot::{self, Depot, Element, Genre};
 use crate::document;
 use crate::programme::{self, AVoir, Demande};
@@ -24,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Chaque commande, et ce qu'elle fait.
-pub const COMMANDES: [(&str, &str); 10] = [
+pub const COMMANDES: [(&str, &str); 11] = [
     (
         "--notes [sujet ou fil]",
         "donne les notes qui attendent une suite, et où sont leurs photos",
@@ -52,6 +53,11 @@ pub const COMMANDES: [(&str, &str); 10] = [
         "--ranger <sujet> --dossier <nom>",
         "met un ou plusieurs sujets dans un dossier de la liste. « Archives » les archive, « aucun » \
          les en sort",
+    ),
+    (
+        "--revue",
+        "aide à remettre la liste en ordre : ce qui ne s'ouvre plus, ce qui a vieilli, et ce que montre \
+         chaque sujet",
     ),
     (
         "--verifier <dossier>",
@@ -111,6 +117,7 @@ pub enum Commande {
     Montrer(AMontrer),
     Accueil,
     Rangement,
+    Revue,
     Ranger(ARanger),
     Skill(PathBuf),
     Aide,
@@ -156,9 +163,11 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
             examen.dire(|depot, json| {
                 let cible = ranger(dossier, depot, json, livrables, Timestamp::now())
                     .map_err(|erreur| format!("Rien n'est déposé : {erreur}"))?;
-                let ou = rangement::ou_est(&bibliotheque::lire(livrables), &depot.sujet);
+                let biblio = bibliotheque::lire(livrables);
+                let ou = rangement::ou_est(&biblio, &depot.sujet);
+                let partis = rangement::remplaces(&biblio, depot);
                 Ok(format!(
-                    "Déposé : {}\nCalque le montre sur l'accueil dans les secondes qui suivent, et dans la liste{ou}.",
+                    "Déposé : {}\nCalque le montre sur l'accueil dans les secondes qui suivent, et dans la liste{ou}.{partis}",
                     cible.display()
                 ))
             })
@@ -176,6 +185,10 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
         ),
         Commande::Accueil => aller_a_l_accueil(&reglages::dossier(), programme::REPONSE),
         Commande::Rangement => Ok(rangement::montrer(
+            &bibliotheque::lire(livrables),
+            Timestamp::now(),
+        )),
+        Commande::Revue => Ok(revue::passer(
             &bibliotheque::lire(livrables),
             Timestamp::now(),
         )),
@@ -437,6 +450,7 @@ impl Examen {
             "sujet",
             "fil",
             "dossier",
+            "remplace",
             "date",
             "titre",
             "image",
@@ -546,6 +560,25 @@ impl Examen {
                 "la liste a des dossiers, et ce sujet n'est dans aucun : le nommer dans « dossier ». Il y a {}",
                 enumerer(rayons.iter().map(|rayon| rayon.nom))
             ));
+        }
+        for nom in &depot.remplace {
+            match biblio.nomme(nom) {
+                _ if cle(nom) == cle(&depot.sujet) => self.erreurs.push(format!(
+                    "« remplace » : « {nom} » est le sujet de cette livraison, elle remplace déjà ses vues"
+                )),
+                None => self.erreurs.push(format!(
+                    "« remplace » : « {nom} » n'est pas un sujet de la liste. Il y a {}",
+                    enumerer(biblio.sujets.iter().map(|sujet| sujet.nom.as_str()))
+                )),
+                Some(ancien) if ancien.etat() == Etat::Note => self.remarques.push(format!(
+                    "« {} » part dans les archives avec une note qui attend une suite : la lire avant",
+                    ancien.nom
+                )),
+                Some(_) => {}
+            }
+        }
+        if let Some(voisins) = rangement::voisins(&biblio, depot) {
+            self.remarques.push(voisins);
         }
         let Some(sujet) = biblio.nomme(&depot.sujet) else {
             let autres: Vec<String> = biblio
