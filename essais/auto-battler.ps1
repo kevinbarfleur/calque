@@ -106,9 +106,9 @@ Verifier 'un dossier complet est déposé, et rangé dans la liste' ($dit -match
 Verifier 'le style des documents voyage avec lui' ([bool](Get-ChildItem "$range\*\calque\document.css"))
 Verifier 'il arrive dans la liste, dans son dossier' ([bool](Trouver 'Combat, 1 new' 'ListItem' 10))
 Verifier "et l'accueil le met en avant" ([bool](Trouver "Open `“$sujet`”" 'Button')); Start-Sleep 2; Photo 'l-accueil'; Noms 'noms-accueil-livre.txt'
-# Un « Vu » de trop se reprend.
-Cliquer 'Seen' 'Button'
-Verifier 'vu, il quitte l''accueil' ([bool](Trouver 'Combat' 'ListItem') -and [bool](Trouver 'Undo' 'Button')); Photo 'vu'
+# Un « Done » de trop se reprend.
+Cliquer 'Done' 'Button'
+Verifier 'fini, il quitte l''accueil' ([bool](Trouver 'Combat' 'ListItem') -and [bool](Trouver 'Undo' 'Button')); Photo 'fini'
 Cliquer 'Undo' 'Button'
 Verifier 'et il y revient' ([bool](Trouver 'Combat, 1 new' 'ListItem') -and [bool](Trouver "Open `“$sujet`”" 'Button'))
 
@@ -264,6 +264,7 @@ if ($fenetre) {
     } 10
     Noms 'noms-rouvert.txt'
     Verifier "sur l'accueil" ([bool]$redit)
+    Verifier 'ce qu''on a ouvert y reste en grand' ([bool](Trouver "Open `“$sujet`”" 'Button') -and [bool](Trouver "Open `“Le chantier`”" 'Button') -and [bool](Trouver 'Combat' 'ListItem'))
 }
 if ($calque) { $calque.CloseMainWindow() | Out-Null; $calque.WaitForExit(8000) | Out-Null; if (-not $calque.HasExited) { $calque.Kill() } }
 $feuille = (Get-ChildItem "$range\*\calque\document.css" | Select-Object -Last 1).FullName

@@ -1,4 +1,7 @@
-//! L'accueil : ce qui est nouveau en premier, puis les dernières livraisons et les notes sans suite.
+//! L'accueil : les livrables récents en grand, puis les dernières livraisons et les notes sans suite.
+//!
+//! Un livrable y reste une fois ouvert. Il part quand on clique « Done », ou quand de plus récents prennent
+//! sa place.
 //!
 //! Il s'ouvre avec Calque, et revient de lui-même quand un agent livre quelque chose (`revenir_seul`) :
 //! en rouvrant la fenêtre, on voit tout de suite ce qu'il y a à regarder.
@@ -41,6 +44,8 @@ use ui::{
 const LARGEUR: Pixels = px(1140.);
 /// Au-delà, les livrables se lisent dans la liste.
 const FICHES: usize = 24;
+/// Ce qu'on a déjà ouvert reste en grand tant qu'il tient là : le premier, et deux rangées de cartes.
+const PLACES: usize = 7;
 const LIVRAISONS: usize = 9;
 const NOTES: usize = 9;
 /// Une réponse plus longue cacherait à qui elle s'adresse.
@@ -59,13 +64,50 @@ pub(super) struct Accueil {
     attend: bool,
     /// Ce qu'on regardait quand l'accueil est venu tout seul.
     pub d_ou: Option<String>,
-    /// Ce qu'on vient de marquer comme vu, avec ce que les réglages en disaient : de quoi l'annuler.
-    pub juste_vus: Vec<(String, Option<String>)>,
+    /// Ce qu'on vient de retirer, avec ce que les réglages en disaient : de quoi l'annuler.
+    pub juste_retires: Vec<Retire>,
 }
 
-/// Un livrable à regarder.
+/// Un livrable retiré de l'accueil : le dépôt qu'on y avait vu, et celui qu'on y gardait.
+pub(super) struct Retire {
+    cle: String,
+    vu: Option<String>,
+    garde: Option<String>,
+}
+
+/// Où en est un livrable, pour l'accueil.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Etape {
+    /// Pas encore ouvert.
+    Nouveau,
+    /// Ouvert, et pas retiré.
+    Garde,
+    /// Retiré, ou d'avant.
+    Parti,
+}
+
+/// Ce que l'accueil montre en grand, du plus récent au plus ancien. Rien de nouveau n'en manque ; le déjà
+/// ouvert y reste jusqu'à ce que de plus récents prennent les places.
+fn en_grand(etapes: impl IntoIterator<Item = Etape>) -> Vec<bool> {
+    let mut prises = 0;
+    (etapes.into_iter())
+        .map(|etape| {
+            let montre = match etape {
+                Etape::Nouveau => true,
+                Etape::Garde => prises < PLACES,
+                Etape::Parti => false,
+            };
+            prises += usize::from(montre);
+            montre
+        })
+        .collect()
+}
+
+/// Un livrable montré en grand.
 struct Nouveau<'a> {
     sujet: &'a Sujet,
+    /// Il n'a pas encore été ouvert.
+    a_voir: bool,
     signe: Signe,
     rayon: Option<&'a str>,
     genre: Option<Genre>,
@@ -135,7 +177,7 @@ impl Fenetre {
     fn quitter_pour_l_accueil(&mut self, cx: &mut Context<Self>) {
         self.accueil.attend = false;
         self.accueil.survolee = None;
-        self.accueil.juste_vus.clear();
+        self.accueil.juste_retires.clear();
         // Déjà sur l'accueil, on garde le chemin du retour.
         if let Some(cle) = self.ouvert.take() {
             self.accueil.d_ou = Some(cle);
@@ -208,24 +250,76 @@ impl Fenetre {
         Vignette::EnCours
     }
 
-    pub(super) fn marquer_comme_vus(&mut self, cles: &[String], cx: &mut Context<Self>) {
-        let biblio = self.biblio.clone();
-        let vus = &reglages::lus(cx).vus;
-        self.accueil.juste_vus = (cles.iter())
-            .map(|cle| (cle.clone(), vus.get(cle).cloned()))
-            .collect();
-        for sujet in cles.iter().filter_map(|cle| biblio.sujet(cle)) {
-            self.retenir_ce_qu_on_voit(sujet, cx);
+    /// Les livrables montrés en grand, du plus récent au plus ancien.
+    fn sur_l_accueil<'a>(&self, biblio: &'a Bibliotheque, cx: &Context<Self>) -> Vec<&'a Sujet> {
+        let reglages = reglages::lus(cx);
+        let etapes = biblio.sujets.iter().map(|sujet| {
+            let garde = |sujet: &Sujet| {
+                (sujet.depots.first()).is_some_and(|depot| reglages.garde(&sujet.cle, &depot.cle))
+            };
+            match sujet {
+                sujet if self.est_nouveau(sujet, cx) => Etape::Nouveau,
+                sujet if garde(sujet) && !self.est_archive(sujet) => Etape::Garde,
+                _ => Etape::Parti,
+            }
+        });
+        (biblio.sujets.iter().zip(en_grand(etapes)))
+            .filter_map(|(sujet, montre)| montre.then_some(sujet))
+            .collect()
+    }
+
+    pub(super) fn est_sur_l_accueil(&self, sujet: &Sujet, cx: &Context<Self>) -> bool {
+        (self.sur_l_accueil(&self.biblio, cx).iter()).any(|montre| montre.cle == sujet.cle)
+    }
+
+    /// Avant la 1.3.2, ouvrir un livrable le retirait de l'accueil : la première fois, les plus récents y
+    /// reviennent.
+    pub(super) fn garder_les_recents(&self, cx: &mut Context<Self>) {
+        if reglages::lus(cx).gardes.is_some() || self.biblio.sujets.is_empty() {
+            return;
         }
+        let recents: Vec<(String, String)> = (self.biblio.sujets.iter())
+            .filter(|sujet| !self.est_archive(sujet))
+            .take(PLACES)
+            .filter(|sujet| !self.est_nouveau(sujet, cx))
+            .filter_map(|sujet| Some((sujet.cle.clone(), sujet.depots.first()?.cle.clone())))
+            .collect();
+        reglages::changer(cx, |reglages| {
+            reglages.gardes = Some(recents.into_iter().collect());
+        });
+    }
+
+    /// « Done » : on en a fini avec ces livrables.
+    pub(super) fn retirer_de_l_accueil(&mut self, cles: &[String], cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let avant = reglages::lus(cx);
+        self.accueil.juste_retires = (cles.iter())
+            .map(|cle| Retire {
+                cle: cle.clone(),
+                vu: avant.vus.get(cle).cloned(),
+                garde: (avant.gardes.as_ref()).and_then(|gardes| gardes.get(cle).cloned()),
+            })
+            .collect();
+        reglages::changer(cx, |reglages| {
+            for sujet in cles.iter().filter_map(|cle| biblio.sujet(cle)) {
+                if let Some(dernier) = sujet.depots.first() {
+                    reglages.marquer_vu(&sujet.cle, &dernier.cle);
+                }
+                reglages.ne_plus_garder(&sujet.cle);
+            }
+        });
         self.accueil.survolee = None;
         cx.notify();
     }
 
-    /// Le dernier « Vu » n'a pas eu lieu.
-    fn annuler_les_vus(&mut self, cx: &mut Context<Self>) {
-        let avant = std::mem::take(&mut self.accueil.juste_vus);
+    /// Le dernier « Done » n'a pas eu lieu.
+    fn annuler_le_retrait(&mut self, cx: &mut Context<Self>) {
+        let avant = std::mem::take(&mut self.accueil.juste_retires);
         reglages::changer(cx, |reglages| {
-            for (cle, vu) in avant {
+            for Retire { cle, vu, garde } in avant {
+                if let Some(garde) = garde {
+                    reglages.garder(&cle, &garde);
+                }
                 match vu {
                     Some(vu) => reglages.vus.insert(cle, vu),
                     None => reglages.vus.remove(&cle),
@@ -237,9 +331,9 @@ impl Fenetre {
 
     /// Fait revenir un livrable sur l'accueil. S'il est ouvert, on y va aussi : resté sous les yeux, il
     /// redeviendrait vu tout de suite.
-    pub(super) fn marquer_comme_non_vu(&mut self, cle: &str, cx: &mut Context<Self>) {
+    pub(super) fn remettre_sur_l_accueil(&mut self, cle: &str, cx: &mut Context<Self>) {
         reglages::changer(cx, |reglages| reglages.marquer_non_vu(cle));
-        self.accueil.juste_vus.clear();
+        self.accueil.juste_retires.clear();
         if self.ouvert.as_deref() == Some(cle) {
             self.aller_a_l_accueil(cx);
         }
@@ -297,12 +391,12 @@ impl Fenetre {
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let maintenant = Timestamp::now();
-        let nouveaux: Vec<Nouveau> = (biblio.sujets.iter())
-            .filter(|sujet| self.est_nouveau(sujet, cx))
+        let nouveaux: Vec<Nouveau> = (self.sur_l_accueil(biblio, cx).into_iter())
             .map(|sujet| {
                 let (signe, rayon) = self.signe_de(biblio, sujet);
                 Nouveau {
                     sujet,
+                    a_voir: self.est_nouveau(sujet, cx),
                     signe,
                     rayon,
                     genre: a_ouvrir(&sujet.vues(None)).map(|vue| vue.genre),
@@ -345,11 +439,11 @@ impl Fenetre {
                     .pt(space::XL)
                     .when(cles.len() > 1, |ligne| {
                         ligne.child(
-                            Button::new("accueil.tout-vu", "Mark all as seen")
+                            Button::new("accueil.tout-retirer", "Clear the home screen")
                                 .variant(ButtonVariant::Ghost)
                                 .icon(IconName::CheckCheck)
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.marquer_comme_vus(&cles, cx);
+                                    this.retirer_de_l_accueil(&cles, cx);
                                 })),
                         )
                     })
@@ -390,13 +484,13 @@ impl Fenetre {
             .into_any_element()
     }
 
-    /// Après un « Vu », ce qui a quitté l'accueil et le bouton pour le rappeler.
+    /// Après un « Done », ce qui a quitté l'accueil et le bouton pour le rappeler.
     fn de_quoi_annuler(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> Option<Div> {
         let couleurs = cx.theme().colors;
-        let dit = match self.accueil.juste_vus.as_slice() {
+        let dit = match self.accueil.juste_retires.as_slice() {
             [] => return None,
-            [(cle, _)] => format!("“{}” is marked as seen.", biblio.sujet(cle)?.nom),
-            plusieurs => format!("{} deliverables are marked as seen.", plusieurs.len()),
+            [seul] => format!("“{}” is off the home screen.", biblio.sujet(&seul.cle)?.nom),
+            plusieurs => format!("{} deliverables are off the home screen.", plusieurs.len()),
         };
         Some(
             div()
@@ -414,7 +508,7 @@ impl Fenetre {
                 .child(
                     Button::new("accueil.annuler", "Undo")
                         .icon(IconName::RotateCcw)
-                        .on_click(cx.listener(|this, _, _, cx| this.annuler_les_vus(cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.annuler_le_retrait(cx))),
                 ),
         )
     }
@@ -430,6 +524,8 @@ impl Fenetre {
         cx: &mut Context<Self>,
     ) -> Div {
         let couleurs = cx.theme().colors;
+        // Ce qu'on a déjà ouvert reste en grand, mais n'attend plus.
+        let nouveaux: Vec<&Nouveau> = nouveaux.iter().filter(|neuf| neuf.a_voir).collect();
         let questions: usize = nouveaux.iter().map(|neuf| neuf.questions).sum();
         let titre = match nouveaux.len() {
             0 => "You have seen everything".to_string(),
@@ -479,7 +575,7 @@ impl Fenetre {
                     ),
             )
             .when(dessine, |tete| {
-                tete.child(self.pile(nouveaux, questions, notes, window, cx))
+                tete.child(self.pile(&nouveaux, questions, notes, window, cx))
             })
     }
 
@@ -487,7 +583,7 @@ impl Fenetre {
     /// au-dessus des notes sans suite. Un fil mène de chaque paquet à son nombre.
     fn pile(
         &self,
-        nouveaux: &[Nouveau],
+        nouveaux: &[&Nouveau],
         questions: usize,
         notes: usize,
         window: &mut Window,
@@ -748,11 +844,11 @@ impl Fenetre {
                             })),
                     )
                     .child(
-                        Button::new("accueil.vedette.vu", "Seen")
+                        Button::new("accueil.vedette.fini", "Done")
                             .size(ControlSize::Large)
                             .icon(IconName::Check)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.marquer_comme_vus(std::slice::from_ref(&a_voir), cx);
+                                this.retirer_de_l_accueil(std::slice::from_ref(&a_voir), cx);
                             })),
                     ),
             );
@@ -900,7 +996,7 @@ impl Fenetre {
         let vu = sur_l_image()
             .id(SharedString::from(format!("accueil.vu.{cle}")))
             .role(Role::Button)
-            .aria_label(format!("Mark “{}” as seen", sujet.nom))
+            .aria_label(format!("Take “{}” off the home screen", sujet.nom))
             .right(px(10.))
             .opacity(0.)
             .group_hover(groupe.clone(), |style| style.opacity(0.9))
@@ -908,9 +1004,9 @@ impl Fenetre {
             .cursor_pointer()
             .occlude()
             .child(ui::icon(IconName::Check, glyph::XS, blanc))
-            .child("Seen")
+            .child("Done")
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.marquer_comme_vus(std::slice::from_ref(&a_voir), cx);
+                this.retirer_de_l_accueil(std::slice::from_ref(&a_voir), cx);
             }));
         let dit = div()
             .flex_1()
@@ -978,15 +1074,15 @@ impl Fenetre {
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let cle = sujet.cle.clone();
-        let non_vu = (self.peut_redevenir_nouveau(sujet, cx)).then(|| {
+        let non_vu = (self.peut_revenir_sur_l_accueil(sujet, cx)).then(|| {
             let cle = cle.clone();
             IconButton::new(
                 format!("{id}.non-vu"),
                 IconName::CircleDot,
-                format!("Mark “{}” as not seen", sujet.nom),
+                format!("Put “{}” back on the home screen", sujet.nom),
             )
             .size(ControlSize::Small)
-            .on_click(cx.listener(move |this, _, _, cx| this.marquer_comme_non_vu(&cle, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.remettre_sur_l_accueil(&cle, cx)))
         });
         let ligne = ListRow::new(id, sujet.nom.clone());
         let ligne = match non_vu {
@@ -1025,7 +1121,7 @@ impl Fenetre {
         let couleurs = cx.theme().colors;
         let mut section = section(
             "Latest deliveries",
-            "Seen or not, in the order they arrive.",
+            "All of them, in the order they arrive.",
             &couleurs,
         );
         let mut jour_d_avant = String::new();
@@ -1139,7 +1235,7 @@ fn section(titre: &'static str, aide: &'static str, couleurs: &Colors) -> Div {
         )
 }
 
-/// Ce que c'est, son dossier, et depuis quand.
+/// Ce que c'est, son dossier, s'il attend encore, et depuis quand.
 fn d_ou_ca_vient(neuf: &Nouveau, maintenant: Timestamp, couleurs: &Colors) -> Div {
     let encre = match neuf.sorte {
         Sorte::Jeu => neuf.sorte.encre(couleurs),
@@ -1176,6 +1272,16 @@ fn d_ou_ca_vient(neuf: &Nouveau, maintenant: Timestamp, couleurs: &Colors) -> Di
                 .truncate()
                 .children(neuf.rayon.map(str::to_string)),
         )
+        // Le rond de la liste : pas encore ouvert.
+        .when(neuf.a_voir, |ligne| {
+            ligne.child(
+                div()
+                    .flex_none()
+                    .size(px(7.))
+                    .rounded(radius::PILL)
+                    .bg(couleurs.hue(Status::Progress).solid),
+            )
+        })
         .child(
             div()
                 .flex_none()
@@ -1414,6 +1520,22 @@ fn dessiner_la_pile(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_livrable_ouvert_reste_en_grand_jusqu_a_ce_que_d_autres_prennent_sa_place() {
+        use Etape::{Garde, Nouveau, Parti};
+        // Ouvert, il garde la première place ; retiré, il s'en va, et rien d'ancien ne prend la sienne.
+        assert_eq!(en_grand([Garde, Nouveau]), [true, true]);
+        assert_eq!(en_grand([Parti, Garde, Parti]), [false, true, false]);
+        // Il part quand assez de plus récents sont arrivés. Rien de nouveau ne se perd.
+        let mut etapes = vec![Nouveau; PLACES - 1];
+        etapes.push(Garde);
+        assert!(en_grand(etapes.clone()).iter().all(|montre| *montre));
+        etapes.insert(0, Nouveau);
+        etapes.push(Nouveau);
+        let montres = en_grand(etapes);
+        assert!(!montres[PLACES] && montres[PLACES + 1]);
+    }
 
     #[test]
     fn la_pile_tient_dans_son_dessin() {

@@ -663,6 +663,7 @@ impl Fenetre {
         }
         self.accueil.vignettes.trier(&biblio.sujets, cx);
         self.groupe_garde = None;
+        self.garder_les_recents(cx);
         if connue.is_none() {
             self.reprendre_les_brouillons();
         }
@@ -845,7 +846,7 @@ impl Fenetre {
         self.message = None;
         self.lieu = None;
         self.accueil.d_ou = None;
-        self.accueil.juste_vus.clear();
+        self.accueil.juste_retires.clear();
         cx.notify();
     }
 
