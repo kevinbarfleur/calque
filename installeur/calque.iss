@@ -86,14 +86,6 @@ Type: files; Name: "{app}\LICENCES.txt"
 Name: "{userprograms}\Calque"; Filename: "{app}\Calque.exe"
 Name: "{userdesktop}\Calque"; Filename: "{app}\Calque.exe"; Check: SurLeBureau
 
-; Un lien vers Calque, suivi dans un navigateur, l'ouvre au bon endroit. Calque le récrit à chaque ouverture
-; (`recevoir_les_liens`, dans systeme.rs).
-[Registry]
-Root: HKCU; Subkey: "Software\Classes\calque"; ValueType: string; ValueData: "URL:Calque"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\calque"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKCU; Subkey: "Software\Classes\calque\DefaultIcon"; ValueType: string; ValueData: """{app}\Calque.exe"",0"
-Root: HKCU; Subkey: "Software\Classes\calque\shell\open\command"; ValueType: string; ValueData: """{app}\Calque.exe"" --ouvrir ""%1"""
-
 [Run]
 Filename: "{app}\Calque.exe"; Description: "Open Calque"; Flags: nowait postinstall skipifsilent
 

@@ -52,7 +52,6 @@ $calque = Get-Content "$env:LOCALAPPDATA\Calque\programme.txt" -Encoding UTF8
 | `--verifier <folder>` | Says what a delivery is missing, without storing anything. |
 | `--notes [subject or thread]` | Gives the notes waiting for a follow-up, and where their photos are. |
 | `--montrer <subject>` | Brings Calque to this subject, without covering the other windows. `--vue dessins` picks the view, and `--element "The shop"` the image, the map or the chapter. With no subject, says what it can show. |
-| `--lien <subject>` | Gives the link that opens Calque on this subject, to put in your reply. `--vue` and `--element` work here too. |
 | `--accueil` | Brings Calque to its home screen, where the person sees what is new and what is waiting for them. A delivery already does it. |
 | `--rangement` | Gives the list on the left as the person sees it: its folders, and what is in each one. |
 | `--revue` | Helps put the list back in order: what no longer opens, what is out of date, and what each subject shows. |
@@ -68,11 +67,11 @@ None of them covers the person's windows or takes their keyboard. A name with a 
 3. **Prepare a folder outside the project**, in the temporary folder for example: your files and `depot.json`. The format is in [depot.md](depot.md). Read [document.md](document.md) too for what is read in a page: Calque provides its style. And [jeu.md](jeu.md) for a game played in the window.
 4. **Look at it as they will see it**: each image, the page at Calque's width, in light and in dark, the game run without a window and what it writes. What you could not try, say it in `change`.
 5. **Deliver**, after a `--verifier`. The command refuses an incomplete folder and says why. Read its “Worth knowing” lines too: they say what the person already has next to it, and this is the moment to name in `remplace` what your work makes out of date. **You have nothing else to run**: Calque goes to its home screen by itself, and the person finds your delivery there as soon as they open the window again.
-6. **Let them know in one sentence, with the link** that `--deposer` has just given you: what to try, and what you want to know. “[Try the fight with two healers](https://…): does it drag?”
+6. **Let them know in one sentence**: what to try, in which subject and which folder, and what you want to know. “The fight with two healers is in Calque, in the “Combat” folder, under “Fights”: does it drag?”
 
 **Deliver as soon as you have something to show**, without waiting to be asked. The home screen puts your delivery forward with its image, its `titre`, its `change` and the number of your questions: these are what make someone want to open it. Take care of them, and choose the image with `image` in `depot.json`.
 
-**Always give the link**, whenever you invite the person to read, try or answer something that is in Calque, even an old delivery (`--lien`). One click opens Calque in the right place, and what they answer there is saved in their note. Never show the same work another way instead, in a page of the chat, an artifact or a file to open: they would answer in a copy that nobody reads. The link is an ordinary web address, so it can be clicked in a terminal, an editor or a chat, whatever tool you run in. Write it as a Markdown link if your tool shows them, or in full if it does not.
+**Send them to Calque, always**, whenever you invite the person to read, try or answer something that is in it, even an old delivery. Name the subject as the list shows it, and its folder: they open Calque and find it there. Never show the same work another way instead, in a page of the chat, an artifact or a file to open: what they would answer in that copy never reaches Calque, nor you.
 
 `--montrer` leads to a precise subject. It is for when the person asks to see something, not after each delivery: the home screen takes care of that, and shows the rest too. If they are using Calque at that moment, it waits, or offers it to them, instead of changing under their eyes.
 

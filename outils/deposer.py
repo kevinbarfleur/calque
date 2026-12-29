@@ -27,8 +27,6 @@ import zipfile
 LIVRABLES = pathlib.Path(os.environ.get("CALQUE_LIVRABLES", "/mnt/project-files/calque/livrables"))
 # Les paquets prêts à partir, à côté des livrables.
 ENVOIS = LIVRABLES.with_name("envois")
-# La page qui ouvre Calque, la même que dans native/crates/calque/src/programme.rs.
-PAGE = "https://kevinbarfleur.github.io/calque/"
 SUR_LE_PC = "C:\\Users\\kbarf\\Documents\\GitHub\\calque\\livrables"
 VUES = ("jouer", "carte", "dessins", "fiche", "page", "film", "musique", "programme")
 IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
@@ -351,7 +349,6 @@ def deposer(dossier):
     print(f"Déposé : {cible}")
     print(f"{len(fichiers_de(cible))} fichiers, {octets / 1e6:.1f} Mo.")
     print("Préviens le fil Tools avec ce chemin : il le copie sur l'ordinateur de Kévin.")
-    print(f"Le lien qui l'ouvre dans Calque, à donner à Kévin une fois copié : {PAGE}#{cle(depot['sujet'])}/{depot['vues'][0]['vue']}")
 
 
 def emballer(depot):
