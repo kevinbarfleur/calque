@@ -101,17 +101,21 @@ static TRACES: LazyLock<[Arc<[u8]>; 6]> = LazyLock::new(|| {
 });
 
 impl Sujet {
+    /// Sa page pose une question, et la note qui l'accompagne ne dit encore rien.
+    pub fn page_sans_reponse(&self) -> bool {
+        self.demande
+            && (self.vues(None).iter().find(|vue| vue.genre == Genre::Page)).is_some_and(|page| {
+                (self.note(&page.depot.cle, Genre::Page)).is_none_or(|note| note.est_vide())
+            })
+    }
+
     /// Ce qui se lance passe avant tout : c'est ce qu'on cherche des yeux.
     pub fn sorte(&self) -> Sorte {
         let vues = self.vues(None);
         if (vues.iter()).any(|vue| matches!(vue.genre, Genre::Jouer | Genre::Programme)) {
             return Sorte::Jeu;
         }
-        let attend = (vues.iter().find(|vue| vue.genre == Genre::Page)).is_some_and(|page| {
-            self.demande
-                && (self.note(&page.depot.cle, Genre::Page)).is_none_or(|note| note.est_vide())
-        });
-        if attend {
+        if self.page_sans_reponse() {
             return Sorte::Question;
         }
         match self.genre() {

@@ -133,6 +133,7 @@ pub struct Segment {
     label: SharedString,
     face: Option<Face>,
     count: usize,
+    dot: bool,
     disabled: bool,
     command: Option<SharedString>,
 }
@@ -146,6 +147,7 @@ impl Segment {
             label: label.into(),
             face: None,
             count: 0,
+            dot: false,
             disabled: false,
             command: None,
         }
@@ -173,6 +175,12 @@ impl Segment {
         self
     }
 
+    /// A small dot at the corner of the glyph: something waits there.
+    pub fn dot(mut self, dot: bool) -> Self {
+        self.dot = dot;
+        self
+    }
+
     /// A segment that cannot be chosen now.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
@@ -195,6 +203,7 @@ pub struct Segmented {
     disabled: bool,
     stretch: bool,
     icons_only: bool,
+    reselect: bool,
     command: Option<SharedString>,
     on_change: Option<ChangeHandler>,
 }
@@ -217,6 +226,7 @@ impl Segmented {
             disabled: false,
             stretch: false,
             icons_only: false,
+            reselect: false,
             command: None,
             on_change: None,
         }
@@ -248,6 +258,13 @@ impl Segmented {
     /// header (PAN-24). The label stays the tooltip and the accessible name.
     pub fn icons_only(mut self, icons_only: bool) -> Self {
         self.icons_only = icons_only;
+        self
+    }
+
+    /// Also calls [`Segmented::on_change`] when the selected segment is chosen
+    /// again, such as a section strip that goes back to the top of a section.
+    pub fn reselect(mut self, reselect: bool) -> Self {
+        self.reselect = reselect;
         self
     }
 
@@ -468,7 +485,7 @@ impl RenderOnce for Segmented {
                 node.value = count_text(segment.count);
                 // A segment's own command wins over the control's.
                 node.command = segment.command.clone().or_else(|| self.command.clone());
-                let choose = self.on_change.clone().filter(|_| live && !chosen);
+                let choose = self.on_change.clone().filter(|_| live && (!chosen || self.reselect));
                 let toggled = if chosen {
                     accesskit::Toggled::True
                 } else {
@@ -515,7 +532,19 @@ impl RenderOnce for Segmented {
                     .when_some(choose, |control, handler| {
                         control.on_click(move |_, window, cx| handler(index, window, cx))
                     })
-                    .children(glyph)
+                    .children(glyph.map(|glyph| {
+                        div().relative().flex().child(glyph).when(segment.dot, |glyph| {
+                            glyph.child(
+                                div()
+                                    .absolute()
+                                    .top(px(-2.))
+                                    .right(px(-3.))
+                                    .size(tokens::dot::MEDIUM)
+                                    .rounded(radius::PILL)
+                                    .bg(colors.hue(crate::Status::Progress).solid),
+                            )
+                        })
+                    }))
                     .when(!alone, |control| control.child(segment.label))
                     .children(badge)
                     .child(ring)

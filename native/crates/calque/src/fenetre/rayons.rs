@@ -332,12 +332,15 @@ impl Fenetre {
         &self,
         biblio: &Bibliotheque,
         rayons: &[RayonMontre],
+        filtree: bool,
         maintenant: Timestamp,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let couleurs = cx.theme().colors;
-        let mut libres: Vec<&Sujet> = biblio.sans_rayon().collect();
+        let mut libres: Vec<&Sujet> = (biblio.sans_rayon())
+            .filter(|sujet| self.liste_montre(biblio, sujet))
+            .collect();
         dans_l_ordre(self, &mut libres, cx);
         let mut liste = Vec::new();
         if !libres.is_empty() {
@@ -355,7 +358,7 @@ impl Fenetre {
             );
         }
         for rayon in rayons {
-            liste.push(self.rayon(rayon, maintenant, window, cx));
+            liste.push(self.rayon(rayon, filtree, maintenant, window, cx));
         }
         // Le bas de la liste : y lâcher un sujet le sort de son dossier.
         liste.push(
@@ -396,13 +399,15 @@ impl Fenetre {
     fn rayon(
         &self,
         rayon: &RayonMontre,
+        filtree: bool,
         maintenant: Timestamp,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let cle = rayon.cle();
-        let ouvert = rayon_ouvert(&cle, cx);
+        // Une liste triée montre tout ce qu'elle a gardé : rien ne s'y plie.
+        let ouvert = filtree || rayon_ouvert(&cle, cx);
         let pli = SharedString::from(format!("liste.dossier.{cle}.pli"));
         // En se repliant, il montre encore ses sujets le temps du mouvement.
         let contenu = motion::reveal::draws(pli.clone(), ouvert, window, cx).then(|| {
@@ -435,7 +440,7 @@ impl Fenetre {
         });
         let tete = match &self.nommage {
             Some(Nommage::Renomme(renomme)) if *renomme == cle => self.champ_du_nom(cx),
-            _ => self.tete_du_rayon(rayon, &cle, ouvert, cx),
+            _ => self.tete_du_rayon(rayon, &cle, ouvert, filtree, cx),
         };
         self.zone_de_depot(format!("liste.rayon.{cle}"), Some(rayon.nom), cx)
             .mb(ENTRE_DOSSIERS)
@@ -449,6 +454,7 @@ impl Fenetre {
         rayon: &RayonMontre,
         cle: &str,
         ouvert: bool,
+        filtree: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
@@ -466,7 +472,9 @@ impl Fenetre {
                     .w(FLECHE.0)
                     .flex()
                     .justify_center()
-                    .child(DisclosureMark::new("fleche", ouvert).color(couleurs.text_tertiary)),
+                    .children((!filtree).then(|| {
+                        DisclosureMark::new("fleche", ouvert).color(couleurs.text_tertiary)
+                    })),
             )
             .child(tuile(signes::du_nom(rayon.nom), &couleurs));
         let (vise, plie) = (Vise::Rayon(cle.to_string()), cle.to_string());
@@ -475,9 +483,13 @@ impl Fenetre {
             .metrics(mesures())
             .leading(tete)
             .emphasized(true)
+            .accessory(au_bout(nouveaux, rayon.sujets.len(), &couleurs));
+        if filtree {
+            return ligne.into_any_element();
+        }
+        let ligne = ligne
             .expanded(ouvert)
             .beside(dedans && !ouvert)
-            .accessory(au_bout(nouveaux, rayon.sujets.len(), &couleurs))
             .actions(self.bouton_du_menu(&id, rayon.nom, vise.clone(), cx))
             .on_click(cx.listener(move |_, _, _, cx| {
                 basculer(&plie, cx);

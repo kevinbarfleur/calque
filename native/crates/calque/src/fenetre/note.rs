@@ -5,10 +5,10 @@
 //! écrit (`retours`), et reste là. Rien n'est envoyé : on dit à son agent de lire ses notes, et il les
 //! demande à Calque.
 
-use super::entete::{BoutonsDeFenetre, DansLEntete as _, Deplace as _, HAUTEUR, vide};
+use super::entete::{BoutonsDeFenetre, Deplace as _, HAUTEUR, vide};
 use super::reponses::une_reponse;
 use super::{Ancienne, Fenetre, Message, Montre};
-use crate::bibliotheque::{Bibliotheque, Etat, Sujet, VueMontree};
+use crate::bibliotheque::{Etat, Sujet, VueMontree};
 use crate::depot::Genre;
 use crate::images::Lecture;
 use crate::jeu::Cible;
@@ -472,18 +472,12 @@ impl Fenetre {
         (devant != Devant::default()).then_some(Ou::Devant(devant))
     }
 
-    pub(super) fn colonne_note(
-        &mut self,
-        biblio: &Bibliotheque,
-        montre: &Montre,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    pub(super) fn colonne_note(&mut self, montre: &Montre, cx: &mut Context<Self>) -> AnyElement {
         let couleurs = cx.theme().colors;
         let Some(vue) = montre.vue else {
             return div().into_any_element();
         };
         let maintenant = Timestamp::now();
-        let lien = biblio.lien_du_fil(&vue.depot.depot.fil).map(str::to_string);
         let quand = temps::long(vue.depot.date, maintenant);
         div()
             .w(LARGEUR)
@@ -527,15 +521,6 @@ impl Fenetre {
                                     .child(quand),
                             ),
                     )
-                    .children(lien.map(|lien| {
-                        IconButton::new(
-                            "note.fil",
-                            IconName::MessageSquare,
-                            format!("Open the thread {}", vue.depot.depot.fil),
-                        )
-                        .on_click(move |_, _, cx| cx.open_url(&lien))
-                        .dans_l_entete()
-                    }))
                     .child(vide(space::SM))
                     .child(BoutonsDeFenetre),
             )
@@ -552,7 +537,7 @@ impl Fenetre {
                     .gap(space::XXL)
                     .children(self.version_ancienne(montre, cx))
                     .child(self.ce_qui_arrive(vue, cx))
-                    .child(self.ta_note(montre, vue, cx))
+                    .child(self.ta_note(montre, cx))
                     .children(self.tes_autres_notes(montre, vue, maintenant, cx))
                     .children(self.les_versions(montre.sujet, vue, maintenant, cx)),
             )
@@ -646,7 +631,7 @@ impl Fenetre {
             .into_any_element()
     }
 
-    fn ta_note(&mut self, montre: &Montre, vue: VueMontree, cx: &mut Context<Self>) -> AnyElement {
+    fn ta_note(&mut self, montre: &Montre, cx: &mut Context<Self>) -> AnyElement {
         let couleurs = cx.theme().colors;
         let note = self.note_montree().cloned().unwrap_or_default();
         let bon = note.avis == Avis::Bon;
@@ -662,10 +647,7 @@ impl Fenetre {
                 format!("Your note could not be saved: {erreur}. Calque is trying again.").into(),
                 couleurs.hue(Status::Danger).solid,
             ),
-            None => petit(
-                dire_ou_elle_en_est(&note, &vue.depot.depot.fil),
-                couleurs.text_tertiary,
-            ),
+            None => petit(dire_ou_elle_en_est(&note), couleurs.text_tertiary),
         };
         let message = self.message.clone().map(|message| {
             let sens = if message.rate {
@@ -1036,9 +1018,9 @@ fn paragraphe(
 }
 
 /// Où en est la note, sous ses boutons.
-fn dire_ou_elle_en_est(note: &Retour, fil: &str) -> SharedString {
+fn dire_ou_elle_en_est(note: &Retour) -> SharedString {
     if note.dit_quelque_chose() {
-        format!("Saved. When you are done, tell {fil} to read your notes.").into()
+        "Saved. When you are done, tell your agent to read your notes.".into()
     } else if note.avis == Avis::Bon {
         "Saved: this view is good.".into()
     } else {
@@ -1104,12 +1086,12 @@ mod tests {
     #[test]
     fn une_phrase_dit_ou_en_est_la_note() {
         let mut note = Retour::nouveau("depot", "World", Genre::Dessins);
-        let dire = |note: &Retour| dire_ou_elle_en_est(note, "World").to_string();
+        let dire = |note: &Retour| dire_ou_elle_en_est(note).to_string();
         assert!(dire(&note).starts_with("It saves itself"));
         note.avis = Avis::Bon;
         assert_eq!(dire(&note), "Saved: this view is good.");
         note.ecrire_le_texte("Sauf le crabe.", None);
-        assert!(dire(&note).contains("tell World to read your notes"));
+        assert!(dire(&note).contains("tell your agent to read your notes"));
         let devant = |titre: &str, secondes| {
             ce_que_calque_retient(Some(Ou::Devant(Devant {
                 titre: titre.into(),

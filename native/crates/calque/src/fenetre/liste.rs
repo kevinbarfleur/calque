@@ -3,7 +3,7 @@
 
 use super::entete::{DansLEntete as _, Deplace as _, vide};
 use super::mode_d_emploi::Chapitre;
-use super::rayons::{Nommage, Vise, avec_ses_nouveaux, compte, pastille, signe_de_la_ligne};
+use super::rayons::{Nommage, Vise, compte, signe_de_la_ligne};
 use super::{Fenetre, entete};
 use crate::apparence;
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
@@ -15,7 +15,6 @@ use gpui_kit::{
     Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use jiff::Timestamp;
-use ui::list_row::RowMetrics;
 use ui::tokens::{dot, radius, space, text};
 use ui::{
     ActiveTheme as _, Button, ControlSize, IconButton, IconName, ListRow, SectionLabel, Status,
@@ -32,11 +31,11 @@ impl Fenetre {
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let maintenant = Timestamp::now();
-        let rayons = biblio.rayons();
-        let lignes = if rayons.is_empty() {
+        let (rayons, filtree) = self.rayons_montres(biblio);
+        let lignes = if biblio.rayons().is_empty() {
             self.liste_par_etat(biblio, maintenant, cx)
         } else {
-            self.liste_rangee(biblio, &rayons, maintenant, window, cx)
+            self.liste_rangee(biblio, &rayons, filtree, maintenant, window, cx)
         };
         let nouveau = matches!(self.nommage, Some(Nommage::Nouveau(_)));
         div()
@@ -54,13 +53,19 @@ impl Fenetre {
                     .flex_none()
                     .flex()
                     .items_center()
+                    .child(vide(space::MD))
+                    .child(
+                        IconButton::new("volet.liste", IconName::PanelLeftClose, "Hide the list")
+                            .on_click(cx.listener(|this, _, _, cx| this.basculer_la_liste(cx)))
+                            .dans_l_entete(),
+                    )
                     .child(
                         div()
                             .flex_1()
                             .h_full()
                             .flex()
                             .items_center()
-                            .px(space::XL)
+                            .px(space::MD)
                             .deplace()
                             .text_size(text::TITLE.0)
                             .line_height(text::TITLE.1)
@@ -101,12 +106,7 @@ impl Fenetre {
                 )
             })
             .when(!biblio.sujets.is_empty(), |colonne| {
-                colonne.child(
-                    div()
-                        .flex_none()
-                        .px(space::SM)
-                        .child(self.ligne_de_l_accueil(biblio, cx)),
-                )
+                colonne.child(self.onglets(biblio, cx))
             })
             .child(
                 div()
@@ -119,6 +119,7 @@ impl Fenetre {
                     .flex()
                     .flex_col()
                     .gap(space::ROW_GAP)
+                    .children(self.ce_que_montre_la_liste(biblio, cx))
                     .children(lignes)
                     .when(biblio.sujets.is_empty(), |liste| {
                         liste.child(
@@ -130,7 +131,6 @@ impl Fenetre {
                         )
                     }),
             )
-            .child(self.ligne_du_mode_d_emploi(cx))
             .child(self.pied_de_liste(cx))
             .child(self.menu_de_la_liste(biblio, &rayons, cx))
             .into_any_element()
@@ -147,7 +147,7 @@ impl Fenetre {
         let mut lignes = Vec::new();
         for etat in Etat::TOUS {
             let sujets: Vec<&Sujet> = (biblio.sujets.iter())
-                .filter(|sujet| self.groupe(sujet) == etat)
+                .filter(|sujet| self.groupe(sujet) == etat && self.liste_montre(biblio, sujet))
                 .collect();
             if sujets.is_empty() {
                 continue;
@@ -174,39 +174,6 @@ impl Fenetre {
 
     pub(super) fn est_choisi(&self, sujet: &Sujet) -> bool {
         self.mode_d_emploi.is_none() && self.ouvert.as_deref() == Some(sujet.cle.as_str())
-    }
-
-    /// Tout en haut : la page qui montre ce qui est nouveau.
-    fn ligne_de_l_accueil(&self, biblio: &Bibliotheque, cx: &mut Context<Self>) -> AnyElement {
-        let couleurs = cx.theme().colors;
-        let sujets: Vec<&Sujet> = biblio.sujets.iter().collect();
-        let nouveaux = self.combien_de_nouveaux(&sujets, cx);
-        let ligne = ListRow::new("liste.accueil", "Home")
-            .announce(avec_ses_nouveaux("Home", nouveaux))
-            .metrics(RowMetrics {
-                min_height: px(36.),
-                ..RowMetrics::of(ControlSize::Medium)
-            })
-            .icon(IconName::House)
-            .emphasized(true)
-            .selected(self.mode_d_emploi.is_none() && self.ouvert.is_none())
-            .on_click(cx.listener(|this, _, _, cx| this.aller_a_l_accueil(cx)));
-        div()
-            .flex_none()
-            .child(if nouveaux > 0 {
-                ligne.accessory(pastille(nouveaux, &couleurs))
-            } else {
-                ligne
-            })
-            .child(
-                div()
-                    .h(px(1.))
-                    .mx(ControlSize::Medium.padding())
-                    .mt(px(9.))
-                    .mb(space::SM)
-                    .bg(couleurs.hairline()),
-            )
-            .into_any_element()
     }
 
     /// Un sujet, dans une liste sans dossier.
@@ -264,16 +231,54 @@ impl Fenetre {
         self.avec_menu(&id, vise, ligne, cx)
     }
 
-    /// Toujours là, sous les sujets. Un second clic revient à ce qu'on regardait.
-    fn ligne_du_mode_d_emploi(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// Tout en bas, en retrait : la version, les couleurs et le mode d'emploi.
+    fn pied_de_liste(&self, cx: &mut Context<Self>) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let (icone, nom, suivante) = match reglages::lus(cx).couleurs {
+            Couleurs::Systeme => (
+                IconName::SunMoon,
+                "Colours: same as Windows",
+                Couleurs::Clair,
+            ),
+            Couleurs::Clair => (IconName::Sun, "Colours: light", Couleurs::Sombre),
+            Couleurs::Sombre => (IconName::Moon, "Colours: dark", Couleurs::Systeme),
+        };
+        let version = if self.nouvelle_version.is_some() {
+            Button::new("version.nouvelle", "New version")
+                .size(ControlSize::Small)
+                .icon(IconName::RotateCcw)
+                .on_click(cx.listener(|this, _, _, cx| this.passer_la_releve(cx)))
+                .into_any_element()
+        } else {
+            div()
+                .pl(space::MD)
+                .text_size(text::SMALL.0)
+                .line_height(text::SMALL.1)
+                .text_color(couleurs.text_tertiary)
+                .child(concat!("Calque ", env!("CARGO_PKG_VERSION")))
+                .into_any_element()
+        };
         div()
             .flex_none()
-            .px(space::SM)
-            .pb(space::SM)
+            .flex()
+            .items_center()
+            .gap(space::HAIR)
+            .px(space::MD)
+            .py(space::SM)
+            .border_t_1()
+            .border_color(couleurs.hairline())
+            .child(version)
+            .child(div().flex_1())
             .child(
-                ListRow::new("liste.mode-d-emploi", "Guide")
-                    .icon(IconName::BookOpen)
+                IconButton::new("couleurs", icone, nom)
+                    .size(ControlSize::Small)
+                    .on_click(cx.listener(move |_, _, _, cx| apparence::choisir(suivante, cx))),
+            )
+            .child(
+                IconButton::new("liste.mode-d-emploi", IconName::CircleQuestionMark, "Guide")
+                    .size(ControlSize::Small)
                     .selected(self.mode_d_emploi.is_some())
+                    // Un second clic revient à ce qu'on regardait.
                     .on_click(cx.listener(|this, _, _, cx| {
                         if this.mode_d_emploi.is_some() {
                             this.fermer_le_mode_d_emploi(cx);
@@ -282,49 +287,6 @@ impl Fenetre {
                         }
                     })),
             )
-            .into_any_element()
-    }
-
-    fn pied_de_liste(&self, cx: &mut Context<Self>) -> AnyElement {
-        let couleurs = cx.theme().colors;
-        let choix = reglages::lus(cx).couleurs;
-        let bouton = |couleurs: Couleurs, icone: IconName, nom: &'static str| {
-            IconButton::new(format!("couleurs.{nom}"), icone, nom)
-                .size(ui::ControlSize::Small)
-                .selected(choix == couleurs)
-                .on_click(cx.listener(move |_, _, _, cx| apparence::choisir(couleurs, cx)))
-        };
-        div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(space::HAIR)
-            .px(space::LG)
-            .py(space::MD)
-            .border_t_1()
-            .border_color(couleurs.hairline())
-            .child(bouton(
-                Couleurs::Systeme,
-                IconName::Monitor,
-                "Same as Windows",
-            ))
-            .child(bouton(Couleurs::Clair, IconName::Sun, "Light"))
-            .child(bouton(Couleurs::Sombre, IconName::Moon, "Dark"))
-            .child(div().flex_1())
-            .child(if self.nouvelle_version.is_some() {
-                Button::new("version.nouvelle", "New version")
-                    .size(ControlSize::Small)
-                    .icon(IconName::RotateCcw)
-                    .on_click(cx.listener(|this, _, _, cx| this.passer_la_releve(cx)))
-                    .into_any_element()
-            } else {
-                div()
-                    .text_size(text::MICRO.0)
-                    .line_height(text::MICRO.1)
-                    .text_color(couleurs.text_tertiary)
-                    .child(concat!("version ", env!("CARGO_PKG_VERSION")))
-                    .into_any_element()
-            })
             .into_any_element()
     }
 }

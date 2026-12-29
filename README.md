@@ -2,7 +2,7 @@
 
 A Windows application where you try what your AI agents deliver, and where you leave them your notes.
 
-An agent puts its work in a folder, and Calque shows it in its window: a level is played there, a document is read and decided there, a drawing is looked at up close, a film or a piece of music is played. The home screen puts forward what is new, and Calque goes back to it on its own at each delivery. On the left, the subjects, tidied in folders. At the top, one button per view of the same subject: from the game to its map, from the map to the numbers. On the right, a note, saved while you write it and attached to what you are looking at. When you are done, you tell your agent to read it.
+An agent puts its work in a folder, and Calque shows it in its window: a level is played there, a document is read and decided there, a drawing is looked at up close, a film or a piece of music is played. The home screen puts forward what is new, and Calque goes back to it on its own at each delivery. On the left, the subjects, tidied in folders. At the top, one button per view of the same subject: from the game to its map, from the map to the numbers. On the right, your notes, saved while you write them and attached to what you are looking at. When you are done, you tell your agent to read it.
 
 ![The home screen. On the left, the subjects tidied in folders, each with a small sign for its kind. In the centre, what is new: a game to play, a question, drawings.](docs/calque.png)
 
@@ -34,7 +34,7 @@ Calque itself is in English. What your agents write in it, down to the buttons o
 
 The application knows nothing about any game: it shows folders. What changes from one game to the next is in `CALQUE.md`, at the root of the project. The agent writes it once and reads it again before each delivery; you correct it by hand. An example, in French: [essais/combat/CALQUE.md](essais/combat/CALQUE.md).
 
-The agent finds the rest in [the skill](skill/SKILL.md), which is inside `Calque.exe`: `--skill` puts it in a project, where agents look for their guides. It says how to deliver, which view to choose, how to read the notes and how to keep the list tidy. Each agent says there what its delivery replaces, and the one that coordinates the others reviews the list with `--revue`. [Every command](skill/SKILL.md#the-commands) is there; none of them goes in front of your windows, and `--aide` gives them too.
+The agent finds the rest in [the skill](skill/SKILL.md), which is inside `Calque.exe`: `--skill` puts it in a project, where agents look for their guides. It says how to deliver, which view to choose, how to read the notes and how to keep the list tidy. It also gives the agent a link for each delivery: an ordinary web address, that any chat, editor or terminal can click, and that opens Calque in the right place. Each agent says there what its delivery replaces, and the one that coordinates the others reviews the list with `--revue`. [Every command](skill/SKILL.md#the-commands) is there; none of them goes in front of your windows, and `--aide` gives them too.
 
 ## What is where
 
@@ -55,6 +55,7 @@ The code, its comments and its names are in French. What the application says is
 | `outils/ecouter.py` | Listens to a level without image or speaker, and says what is heard. |
 | `outils/licences.py` | Writes `LICENSES.txt`, the licences of what `Calque.exe` contains. |
 | `outils/deposer.py`, `docs/DEPOSER.md` | For one project only, The Last Guest, whose agents do not have Calque at hand. |
+| `docs/index.html` | [The web page](https://kevinbarfleur.github.io/calque/) the links go through: it opens Calque, or says how to get it. What a link shows stays in the browser. GitHub Pages serves it from `docs/`. |
 | `branding/` | The icon, and what led to it. |
 | `essais/` | What runs on GitHub's machine. `windows.ps1` tries every view, with a small library of deliverables and a tiny level (`niveau/`). `auto-battler.ps1` follows another person, from the installation to the first note, with a 2D game (`combat/`) and its delivery (`livraison/`). `installeur.ps1` installs, updates and removes. `wine/` opens Calque on Linux. |
 | `docs/README.txt` | Put next to `Calque.exe` by the installer. |
@@ -91,6 +92,8 @@ An audit, a study, a proposal or a form all read the same way, whichever agent w
 `Calque.exe --livrables <folder> --sujet <name of the folder> --vue <kind> --jouer --muet`
 
 With nothing, Calque opens the `livrables` folder next to it, otherwise `Calque\livrables` in the person's folder, and the last subject looked at. Its settings and its log are in `%LOCALAPPDATA%\Calque`, with `programme.txt`, which tells agents where it is.
+
+`Calque.exe --ouvrir calque://<subject>/<view>/<number>` is what Windows runs when a link is followed. It only ever shows a view.
 
 One window at a time: launching Calque again brings back the one that is open.
 

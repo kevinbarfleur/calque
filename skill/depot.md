@@ -143,4 +143,4 @@ For what does not open inside Calque: a tool, or a game made with another engine
 
 `livrables/dossiers.json` remembers the folders of the list. It is only changed by `--ranger`, or with the mouse in Calque.
 
-If conversations have an address, `livrables/fils.json` can give it, `{ "Rules": "https://…" }`: a button next to the name of the thread then opens it in the browser.
+

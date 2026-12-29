@@ -5,6 +5,7 @@
 //! dossier des livrables, que les fils peuvent atteindre : Calque la voit, la propose, puis la met à sa
 //! propre place. Il se voit aussi remplacé sur place.
 
+use crate::bibliotheque::cle;
 use crate::depot::Genre;
 use crate::systeme;
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,8 @@ use std::time::{Duration, Instant, SystemTime};
 pub const RELEVE: &str = "--releve";
 /// Ouvre Calque dans la barre des tâches, sans rien montrer : un agent l'a réveillé.
 pub const REDUIT: &str = "--reduit";
+/// Un lien suivi dans un navigateur, tel que Windows le donne.
+pub const OUVRIR: &str = "--ouvrir";
 /// Combien de temps il attend : l'ancien peut avoir un niveau à fermer.
 const PATIENCE: Duration = Duration::from_secs(15);
 const VERROU: &str = "ouvert";
@@ -120,6 +123,8 @@ pub fn fenetre_ouverte(dossier: &Path) -> Option<isize> {
 pub enum Demande {
     /// L'accueil, où l'on voit ce qui est nouveau.
     Accueil,
+    /// Ce que montre un lien que la personne vient de suivre.
+    Lien(Lien),
     #[serde(untagged)]
     Vue(AVoir),
 }
@@ -132,6 +137,55 @@ pub struct AVoir {
     /// L'élément de la vue. Absent : celui que Calque montrerait.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rang: Option<usize>,
+}
+
+/// La page qui ouvre Calque depuis un lien ordinaire (`docs/index.html`). Presque aucun outil ne rend un
+/// lien `calque://` cliquable ; tous le font d'une adresse web. Ce qu'on y montre est après le « # », que
+/// le navigateur garde pour lui : le site n'en sait rien.
+const PAGE: &str = "https://kevinbarfleur.github.io/calque/";
+/// Ce que Windows confie à Calque quand la page le demande.
+pub const PROTOCOLE: &str = "calque";
+
+impl AVoir {
+    /// Le lien à donner à la personne. `calque/page/2` : le sujet, la vue, et l'élément à partir de 1.
+    pub fn lien(&self) -> String {
+        let rang = self
+            .rang
+            .map(|rang| format!("/{}", rang + 1))
+            .unwrap_or_default();
+        format!("{PAGE}#{}/{}{rang}", self.sujet, self.vue.cle())
+    }
+}
+
+/// Un lien suivi par la personne. Il peut venir de n'importe quelle page web : il ne sait que montrer une
+/// vue, jamais rien lancer.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Lien {
+    pub sujet: String,
+    #[serde(default)]
+    pub vue: Option<Genre>,
+    #[serde(default)]
+    pub rang: Option<usize>,
+}
+
+impl Lien {
+    pub fn lire(adresse: &str) -> Option<Self> {
+        let chemin = adresse
+            .trim()
+            .strip_prefix(PROTOCOLE)?
+            .strip_prefix(':')?
+            .trim_start_matches('/');
+        let mut mots = chemin.split('/').filter(|mot| !mot.is_empty());
+        // Un nom de sujet n'a que des lettres simples, des chiffres et des tirets.
+        let sujet = mots.next().filter(|sujet| *sujet == cle(sujet))?;
+        Some(Self {
+            sujet: sujet.to_string(),
+            vue: mots.next().and_then(Genre::depuis),
+            rang: (mots.next())
+                .and_then(|numero| numero.parse::<usize>().ok())
+                .and_then(|numero| numero.checked_sub(1)),
+        })
+    }
 }
 
 /// Demande au Calque ouvert de montrer quelque chose. Vrai s'il a pris la demande. Sinon elle attend : il la
@@ -212,7 +266,8 @@ impl Programme {
         let arguments = std::env::args_os()
             .skip(1)
             // Le niveau demandé au premier lancement ne se relance pas.
-            .filter(|argument| argument != "--jouer" && argument != RELEVE && argument != REDUIT);
+            .filter(|argument| argument != "--jouer" && argument != RELEVE && argument != REDUIT)
+            .take_while(|argument| argument != OUVRIR);
         std::process::Command::new(&self.chemin)
             .args(arguments)
             .arg(RELEVE)
@@ -317,6 +372,45 @@ mod tests {
             Place::Libre(Some(_))
         ));
         ancien.join().unwrap();
+    }
+
+    #[test]
+    fn un_lien_mene_a_une_vue_et_a_rien_d_autre() {
+        let vue = AVoir {
+            sujet: "les-batailles".into(),
+            vue: Genre::Dessins,
+            rang: Some(1),
+        };
+        let web = vue.lien();
+        assert!(web.starts_with("https://") && web.ends_with("/#les-batailles/dessins/2"));
+        // La page web change seulement le début de l'adresse.
+        let suivi = format!("calque://{}", web.split_once('#').unwrap().1);
+        let lien = Lien::lire(&suivi).unwrap();
+        assert_eq!(
+            lien,
+            Lien {
+                sujet: vue.sujet.clone(),
+                vue: Some(vue.vue),
+                rang: vue.rang,
+            }
+        );
+        // Windows ajoute parfois une barre à la fin.
+        assert_eq!(Lien::lire("calque://combats/").unwrap().sujet, "combats");
+        assert_eq!(Lien::lire("calque://combats/inconnue/0").unwrap().vue, None);
+        for faux in [
+            "",
+            "calque://",
+            "calque://../x",
+            "calque://C:/x",
+            "https://a.fr",
+        ] {
+            assert_eq!(Lien::lire(faux), None, "{faux}");
+        }
+        // Une demande se relit telle qu'elle a été écrite.
+        for demande in [Demande::Lien(lien), Demande::Vue(vue), Demande::Accueil] {
+            let texte = serde_json::to_string(&demande).unwrap();
+            assert_eq!(serde_json::from_str::<Demande>(&texte).unwrap(), demande);
+        }
     }
 
     #[test]

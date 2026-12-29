@@ -13,6 +13,7 @@ mod entete;
 mod liste;
 mod mode_d_emploi;
 mod note;
+mod onglets;
 mod pages;
 mod planche;
 mod rayons;
@@ -26,7 +27,7 @@ use crate::depot::Genre;
 use crate::images::{self, Images, Lecture};
 use crate::jeu::{Cible, Jeu};
 use crate::paquet;
-use crate::programme::{self, AVoir, Demande, Programme, Veille};
+use crate::programme::{self, AVoir, Demande, Lien, Programme, Veille};
 use crate::raccourcis::Raccourci;
 use crate::reglages::{self, Cadre};
 use crate::systeme;
@@ -44,6 +45,7 @@ use gpui_kit::{
 use live::Hotkey;
 use mode_d_emploi::Chapitre;
 use note::Place;
+use onglets::Onglet;
 use planche::{Glisse, Regard};
 use rayons::{MenuDeLigne, Nommage};
 use std::cell::Cell;
@@ -208,6 +210,12 @@ pub struct Fenetre {
     nouvelle_version: Option<PathBuf>,
     /// Une vue qu'un agent voudrait montrer, demandée pendant qu'on se servait de Calque.
     proposee: Option<AVoir>,
+    /// Ce que la liste montre : tout, ou ce qui se lance, ce qui attend une réponse, les notes.
+    onglet: Onglet,
+    /// Le sujet ouvert depuis cette liste. Il y reste tant qu'on le regarde.
+    tenu_dans_l_onglet: Option<String>,
+    /// Le lien qu'on vient de suivre ne mène à rien ici.
+    lien_perdu: bool,
     accueil: Accueil,
     /// Quand les âges affichés ont été comptés : ils changent d'une minute à l'autre.
     ages_comptes: Instant,
@@ -446,6 +454,9 @@ impl Fenetre {
             programme: Programme::en_marche(),
             nouvelle_version: None,
             proposee: None,
+            onglet: Onglet::default(),
+            tenu_dans_l_onglet: None,
+            lien_perdu: false,
             accueil: Accueil::default(),
             ages_comptes: Instant::now(),
         };
@@ -514,9 +525,13 @@ impl Fenetre {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let Demande::Vue(demande) = demande else {
-            self.vouloir_l_accueil();
-            return;
+        let demande = match demande {
+            Demande::Vue(demande) => demande,
+            Demande::Lien(lien) => return self.suivre_le_lien(lien, cx),
+            Demande::Accueil => {
+                self.vouloir_l_accueil();
+                return;
+            }
         };
         let biblio = self.biblio.clone();
         let existe = (biblio.sujet(&demande.sujet))
@@ -544,11 +559,36 @@ impl Fenetre {
         }
     }
 
+    /// La personne a suivi un lien : elle veut y aller tout de suite, quoi qu'elle ait laissé ouvert.
+    fn suivre_le_lien(&mut self, lien: Lien, cx: &mut Context<Self>) {
+        let biblio = self.biblio.clone();
+        let vues = (biblio.sujet(&lien.sujet)).map(|sujet| sujet.vues(None));
+        let trouvee = vues.as_deref().and_then(|vues| {
+            (vues.iter().find(|vue| Some(vue.genre) == lien.vue).copied())
+                .or_else(|| bibliotheque::a_ouvrir(vues))
+        });
+        if let Some(vue) = trouvee {
+            let demande = AVoir {
+                sujet: lien.sujet,
+                vue: vue.genre,
+                rang: (lien.rang)
+                    .filter(|rang| lien.vue == Some(vue.genre) && *rang < vue.elements.len()),
+            };
+            self.montrer_la_demande(&demande, cx);
+        } else {
+            self.aller_a_l_accueil(cx);
+            self.lien_perdu = true;
+            cx.notify();
+        }
+    }
+
     fn montrer_la_demande(&mut self, demande: &AVoir, cx: &mut Context<Self>) {
         self.proposee = None;
+        self.lien_perdu = false;
         self.ne_plus_vouloir_l_accueil();
         // L'agent parle de la dernière version.
         self.versions.remove(&demande.sujet);
+        self.onglet = Onglet::Accueil;
         self.deplier_le_rayon_de(&demande.sujet, cx);
         self.ouvrir_sujet(&demande.sujet, cx);
         self.choisir_vue(demande.vue, cx);
@@ -808,6 +848,7 @@ impl Fenetre {
             self.note_en_cours = None;
         }
         self.rattraper(cle);
+        self.tenir_dans_l_onglet(cle);
         self.ouvert = Some(cle.to_string());
         self.mode_d_emploi = None;
         self.message = None;
@@ -1333,11 +1374,7 @@ impl Render for Fenetre {
             })
             .child(self.centre(&biblio, montre.as_ref(), liste, note, window, cx))
             .when(note, |fenetre| {
-                fenetre.children(
-                    montre
-                        .as_ref()
-                        .map(|montre| self.colonne_note(&biblio, montre, cx)),
-                )
+                fenetre.children(montre.as_ref().map(|montre| self.colonne_note(montre, cx)))
             })
     }
 }
@@ -1368,9 +1405,39 @@ impl Fenetre {
             .flex_col()
             .bg(couleurs.surface)
             .child(self.entete(biblio, montre, liste, note, cx))
+            .children(self.le_lien_ne_mene_a_rien(cx))
             .children(self.proposition(biblio, cx))
             .child(contenu)
             .into_any_element()
+    }
+
+    /// Le livrable qu'un lien nomme n'est pas là : un agent d'ailleurs l'annonce avant qu'il n'arrive.
+    fn le_lien_ne_mene_a_rien(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let couleurs = cx.theme().colors;
+        self.lien_perdu.then(|| {
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(space::MD)
+                .px(space::LG)
+                .py(space::SM)
+                .bg(couleurs.hue(Status::Waiting).tint)
+                .border_b_1()
+                .border_color(couleurs.hairline())
+                .child(div().flex_1().min_w_0().child(
+                    "What this link shows is not in Calque. If it was just delivered, it will show here when it arrives.",
+                ))
+                .child(
+                    IconButton::new("lien.laisser", IconName::X, "Close")
+                        .size(ControlSize::Small)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.lien_perdu = false;
+                            cx.notify();
+                        })),
+                )
+                .into_any_element()
+        })
     }
 
     /// Ce qu'un agent voudrait montrer, sous l'en-tête : on y va, ou on le laisse.
@@ -1476,20 +1543,11 @@ impl Fenetre {
             )
             .on_click(cx.listener(|this, _, _, cx| this.fermer_le_mode_d_emploi(cx)))
         });
-        let volet_gauche = IconButton::new(
-            "volet.liste",
-            if liste {
-                IconName::PanelLeftClose
-            } else {
-                IconName::PanelLeft
-            },
-            if liste {
-                "Hide the list"
-            } else {
-                "Show the list"
-            },
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.basculer_la_liste(cx)));
+        // Ouverte, la liste a ce bouton dans son propre en-tête.
+        let volet_gauche = (!liste).then(|| {
+            IconButton::new("volet.liste", IconName::PanelLeft, "Show the list")
+                .on_click(cx.listener(|this, _, _, cx| this.basculer_la_liste(cx)))
+        });
         let volet_droit = montre.map(|_| {
             IconButton::new(
                 "volet.note",
@@ -1522,7 +1580,7 @@ impl Fenetre {
                     .flex()
                     .items_center()
                     .child(vide(space::MD))
-                    .child(volet_gauche.dans_l_entete())
+                    .children(volet_gauche.map(|volet| volet.dans_l_entete()))
                     .children(retour.map(|retour| retour.dans_l_entete()))
                     .child(vide(space::MD))
                     .child(

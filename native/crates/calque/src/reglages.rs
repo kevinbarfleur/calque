@@ -97,6 +97,11 @@ struct Gardes {
 
 impl Global for Gardes {}
 
+/// Un essai donne son propre dossier à Calque.
+pub fn profil_a_part() -> bool {
+    std::env::var_os(VARIABLE_DU_PROFIL).is_some()
+}
+
 /// Le dossier de Calque sur cet ordinateur.
 pub fn dossier() -> PathBuf {
     if let Some(dossier) = std::env::var_os(VARIABLE_DU_PROFIL) {

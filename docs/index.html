@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<!-- La page web de Calque (GitHub Pages). Un agent donne à la personne un lien ordinaire, que tous les outils
+     rendent cliquable : …/calque/#<sujet>/<vue>/<numéro>. Cette page l'ouvre dans Calque. Ce qui suit le « # »
+     reste dans le navigateur. Sans lui, elle présente l'application.
+     Le lien s'écrit dans `programme.rs` (AVoir::lien) et se lit au même endroit (Lien::lire). -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Calque</title>
+<meta name="description" content="A Windows application where you try what your AI agents deliver, and leave them your notes.">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<style>
+  :root {
+    color-scheme: light dark;
+    --fond: #fff; --carte: #fff; --texte: #18181b; --second: #5c5c66; --fil: rgb(0 0 0 / .1);
+    --fort: #18181b; --sur-fort: #fff; --fort-survol: #34343a; --plaque: rgb(0 0 0 / .055);
+    --ombre: 0 24px 64px -20px rgb(15 18 28 / .28), 0 0 0 1px rgb(0 0 0 / .07);
+    --lueur: rgb(120 132 160 / .16);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #131316; --carte: #1b1b1e; --texte: #ededef; --second: #a8a8b0; --fil: rgb(255 255 255 / .1);
+      --fort: #ededef; --sur-fort: #18181b; --fort-survol: #fff; --plaque: rgb(255 255 255 / .08);
+      --ombre: 0 24px 64px -12px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .08);
+      --lueur: rgb(150 165 200 / .1);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body {
+    min-height: 100vh; color: var(--texte); background: radial-gradient(60rem 34rem at 50% -8rem, var(--lueur), transparent), var(--fond);
+    font: 400 15px/24px Geist, 'Segoe UI', system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  }
+  main { padding: 0 24px; text-align: center; }
+  .lien { min-height: 100vh; display: grid; place-content: center; justify-items: center; }
+  .accueil { max-width: 1080px; margin: 0 auto; padding: 88px 0 72px; display: grid; justify-items: center; }
+  .icone { width: 84px; height: 84px; display: block; }
+  h1 { margin-top: 24px; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+  .accueil h1 { font-size: 44px; line-height: 50px; }
+  .phrase { margin-top: 10px; max-width: 34rem; color: var(--second); text-wrap: balance; }
+  .gestes { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .bouton {
+    display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 10px;
+    background: var(--fort); color: var(--sur-fort); font-weight: 500; text-decoration: none;
+  }
+  .bouton:hover { background: var(--fort-survol); }
+  .second { background: var(--plaque); color: var(--texte); }
+  .second:hover { background: var(--fil); }
+  a:focus-visible { outline: 2px solid #2563c9; outline-offset: 2px; }
+  .aide { margin-top: 36px; padding-top: 20px; max-width: 30rem; border-top: 1px solid var(--fil); color: var(--second); font-size: 13px; line-height: 20px; }
+  .aide a { color: var(--texte); }
+  .apercu { margin-top: 56px; width: 100%; height: auto; border-radius: 12px; box-shadow: var(--ombre); }
+</style>
+</head>
+<body>
+<main>
+  <section class="lien" id="lien" hidden>
+    <picture><source srcset="icone-sombre.svg" media="(prefers-color-scheme: dark)"><img class="icone" src="icone.svg" alt=""></picture>
+    <h1 id="quoi">Opening Calque</h1>
+    <p class="phrase">Your browser may ask before opening Calque. Allow it once and for all, and the next links open on their own.</p>
+    <p class="gestes"><a class="bouton" id="ouvrir" href="calque://">Open in Calque</a></p>
+    <p class="aide">Nothing opens? Calque runs on Windows, and needs version 1.3 or later. <a href="https://github.com/kevinbarfleur/calque/releases/latest">Get the latest one</a>, open it once, then follow this link again.</p>
+  </section>
+  <section class="accueil" id="accueil">
+    <picture><source srcset="icone-sombre.svg" media="(prefers-color-scheme: dark)"><img class="icone" src="icone.svg" alt=""></picture>
+    <h1>Try what your agents deliver</h1>
+    <p class="phrase">Games, documents, drawings, films and music, all in one window. You leave your notes there, and your agents read them.</p>
+    <p class="gestes">
+      <a class="bouton" href="https://github.com/kevinbarfleur/calque/releases/latest">Download for Windows</a>
+      <a class="bouton second" href="https://github.com/kevinbarfleur/calque#using-it">How to set it up</a>
+    </p>
+    <img class="apercu" src="calque.png" alt="Calque's home screen: the subjects on the left, and what is new in the centre.">
+  </section>
+</main>
+<script>
+  // Seulement un sujet, une vue et un numéro : rien d'autre ne part vers Calque.
+  function suivre() {
+    const chemin = location.hash.slice(1);
+    const bon = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z]+(\/[0-9]{1,4})?)?$/.test(chemin);
+    document.getElementById('lien').hidden = !bon;
+    document.getElementById('accueil').hidden = bon;
+    if (!bon) return;
+    const nom = chemin.split('/')[0].replaceAll('-', ' ');
+    document.getElementById('quoi').textContent = nom[0].toUpperCase() + nom.slice(1);
+    document.title = document.getElementById('quoi').textContent + ' · Calque';
+    const adresse = 'calque://' + chemin;
+    document.getElementById('ouvrir').href = adresse;
+    location.href = adresse;
+  }
+  addEventListener('hashchange', suivre);
+  suivre();
+</script>
+</body>
+</html>

@@ -2,7 +2,6 @@
 //!
 //! ```text
 //! livrables/
-//!   fils.json                          le lien de chaque fil
 //!   dossiers.json                      les dossiers de la liste (`rayons`)
 //!   aubepine/                          un sujet
 //!     2026-12-24-2210-world/           un dépôt : depot.json et ses fichiers
@@ -23,14 +22,12 @@ use crate::retours::{self, Avis, Retour};
 use crate::sortes;
 use crate::temps;
 use jiff::Timestamp;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 
 /// Le dossier des notes, dans celui du sujet.
 pub const RETOURS: &str = "retours";
-/// Le lien de chaque fil, à la racine.
-const FILS: &str = "fils.json";
 
 /// Un dépôt et son dossier.
 #[derive(Clone, Debug, PartialEq)]
@@ -221,7 +218,6 @@ pub struct Bibliotheque {
     pub racine: PathBuf,
     /// Du plus récent au plus ancien.
     pub sujets: Vec<Sujet>,
-    pub fils: HashMap<String, String>,
     pub rayons: Rayons,
     /// Ce qu'on n'a pas pu lire, et pourquoi.
     pub problemes: Vec<String>,
@@ -250,10 +246,6 @@ impl Bibliotheque {
             Some((sujet, depot))
         })
     }
-
-    pub fn lien_du_fil(&self, fil: &str) -> Option<&str> {
-        self.fils.get(fil).map(String::as_str)
-    }
 }
 
 /// Lit toute la bibliothèque.
@@ -262,12 +254,6 @@ pub fn lire(racine: &Path) -> Bibliotheque {
         racine: racine.to_path_buf(),
         ..Bibliotheque::default()
     };
-    if let Ok(texte) = std::fs::read_to_string(racine.join(FILS)) {
-        match serde_json::from_str(texte.trim_start_matches('\u{feff}')) {
-            Ok(fils) => biblio.fils = fils,
-            Err(erreur) => biblio.problemes.push(format!("{FILS}: {erreur}")),
-        }
-    }
     match Rayons::lire(racine) {
         Ok(rayons) => biblio.rayons = rayons,
         Err(erreur) => biblio.problemes.push(erreur),
@@ -398,7 +384,6 @@ pub fn empreinte(racine: &Path) -> Empreinte {
         }
     }
     let [mut depots, mut notes] = [DefaultHasher::new(), DefaultHasher::new()];
-    ajouter(&racine.join(FILS), &mut depots);
     ajouter(&racine.join(rayons::FICHIER), &mut notes);
     for sujet in sous_dossiers(racine) {
         for dossier in sous_dossiers(&sujet) {
@@ -638,14 +623,8 @@ mod tests {
         );
         deposer(dossier.path(), "abime", "2026-12-24-2000-world", "{");
         std::fs::create_dir_all(dossier.path().join("vide")).unwrap();
-        std::fs::write(
-            dossier.path().join("fils.json"),
-            r#"{"World":"https://exemple.fr"}"#,
-        )
-        .unwrap();
         let biblio = lire(dossier.path());
         assert_eq!(biblio.sujets.len(), 1);
-        assert_eq!(biblio.lien_du_fil("World"), Some("https://exemple.fr"));
         assert_eq!(biblio.problemes.len(), 1);
         assert!(biblio.problemes[0].starts_with("abime/2026-12-24-2000-world"));
         assert_eq!(

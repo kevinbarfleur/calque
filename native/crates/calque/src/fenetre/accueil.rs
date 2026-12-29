@@ -3,6 +3,7 @@
 //! Il s'ouvre avec Calque, et revient de lui-même quand un agent livre quelque chose (`revenir_seul`) :
 //! en rouvrant la fenêtre, on voit tout de suite ce qu'il y a à regarder.
 
+use super::onglets::Onglet;
 use super::rayons::SIGNE;
 use super::{Fenetre, REPIT};
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet, a_ouvrir};
@@ -138,6 +139,8 @@ impl Fenetre {
         if let Some(cle) = self.ouvert.take() {
             self.accueil.d_ou = Some(cle);
         }
+        self.onglet = Onglet::Accueil;
+        self.tenu_dans_l_onglet = None;
         self.mode_d_emploi = None;
         self.note_en_cours = None;
         self.groupe_garde = None;
