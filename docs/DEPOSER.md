@@ -24,6 +24,7 @@ Dans ta réponse à Kévin, une ligne suffit : « La nouvelle Aubépine est dans
 ```json
 {
   "sujet": "Aubépine",
+  "chantier": "Un départ qui se lit",
   "dossier": "Lieux",
   "fil": "World",
   "date": "2026-12-24T22:10:00Z",
@@ -43,7 +44,7 @@ Kévin lit le `change` du dernier dépôt, pas ceux d'avant. S'il n'a pas regard
 
 **La langue.** À partir de la 1.3, la fenêtre de Calque est en anglais. Tes livraisons, elles, restent en français, la langue dans laquelle il te parle : titres, textes, documents. Mets `lang="fr"` dans `<html>` : les mots que le style des documents ajoute lui-même suivent cette langue.
 
-**La sorte.** Calque montre d'un petit signe si ta livraison est un jeu, une question, un document, un film, un son ou des images. Il le trouve tout seul, d'après tes vues : tu n'as rien à écrire. Un jeu passe en premier dans son dossier.
+**La sorte.** Calque montre d'un petit signe si ta livraison est un jeu, une question, un document, un film, un son ou des images. Il le trouve tout seul, d'après tes vues : tu n'as rien à écrire. Dans un dossier, le plus récent est en haut.
 
 ## Les sujets
 
@@ -69,6 +70,12 @@ Kévin a demandé des dossiers le 26 décembre : la liste devenait « le bordel 
 | `Outils` | Calque et ce qui l'entoure |
 
 Le sujet s'y range en arrivant. S'il est déjà dans un dossier, il y reste : c'est peut-être Kévin qui l'y a mis. Il en manque un ? Demande à Tools.
+
+**Dis quel but tu sers.** À partir de la 1.4, un nouveau sujet nomme son chantier, avec `chantier` : un but, et tous les sujets qui y mènent. Un nouvel essai pour le même but va dans le même chantier, qui tient sur une seule ligne de la liste, le plus récent devant. Sans lui, `deposer.py` refuse, et te donne les chantiers en cours, le plus ressemblant d'abord : reprends un de ces noms, ou écris-en un nouveau si le but est nouveau. Un sujet déjà déposé n'a rien à redire.
+
+`deposer.py` connaît les chantiers par les dépôts, et par `/mnt/project-files/calque/chantiers.json`, à côté de `livrables`, où Tools recopie ce qui a été rangé dans Calque. Sans ce fichier, il se contente des dépôts.
+
+**Ce que Kévin range à la souris ne bouge plus.** Ni un dépôt ni une commande ne le défait.
 
 **Dis ce que tu remplaces.** Kévin, le 28 décembre : « On se retrouve avec […] un mélange de pages de présentations qui sont toujours d'actualité, mélangées avec des présentations qui sont plus d'actualité. » Quand ta livraison rend un autre sujet périmé, nomme-le dans `depot.json` : `"remplace": ["Le vieil essai"]`. Il part dans « Archives ». `deposer.py --verifier` te donne ce qu'il y a déjà dans le même dossier. Une nouvelle version du même sujet n'en a pas besoin. Rien ne s'efface, et une nouvelle livraison ressort un sujet des archives toute seule.
 

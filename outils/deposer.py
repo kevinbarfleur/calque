@@ -27,6 +27,9 @@ import zipfile
 LIVRABLES = pathlib.Path(os.environ.get("CALQUE_LIVRABLES", "/mnt/project-files/calque/livrables"))
 # Les paquets prêts à partir, à côté des livrables.
 ENVOIS = LIVRABLES.with_name("envois")
+# Les chantiers rangés dans Calque, que les dépôts ne disent pas toujours. Facultatif :
+# { "chantiers": [ { "nom": "…", "dossier": "…", "sujets": ["nom-du-dossier-du-sujet"] } ] }
+CHANTIERS = LIVRABLES.with_name("chantiers.json")
 SUR_LE_PC = "C:\\Users\\kbarf\\Documents\\GitHub\\calque\\livrables"
 VUES = ("jouer", "carte", "dessins", "fiche", "page", "film", "musique", "programme")
 IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
@@ -56,11 +59,42 @@ STYLE = next((d for d in (ICI / "skill/document", ICI.parent / "skill/document")
 DEMANDE = re.compile(r"""["'=]((?:\.{1,2}/)*calque)/document\.css""")
 
 
+# Un nom tient dans la liste jusque-là.
+LONGUEUR = 40
+# Combien de chantiers se proposent à la fois.
+PROPOSES = 8
+# Des mots qui ne disent rien du but.
+MOTS_VIDES = {"les", "des", "une", "aux", "sur", "par", "pour", "dans", "avec", "qui", "que", "the", "and", "for", "with", "from", "into", "our"}
+
+
 def cle(texte):
     """« Le Port des Barques » devient « le-port-des-barques »."""
     sans_accent = unicodedata.normalize("NFKD", texte.replace("œ", "oe").replace("æ", "ae"))
     sans_accent = "".join(c for c in sans_accent if not unicodedata.combining(c))
     return re.sub(r"[^a-z0-9]+", "-", sans_accent.lower()).strip("-")
+
+
+def cle_du_nom(nom):
+    """Deux noms qui ne diffèrent que par un accent, une majuscule ou un pluriel sont le même. Comme Calque."""
+    mots_ = [mot[:-1] if len(mot) > 3 and mot[-1] in "sx" else mot for mot in cle(nom).split("-")]
+    return "-".join(mots_) or nom.strip().lower()
+
+
+def mots(nom):
+    """Les mots d'un nom qui disent son but. Un numéro n'en dit rien : « Essai 11 » va avec les autres essais."""
+    return {mot for mot in cle_du_nom(nom).split("-") if len(mot) > 2 and mot not in MOTS_VIDES and not mot.isdigit()}
+
+
+def meme_mot(un, autre):
+    court, long = sorted((un, autre), key=len)
+    return un == autre or (len(court) > 4 and long.startswith(court))
+
+
+def se_ressemblent(un, autre):
+    """Deux noms de chantiers qui disent sans doute le même but : trois mots sur quatre en commun."""
+    un, autre = mots(un), mots(autre)
+    communs = sum(any(meme_mot(mot, la) for la in autre) for mot in un)
+    return communs > 0 and 2 * communs >= 0.75 * (len(un) + len(autre))
 
 
 def fichiers_de(dossier):
@@ -214,27 +248,113 @@ def comparer(depot, erreurs, remarques):
         erreurs.append("« remplace » : une liste de noms de sujets")
         return
     ici = cle(depot["sujet"])
+    verifier_le_chantier(depot, sujets, erreurs, remarques)
     for nom in remplace:
         if cle(nom) == ici:
             erreurs.append(f"« remplace » : « {nom} » est le sujet de cette livraison, elle remplace déjà ses vues")
         elif cle(nom) not in sujets:
             erreurs.append(f"« remplace » : « {nom} » n'est pas un sujet déjà déposé")
 
-    def rayon(depots):
-        return next((d["dossier"] for d in reversed(depots) if d.get("dossier")), "")
     ou = depot.get("dossier") or rayon(sujets.get(ici, []))
-    # Un sujet qu'une livraison plus récente remplace est déjà dans les archives.
-    partis = {cle(nom) for nom in remplace}
-    for autres in sujets.values():
-        for d in autres:
-            vises = d.get("remplace", [])
-            partis |= {c for c in map(cle, [vises] if isinstance(vises, str) else vises)
-                       if c in sujets and sujets[c][-1]["date"] < d["date"]}
+    partis = {cle(nom) for nom in remplace} | archives(sujets)
     voisins = [f"\n  - {d[-1]['sujet']} ({d[-1]['date'][:10]}) : {d[-1].get('titre', '')}" for c, d in sujets.items()
                if ou and c != ici and c not in partis and cle(rayon(d)) == cle(ou)]
     if voisins:
         remarques.append(f"dans « {ou} », Kévin a aussi ceci. Ce que ton travail rend périmé se nomme dans « remplace », "
                          f"et part dans les archives :{''.join(voisins)}")
+
+
+def rayon(depots):
+    """Le dossier de la liste que demandent les dépôts d'un sujet : le dernier à en nommer un."""
+    return next((d["dossier"] for d in reversed(depots) if d.get("dossier")), "")
+
+
+def archives(sujets):
+    """Les sujets déjà dans les archives : ceux qu'une livraison plus récente remplace, ou qui le demandent."""
+    partis = {c for c, depots in sujets.items() if cle_du_nom(depots[-1].get("dossier") or "") in ("archive", "archived")}
+    for autres in sujets.values():
+        for d in autres:
+            vises = d.get("remplace", [])
+            partis |= {c for c in map(cle, [vises] if isinstance(vises, str) else vises)
+                       if c in sujets and sujets[c][-1]["date"] < d["date"]}
+    return partis
+
+
+def chantiers_en_cours(sujets, remarques):
+    """Les chantiers qu'on voit d'ici, du plus récent au plus ancien. `chantiers.json` dit comment ils sont rangés
+    dans Calque, et passe avant les dépôts. Un sujet qui n'a pas de chantier compte sous son nom."""
+    ranges = []
+    if CHANTIERS.is_file():
+        try:
+            ranges = json.loads(CHANTIERS.read_text(encoding="utf-8-sig"))["chantiers"]
+            ranges = [{"nom": str(c["nom"]), "dossier": str(c.get("dossier") or ""), "sujets": list(map(str, c.get("sujets") or []))}
+                      for c in ranges]
+        except (ValueError, KeyError, TypeError, AttributeError) as erreur:
+            ranges = []
+            remarques.append(f"{CHANTIERS} ne se lit pas, dis-le à Tools : {erreur!r}")
+    choisi = {sujet: c for c in ranges for sujet in c["sujets"]}
+    partis = archives(sujets)
+    en_cours = {}
+    for c, depots in sorted(sujets.items(), key=lambda sujet: sujet[1][-1]["date"], reverse=True):
+        if c in partis:
+            continue
+        donnes = [(d["date"], d["chantier"]) for d in depots if d.get("chantier")]
+        nom = choisi[c]["nom"] if c in choisi else donnes[-1][1] if donnes else depots[-1]["sujet"]
+        # Le premier à l'avoir écrit donne le nom : une livraison qui l'écrit autrement ne le change pas.
+        quand, nom = ("", nom) if c in choisi else min((d for d in donnes if cle_du_nom(d[1]) == cle_du_nom(nom)), default=(depots[0]["date"], nom))
+        dossier = choisi[c]["dossier"] if c in choisi else ""
+        ici = en_cours.setdefault(cle_du_nom(nom), {"nom": nom, "quand": quand, "dossier": dossier or rayon(depots), "sujets": [], "fils": set()})
+        if quand < ici["quand"]:
+            ici["nom"], ici["quand"] = nom, quand
+        ici["sujets"].append(depots[-1]["sujet"])
+        ici["fils"] |= {cle_du_nom(d["fil"]) for d in depots}
+    # Ceux dont les dépôts ne sont pas ici.
+    for c in ranges:
+        ici = en_cours.setdefault(cle_du_nom(c["nom"]), {**c, "sujets": [], "fils": set()})
+        ici["sujets"] += [sujet for sujet in c["sujets"] if sujet not in sujets]
+    return [c for c in en_cours.values() if c["sujets"]], set(choisi)
+
+
+def verifier_le_chantier(depot, sujets, erreurs, remarques):
+    """Un nouveau sujet dit quel but il sert. Déjà rangé, il n'a rien à redire. La même règle que `Calque.exe --verifier`."""
+    chantier = depot.get("chantier")
+    en_cours, ranges = chantiers_en_cours(sujets, remarques)
+    if chantier is None or chantier == "":
+        if cle(depot["sujet"]) not in set(sujets) | ranges:
+            erreurs.append(lequel(depot, en_cours))
+        return
+    if not (isinstance(chantier, str) and 0 < len(chantier.strip()) <= LONGUEUR):
+        erreurs.append(f"« chantier » : le nom d'un but, {LONGUEUR} lettres au plus")
+        return
+    ici = cle_du_nom(chantier)
+    if ici in ("none", "aucun", "archive", "archived"):
+        erreurs.append(f"« chantier » : « {chantier} » n'est pas un but")
+    elif ici not in {cle_du_nom(c["nom"]) for c in en_cours}:
+        sosie = next((c["nom"] for c in en_cours if se_ressemblent(chantier, c["nom"])), None)
+        if sosie:
+            remarques.append(f"« {chantier} » est un nouveau chantier, et ressemble beaucoup à « {sosie} ». Le même but ? Écris « {sosie} »")
+
+
+def lequel(depot, en_cours):
+    """Ce qu'on répond à un nouveau sujet sans chantier : ceux en cours, le plus ressemblant d'abord."""
+    def points(chantier):
+        def porteurs(mot):
+            dedans = sum(any(meme_mot(mot, autre) for autre in mots(sujet)) for sujet in chantier["sujets"])
+            return max(dedans, int(any(meme_mot(mot, autre) for autre in mots(chantier["nom"]))))
+        # Un mot que portent plusieurs de ses sujets compte plus.
+        communs = sum(min(porteurs(mot) + 1, 3) for mot in mots(depot["sujet"]) if porteurs(mot))
+        meme_dossier = bool(depot.get("dossier")) and cle_du_nom(depot["dossier"]) == cle_du_nom(chantier["dossier"])
+        return communs + 2 * meme_dossier + (cle_du_nom(depot["fil"]) in chantier["fils"])
+    debut = f"« chantier » manque : « {depot['sujet']} » est un nouveau sujet, et un nouveau sujet dit quel but il sert."
+    nouveau = f'"chantier": "<le but>", {LONGUEUR} lettres au plus'
+    if not en_cours:
+        return f"{debut} Il n'y en a pas encore, nomme-le : {nouveau}"
+    proches = sorted(en_cours, key=points, reverse=True)
+    lignes = "".join(f"\n  - « {c['nom']} »" + (f", dans « {c['dossier']} »" if c["dossier"] else "")
+                     + f", {len(c['sujets'])} sujet{'s' if len(c['sujets']) > 1 else ''}" for c in proches[:PROPOSES])
+    reste = f"\n  Et {len(proches) - PROPOSES} autres." if len(proches) > PROPOSES else ""
+    return (f"{debut} En cours, le plus ressemblant d'abord :{lignes}{reste}\n  Le même but ? Reprends son nom, "
+            f'"chantier": {json.dumps(proches[0]["nom"], ensure_ascii=False)}. Un nouveau but ? Nomme-le, {nouveau}')
 
 
 def deja_deposes(depot, dossier):
