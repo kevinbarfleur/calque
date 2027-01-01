@@ -15,9 +15,15 @@ pub const AUCUN: &str = "none";
 /// Son nom dans les versions d'avant la 1.3.
 pub const AUCUN_AVANT: &str = "aucun";
 
-/// « Now », en haut de la liste : combien de lignes au plus, et depuis combien de temps.
+/// « Now », en haut de la liste : combien de lignes quand tout est ouvert, et depuis combien de temps.
 const RECENTES: usize = 5;
 const RECENT: SignedDuration = SignedDuration::from_hours(3 * 24);
+/// Ce qui attend sous un chantier, dans « Now » : au-delà, les dernières lignes se replient.
+const SOUS_UN_CHANTIER: usize = 4;
+
+/// Ce qui sépare le nom d'un chantier de la suite : « Le port : la nuit ». Les deux derniers sont le tiret
+/// court et le tiret long.
+const SEPARATIONS: [char; 6] = [':', ',', '·', '-', '\u{2013}', '\u{2014}'];
 
 /// Deux noms de chantiers se ressemblent beaucoup à partir de là : trois mots sur quatre en commun.
 const PRESQUE_PAREIL: f32 = 0.75;
@@ -68,13 +74,79 @@ pub fn garder(lignes: &mut Vec<Ligne>, montre: impl Fn(&Sujet) -> bool) {
     });
 }
 
-/// Ce qui bouge en ce moment, le plus récent d'abord, sans les archives.
-pub fn recentes(mut lignes: Vec<Ligne<'_>>, maintenant: Timestamp) -> Vec<Ligne<'_>> {
+/// « Now », le plus récent d'abord : tout ce qui attend encore d'être ouvert, quel que soit son âge, puis ce
+/// qui a bougé depuis peu, s'il reste de la place. Jamais les archives.
+pub fn recentes(
+    mut lignes: Vec<Ligne<'_>>,
+    maintenant: Timestamp,
+    attend: impl Fn(&Sujet) -> bool,
+) -> Vec<Ligne<'_>> {
+    let attend = |ligne: &Ligne| ligne.sujets.iter().any(|sujet| attend(sujet));
+    lignes.retain(|ligne| !ligne.est_archivee());
+    let attendent = lignes.iter().filter(|ligne| attend(ligne)).count();
+    let mut places = RECENTES.saturating_sub(attendent);
     lignes.retain(|ligne| {
-        !ligne.est_archivee() && maintenant.duration_since(ligne.premier().date()) <= RECENT
+        if attend(ligne) {
+            return true;
+        }
+        let recente = maintenant.duration_since(ligne.premier().date()) <= RECENT;
+        let montre = recente && places > 0;
+        places -= usize::from(montre);
+        montre
     });
-    lignes.truncate(RECENTES);
     lignes
+}
+
+/// Ce qui attend sous un chantier, et se montre ligne par ligne, puis ce qui se replie derrière. Rien quand
+/// la ligne du chantier suffit : il n'attend que le dernier livré, qu'elle ouvre.
+pub fn en_attente<'a>(
+    ligne: &Ligne<'a>,
+    attend: impl Fn(&Sujet) -> bool,
+) -> (Vec<&'a Sujet>, Vec<&'a Sujet>) {
+    let mut montres: Vec<&Sujet> = (ligne.sujets.iter().copied())
+        .filter(|sujet| attend(sujet))
+        .collect();
+    if let [seul] = montres[..]
+        && seul.cle == ligne.premier().cle
+    {
+        return (Vec::new(), Vec::new());
+    }
+    let replies = if montres.len() > SOUS_UN_CHANTIER {
+        montres.split_off(SOUS_UN_CHANTIER - 1)
+    } else {
+        Vec::new()
+    };
+    (montres, replies)
+}
+
+/// Le nom d'un sujet sous celui de son chantier, sans le redire : dans « Le port », « Le port : la nuit »
+/// s'écrit « La nuit ». Seul le texte d'une ligne se raccourcit ainsi ; partout ailleurs, et pour qui
+/// l'écoute, le nom reste entier.
+pub fn nom_court(sujet: &str, chantier: &str) -> String {
+    let cle = cle_du_rayon(chantier);
+    // Un trait d'union entre deux lettres tient un mot : « Arc-en-ciel » n'est pas une suite de « Arc ».
+    let separe = |ou: usize, signe: char| {
+        let (avant, apres) = (&sujet[..ou], &sujet[ou + signe.len_utf8()..]);
+        signe != '-'
+            || avant.ends_with(char::is_whitespace)
+            || apres.starts_with(char::is_whitespace)
+    };
+    let suite = (sujet.char_indices())
+        .filter(|(ou, signe)| SEPARATIONS.contains(signe) && separe(*ou, *signe))
+        .find(|(ou, _)| cle_du_rayon(&sujet[..*ou]) == cle)
+        .map(|(ou, _)| {
+            sujet[ou..].trim_start_matches(|lettre: char| {
+                lettre.is_whitespace() || SEPARATIONS.contains(&lettre)
+            })
+        });
+    // La majuscule se remet après un guillemet, et lettre par lettre : un accent ne se coupe pas.
+    let majuscule = suite.and_then(|suite| {
+        let (avant, reste) = suite.split_at(suite.find(char::is_alphanumeric)?);
+        let mut lettres = reste.chars();
+        let premiere = lettres.next()?.to_uppercase();
+        Some(format!("{avant}{premiere}{}", lettres.as_str()))
+    });
+    majuscule.unwrap_or_else(|| sujet.to_string())
 }
 
 /// Le nom d'un chantier tel qu'on l'écrira, ou ce qui ne va pas.
@@ -384,31 +456,132 @@ mod tests {
         assert_eq!(lignes[0].nom(), "Essai 1, le départ");
     }
 
+    /// Les noms que « Now » montre à ce moment-là. `attend` : les sujets pas encore ouverts.
+    fn en_haut(racine: &Path, quand: &str, attend: &[&str]) -> Vec<String> {
+        let biblio = bibliotheque::lire(racine);
+        let quand = quand.parse().unwrap();
+        let attend = |sujet: &Sujet| attend.contains(&sujet.nom.as_str());
+        let lignes = recentes(biblio.lignes(), quand, attend);
+        lignes.iter().map(|ligne| ligne.nom().to_string()).collect()
+    }
+
     #[test]
-    fn now_montre_cinq_lignes_au_plus_et_un_chantier_une_seule_fois() {
+    fn tout_ouvert_now_montre_cinq_lignes_au_plus_et_un_chantier_une_seule_fois() {
         let racine = combats();
         let ici = racine.path();
         for (rang, sujet) in ["Un", "Deux", "Trois", "Quatre", "Cinq"].iter().enumerate() {
             livrer(ici, sujet, 10 + rang as u32, "Lieux", sujet);
         }
         livrer(ici, "Un vieux plan", 20, "Archives", "");
-        let biblio = bibliotheque::lire(ici);
-        let en_haut = |quand: &str| {
-            let lignes = recentes(biblio.lignes(), quand.parse().unwrap());
-            Vec::from_iter(lignes.iter().map(|ligne| ligne.nom().to_string()))
-        };
         assert_eq!(
-            en_haut("2026-12-25T00:00:00Z"),
+            en_haut(ici, "2026-12-25T00:00:00Z", &[]),
             ["Cinq", "Quatre", "Trois", "Deux", "Un"]
         );
         // Trois jours après, au plus : le chantier compte une fois, à l'âge de son dernier sujet.
-        assert_eq!(en_haut("2026-12-27T13:30:00Z"), ["Cinq"]);
-        assert!(en_haut("2026-12-27T14:30:00Z").is_empty());
+        assert_eq!(en_haut(ici, "2026-12-27T13:30:00Z", &[]), ["Cinq"]);
+        assert!(en_haut(ici, "2026-12-27T14:30:00Z", &[]).is_empty());
         let combats = combats();
-        let biblio = bibliotheque::lire(combats.path());
-        let lignes = recentes(biblio.lignes(), "2026-12-27T03:30:00Z".parse().unwrap());
-        assert_eq!(lignes.len(), 1);
-        assert_eq!(lignes[0].premier().nom, "Essai 2, la foule");
+        assert_eq!(
+            en_haut(combats.path(), "2026-12-27T03:30:00Z", &[]),
+            ["Le combat se sent"]
+        );
+    }
+
+    #[test]
+    fn ce_qui_attend_est_toujours_en_haut_quels_que_soient_son_age_et_son_rang() {
+        let racine = combats();
+        let ici = racine.path();
+        let plans = ["Un", "Deux", "Trois", "Quatre", "Cinq", "Six"];
+        for (rang, sujet) in plans.iter().enumerate() {
+            livrer(ici, sujet, 10 + rang as u32, "Lieux", sujet);
+        }
+        livrer(ici, "Un vieux plan", 20, "Archives", "");
+        let (le_soir, dix_jours_apres) = ("2026-12-25T00:00:00Z", "2027-01-03T20:00:00Z");
+        // Six sujets seuls : les six y sont, et plus aucune place ne reste pour ce qui est déjà ouvert.
+        assert_eq!(
+            en_haut(ici, le_soir, &plans),
+            ["Six", "Cinq", "Quatre", "Trois", "Deux", "Un"]
+        );
+        // Un seul attend, derrière tous les autres : il prend une place, le reste se partage les quatre.
+        assert_eq!(
+            en_haut(ici, le_soir, &["La boutique"]),
+            ["Six", "Cinq", "Quatre", "Trois", "La boutique"]
+        );
+        // Dix jours plus tard, il y est encore. Une étape d'avant y garde son chantier. Archivé, jamais.
+        let attend = ["La boutique", "Essai 1, le départ", "Un vieux plan"];
+        assert_eq!(
+            en_haut(ici, dix_jours_apres, &attend),
+            ["Le combat se sent", "La boutique"]
+        );
+    }
+
+    #[test]
+    fn sous_un_chantier_chaque_sujet_qui_attend_a_sa_ligne() {
+        let racine = tempfile::tempdir().unwrap();
+        let sujets = ["Un", "Deux", "Trois", "Quatre", "Cinq", "Six"];
+        for (rang, sujet) in sujets.iter().enumerate() {
+            livrer(
+                racine.path(),
+                sujet,
+                rang as u32,
+                "Lieux",
+                "Le tour du port",
+            );
+        }
+        let biblio = bibliotheque::lire(racine.path());
+        let lignes = biblio.lignes();
+        let attente = |attend: &[&str]| {
+            let (montres, replies) =
+                en_attente(&lignes[0], |sujet| attend.contains(&sujet.nom.as_str()));
+            let noms = |sujets: Vec<&Sujet>| -> Vec<String> {
+                sujets.iter().map(|sujet| sujet.nom.clone()).collect()
+            };
+            (noms(montres), noms(replies))
+        };
+        let rien: Vec<String> = Vec::new();
+        // Rien n'attend, ou seulement le dernier livré : la ligne du chantier suffit.
+        assert_eq!(attente(&[]), (rien.clone(), rien.clone()));
+        assert_eq!(attente(&["Six"]), (rien.clone(), rien.clone()));
+        // Une étape d'avant, même seule, a sa ligne.
+        assert_eq!(attente(&["Deux"]), (vec!["Deux".into()], rien.clone()));
+        let (montres, replies) = attente(&["Trois", "Quatre", "Cinq", "Six"]);
+        assert_eq!(montres, ["Six", "Cinq", "Quatre", "Trois"]);
+        assert_eq!(replies, rien);
+        // Au-delà de quatre, trois et le reste.
+        let (montres, replies) = attente(&sujets);
+        assert_eq!(montres, ["Six", "Cinq", "Quatre"]);
+        assert_eq!(replies, ["Trois", "Deux", "Un"]);
+    }
+
+    #[test]
+    fn sous_son_chantier_un_sujet_n_en_redit_pas_le_nom() {
+        for (sujet, court) in [
+            ("Le combat se sent : la pluie", "La pluie"),
+            ("le COMBAT se sent, l'hiver", "L'hiver"),
+            ("Le combat se sent - 2e essai", "2e essai"),
+            ("Le combat se sent \u{2014} au port", "Au port"),
+            ("Le combats se sent\u{2013}la nuit", "La nuit"),
+            ("Le combat se sent · « la fin »", "« La fin »"),
+            // Un accent en première lettre, d'un seul signe ou de deux.
+            ("Le combat se sent : été", "Été"),
+            ("Le combat se sent : e\u{301}te\u{301}", "E\u{301}te\u{301}"),
+            ("Le combat se sent : œuvre", "Œuvre"),
+            // Rien à enlever : pas de séparation, pas de suite, un mot composé, un autre début.
+            ("Le combat se sent", "Le combat se sent"),
+            ("Le combat se sent mieux", "Le combat se sent mieux"),
+            ("Le combat se sent :", "Le combat se sent :"),
+            ("Le combat se sent-il", "Le combat se sent-il"),
+            ("Le combat : la pluie", "Le combat : la pluie"),
+            ("La pluie", "La pluie"),
+        ] {
+            assert_eq!(nom_court(sujet, "Le combat se sent"), court);
+        }
+        // Une séparation peut être dans le nom du chantier lui-même.
+        assert_eq!(
+            nom_court("Voir, puis agir : le port", "Voir, puis agir"),
+            "Le port"
+        );
+        assert_eq!(nom_court("敵 : 夜", "敵"), "夜");
     }
 
     #[test]

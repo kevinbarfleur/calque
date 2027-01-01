@@ -186,6 +186,9 @@ pub struct Fenetre {
 
     /// Ce qui est ouvert dans la liste : dossiers, chantiers, étapes d'avant.
     plis: Plis,
+    /// Ce qui attendait dans « Now » et qu'on vient d'ouvrir : sa ligne y reste tant qu'on le regarde, et
+    /// tant que la souris est sur la liste.
+    juste_ouverts: Vec<String>,
     /// La ligne de la liste qu'on est en train de nommer, le champ pour l'écrire, et ce qui n'y va pas.
     nommage: Option<Nommage>,
     nom_du_rayon: Entity<InputState>,
@@ -455,6 +458,7 @@ impl Fenetre {
             derniere_ecriture: None,
             groupe_garde: None,
             plis: Plis::default(),
+            juste_ouverts: Vec::new(),
             nommage: None,
             nom_du_rayon,
             nom_refuse: None,
@@ -1340,6 +1344,7 @@ impl Render for Fenetre {
         {
             self.retenir_ce_qu_on_voit(montre.sujet, cx);
         }
+        self.laisser_partir_d_en_haut(window);
         // Un niveau qui n'est pas la vue montrée se cache, sans s'arrêter.
         let cible = montre.as_ref().and_then(|montre| self.cible(montre));
         if let Some(jeu) = &mut self.jeu

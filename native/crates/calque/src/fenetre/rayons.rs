@@ -5,7 +5,7 @@
 
 use super::Fenetre;
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet};
-use crate::chantiers::{Ligne, nom_de_chantier};
+use crate::chantiers::{Ligne, nom_court, nom_de_chantier};
 use crate::rayons::{
     ARCHIVES, Par, RayonMontre, Rayons, cle_du_rayon, est_les_archives, nom_valable,
 };
@@ -64,15 +64,17 @@ pub(super) struct Etiquette {
 pub(super) struct Plis(HashSet<Pli>);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-enum Pli {
+pub(super) enum Pli {
     Rayon(String),
     Chantier(String),
     /// Les étapes d'avant d'un chantier.
     Etapes(String),
+    /// Ce qui attend sous un chantier, dans « Now », au-delà des premières lignes.
+    Attente(String),
 }
 
 impl Plis {
-    fn est_ouvert(&self, pli: &Pli) -> bool {
+    pub(super) fn est_ouvert(&self, pli: &Pli) -> bool {
         self.0.contains(pli)
     }
 
@@ -619,7 +621,7 @@ impl Fenetre {
     ) -> AnyElement {
         match ligne.chantier {
             Some(nom) => self.chantier(ligne, nom, filtree, maintenant, window, cx),
-            None => self.sujet_range(ligne.premier(), false, maintenant, cx),
+            None => self.sujet_range(ligne.premier(), None, maintenant, cx),
         }
     }
 
@@ -641,8 +643,8 @@ impl Fenetre {
                 .flex()
                 .flex_col()
                 .gap(space::ROW_GAP)
-                .child(self.sujet_range(ligne.premier(), true, maintenant, cx))
-                .children(self.etapes(&cle, &ligne.sujets[1..], filtree, maintenant, window, cx))
+                .child(self.sujet_range(ligne.premier(), Some(nom), maintenant, cx))
+                .children(self.etapes(nom, &ligne.sujets[1..], filtree, maintenant, window, cx))
                 .into_any_element()
         });
         let contenu = motion::reveal(pli, ouvert, window, cx, |_, _| {
@@ -736,21 +738,54 @@ impl Fenetre {
     ) -> Vec<AnyElement> {
         let lignes = |cx: &mut Context<Self>| -> Vec<AnyElement> {
             (avant.iter())
-                .map(|sujet| self.sujet_range(sujet, true, maintenant, cx))
+                .map(|sujet| self.sujet_range(sujet, Some(chantier), maintenant, cx))
                 .collect()
         };
         if filtree {
             return lignes(cx);
         }
-        let couleurs = cx.theme().colors;
-        let ouvert = (self.plis).est_ouvert(&Pli::Etapes(chantier.to_string()));
-        let dedans = avant.iter().any(|sujet| self.est_choisi(sujet));
+        let cle = cle_du_rayon(chantier);
+        let id = SharedString::from(format!("liste.etapes.{cle}"));
+        let pli = Pli::Etapes(cle);
         let nouveaux = self.combien_de_nouveaux(avant, cx);
-        let combien = dire_les_etapes(avant.len());
-        let id = SharedString::from(format!("liste.etapes.{chantier}"));
-        let a_plier = Pli::Etapes(chantier.to_string());
-        let survol = couleurs.wash(couleurs.state.hover);
+        let signale = nouveaux > 0 && !self.plis.est_ouvert(&pli);
+        let bouton = self.bouton_de_suite(
+            id.clone(),
+            dire_les_etapes(avant.len()),
+            avant,
+            space::MD + glyph::LG + space::MD,
+            pli.clone(),
+            cx,
+        );
         let tete = div()
+            .relative()
+            .flex_none()
+            .pl(DANS_LE_CHANTIER)
+            .child(attache(TRAIT, false))
+            .child(attache(TRAIT_DU_CHANTIER, signale))
+            .child(bouton)
+            .into_any_element();
+        let suite = self.suite(id, &pli, lignes, window, cx);
+        [tete].into_iter().chain(suite).collect()
+    }
+
+    /// « 11 earlier steps », « 3 more » : le bouton qui déplie la suite sur place. `avant` : ce qui sépare
+    /// son bord de son texte, pour qu'il commence sous les noms.
+    pub(super) fn bouton_de_suite(
+        &self,
+        id: SharedString,
+        combien: String,
+        sujets: &[&Sujet],
+        avant: Pixels,
+        pli: Pli,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let couleurs = cx.theme().colors;
+        let ouvert = self.plis.est_ouvert(&pli);
+        let dedans = sujets.iter().any(|sujet| self.est_choisi(sujet));
+        let nouveaux = self.combien_de_nouveaux(sujets, cx);
+        let survol = couleurs.wash(couleurs.state.hover);
+        div()
             .id(id.clone())
             .role(Role::Button)
             .aria_label(avec_ses_nouveaux(&combien, nouveaux))
@@ -760,37 +795,42 @@ impl Fenetre {
             .flex()
             .items_center()
             .gap(space::XS)
-            .pl(space::MD + glyph::LG + space::MD)
+            .pl(avant)
             .pr(space::MD)
             .rounded(radius::TRACK)
             .cursor_pointer()
             .text_color(couleurs.text_tertiary)
-            .when(dedans && !ouvert, |tete| {
-                tete.bg(survol).text_color(couleurs.text_secondary)
+            .when(dedans && !ouvert, |bouton| {
+                bouton.bg(survol).text_color(couleurs.text_secondary)
             })
             .hover(|style| style.bg(survol).text_color(couleurs.text_secondary))
             .focus_visible(|style| style.bg(survol).text_color(couleurs.text))
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.plis.basculer(a_plier.clone());
+                this.plis.basculer(pli.clone());
                 cx.notify();
             }))
             .child(combien.clone())
             .child(DisclosureMark::new("fleche", ouvert).color(couleurs.text_tertiary))
             .automation(
-                Node::new(id.clone(), automation::Role::Button, combien)
+                Node::new(id, automation::Role::Button, combien)
                     .expanded(ouvert)
                     .unread(nouveaux > 0),
-            );
-        let tete = div()
-            .relative()
-            .flex_none()
-            .pl(DANS_LE_CHANTIER)
-            .child(attache(TRAIT, false))
-            .child(attache(TRAIT_DU_CHANTIER, nouveaux > 0 && !ouvert))
-            .child(tete)
-            .into_any_element();
-        let pli = SharedString::from(format!("{id}.pli"));
-        let contenu = motion::reveal::draws(pli.clone(), ouvert, window, cx).then(|| {
+            )
+            .into_any_element()
+    }
+
+    /// Ce que ce bouton déplie, et qui s'ouvre en douceur.
+    pub(super) fn suite(
+        &self,
+        id: SharedString,
+        pli: &Pli,
+        lignes: impl FnOnce(&mut Context<Self>) -> Vec<AnyElement>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let ouvert = self.plis.est_ouvert(pli);
+        let id = SharedString::from(format!("{id}.pli"));
+        let contenu = motion::reveal::draws(id.clone(), ouvert, window, cx).then(|| {
             div()
                 .flex()
                 .flex_col()
@@ -798,18 +838,17 @@ impl Fenetre {
                 .children(lignes(cx))
                 .into_any_element()
         });
-        let contenu = motion::reveal(pli, ouvert, window, cx, |_, _| {
+        motion::reveal(id, ouvert, window, cx, |_, _| {
             contenu.unwrap_or_else(|| div().into_any_element())
-        });
-        [tete].into_iter().chain(contenu).collect()
+        })
     }
 
     /// Un sujet sous le nom de son dossier, attaché au trait. Il se prend à la souris. Dans un chantier, il
-    /// est un cran plus loin, sous un second trait.
+    /// est un cran plus loin, sous un second trait, et n'en redit pas le nom.
     fn sujet_range(
         &self,
         sujet: &Sujet,
-        dans_un_chantier: bool,
+        chantier: Option<&str>,
         maintenant: Timestamp,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -850,7 +889,9 @@ impl Fenetre {
         let id = SharedString::from(format!("liste.sujet.{}", sujet.cle));
         let vise = Vise::Sujet(sujet.cle.clone());
         let cle = sujet.cle.clone();
-        let ligne = ListRow::new(id.clone(), sujet.nom.clone())
+        let ecrit = chantier.map_or_else(|| sujet.nom.clone(), |nom| nom_court(&sujet.nom, nom));
+        let ligne = ListRow::new(id.clone(), ecrit)
+            .announce(sujet.nom.clone())
             .metrics(mesures_d_un_sujet())
             .quiet(true)
             .leading(signe_de_la_ligne(sorte, &id, nouveau, &couleurs))
@@ -867,7 +908,7 @@ impl Fenetre {
             nom: sujet.nom.clone().into(),
             sorte: Some(sorte),
         };
-        let (retrait, trait_) = if dans_un_chantier {
+        let (retrait, trait_) = if chantier.is_some() {
             (DANS_LE_CHANTIER, TRAIT_DU_CHANTIER)
         } else {
             (DEDANS, TRAIT)
@@ -879,7 +920,7 @@ impl Fenetre {
             .relative()
             .flex_none()
             .pl(retrait)
-            .when(dans_un_chantier, |rangee| {
+            .when(chantier.is_some(), |rangee| {
                 rangee.child(attache(TRAIT, false))
             })
             .child(attache(trait_, nouveau))
@@ -1176,7 +1217,8 @@ impl Fenetre {
                 );
                 let plis = &mut self.plis;
                 plis.renommer(&Pli::Chantier(ancien.clone()), Pli::Chantier(cle.clone()));
-                plis.renommer(&Pli::Etapes(ancien), Pli::Etapes(cle));
+                plis.renommer(&Pli::Etapes(ancien.clone()), Pli::Etapes(cle.clone()));
+                plis.renommer(&Pli::Attente(ancien), Pli::Attente(cle));
             }
             _ => return self.refuser_le_nom(format!("“{nom}” already exists."), cx),
         }
@@ -1276,7 +1318,8 @@ impl Fenetre {
 
     /// Retient que le dernier dépôt du sujet ouvert a été vu. S'il était nouveau, il garde sa place sur
     /// l'accueil : l'ouvrir ne l'en retire pas.
-    pub(super) fn retenir_ce_qu_on_voit(&self, sujet: &Sujet, cx: &mut Context<Self>) {
+    /// Dans « Now », sa ligne ne s'en va pas non plus tout de suite.
+    pub(super) fn retenir_ce_qu_on_voit(&mut self, sujet: &Sujet, cx: &mut Context<Self>) {
         let Some(dernier) = sujet.depots.first() else {
             return;
         };
@@ -1286,6 +1329,9 @@ impl Fenetre {
             return;
         }
         let nouveau = self.est_nouveau(sujet, cx);
+        if nouveau {
+            self.juste_ouverts.push(sujet.cle.clone());
+        }
         reglages::changer(cx, |reglages| {
             reglages.marquer_vu(&sujet.cle, &dernier.cle);
             if nouveau {
