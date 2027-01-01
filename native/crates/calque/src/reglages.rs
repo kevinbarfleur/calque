@@ -46,8 +46,6 @@ pub struct Reglages {
     pub livrables: Option<PathBuf>,
     pub liste: bool,
     pub avis: bool,
-    /// Les dossiers de la liste ouverts (`true`) ou repliés à la main.
-    pub rayons: BTreeMap<String, bool>,
     /// Le dernier dépôt ouvert, par sujet. Vide pour un sujet remis en non vu.
     pub vus: BTreeMap<String, String>,
     /// Un sujet jamais ouvert est nouveau si son dernier dépôt est arrivé après ce moment.
@@ -65,7 +63,6 @@ impl Default for Reglages {
             livrables: None,
             liste: true,
             avis: true,
-            rayons: BTreeMap::new(),
             vus: BTreeMap::new(),
             vus_depuis: None,
             gardes: None,
@@ -119,6 +116,10 @@ impl Global for Gardes {}
 
 /// Le dossier de Calque sur cet ordinateur.
 pub fn dossier() -> PathBuf {
+    // Un essai ne touche jamais à celui de la personne qui travaille ici.
+    if cfg!(test) {
+        return std::env::temp_dir().join("calque-essais");
+    }
     if let Some(dossier) = std::env::var_os(VARIABLE_DU_PROFIL) {
         return PathBuf::from(dossier);
     }
@@ -181,6 +182,16 @@ pub fn installer(cx: &mut App) {
         async {}
     })
     .detach();
+}
+
+/// Des réglages pour un essai : rien ne s'écrit.
+#[cfg(test)]
+pub fn d_essai(reglages: Reglages, cx: &mut App) {
+    cx.set_global(Gardes {
+        reglages,
+        fichier: None,
+        prevue: false,
+    });
 }
 
 /// La dernière fois qu'on s'est servi de Calque : chaque sujet ouvert a changé ses réglages. Maintenant, si

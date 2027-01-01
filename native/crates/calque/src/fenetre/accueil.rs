@@ -10,9 +10,9 @@ use super::onglets::Onglet;
 use super::rayons::SIGNE;
 use super::{Fenetre, REPIT};
 use crate::bibliotheque::{Bibliotheque, Etat, Sujet, a_ouvrir};
+use crate::chantiers::Ligne;
 use crate::depot::Genre;
 use crate::paquet;
-use crate::rayons::est_les_archives;
 use crate::reglages;
 use crate::retours::{Avis, Retour};
 use crate::signes::{self, Signe, Teinte};
@@ -123,7 +123,7 @@ impl Nouveau<'_> {
 }
 
 /// Ce que l'agent demande : dans ce qu'il propose de regarder, tout n'est pas une question.
-fn questions(sujet: &Sujet) -> usize {
+pub(super) fn questions(sujet: &Sujet) -> usize {
     (sujet.depots.first()).map_or(0, |depot| {
         (depot.depot.a_regarder.iter())
             .filter(|ligne| ligne.contains('?'))
@@ -131,7 +131,7 @@ fn questions(sujet: &Sujet) -> usize {
     })
 }
 
-fn compter(combien: usize, un: &str, plusieurs: &str) -> String {
+pub(super) fn compter(combien: usize, un: &str, plusieurs: &str) -> String {
     format!("{combien} {}", if combien > 1 { plusieurs } else { un })
 }
 
@@ -346,7 +346,7 @@ impl Fenetre {
     fn ouvrir_le_nouveau(&mut self, cle: &str, joue: bool, cx: &mut Context<Self>) {
         self.versions.remove(cle);
         self.genres.remove(cle);
-        self.deplier_le_rayon_de(cle, cx);
+        self.montrer_dans_la_liste(cle);
         self.ouvrir_sujet(cle, cx);
         if !joue {
             return;
@@ -371,8 +371,9 @@ impl Fenetre {
     }
 
     /// Le dossier d'un sujet, et son signe. Sans dossier, le signe de ce qu'il montre.
-    fn signe_de<'a>(&self, biblio: &'a Bibliotheque, sujet: &'a Sujet) -> (Signe, Option<&'a str>) {
-        match biblio.rayon_de(sujet) {
+    fn signe_de<'a>(&self, lignes: &[Ligne<'a>], sujet: &Sujet) -> (Signe, Option<&'a str>) {
+        let ligne = lignes.iter().find(|ligne| ligne.contient(&sujet.cle));
+        match ligne.and_then(|ligne| ligne.rayon) {
             Some(nom) => (signes::du_nom(nom), Some(nom)),
             None => {
                 let icone = sujet.genre().map_or(IconName::File, |genre| genre.icone());
@@ -391,9 +392,10 @@ impl Fenetre {
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let maintenant = Timestamp::now();
+        let lignes = biblio.lignes();
         let nouveaux: Vec<Nouveau> = (self.sur_l_accueil(biblio, cx).into_iter())
             .map(|sujet| {
-                let (signe, rayon) = self.signe_de(biblio, sujet);
+                let (signe, rayon) = self.signe_de(&lignes, sujet);
                 Nouveau {
                     sujet,
                     a_voir: self.est_nouveau(sujet, cx),
@@ -405,7 +407,7 @@ impl Fenetre {
                 }
             })
             .collect();
-        let archive = |sujet: &Sujet| biblio.rayon_de(sujet).is_some_and(est_les_archives);
+        let archive = |sujet: &Sujet| biblio.est_archive(sujet);
         let notes: Vec<(&Sujet, &Retour)> = (biblio.sujets.iter())
             .filter(|sujet| sujet.etat() == Etat::Note && !archive(sujet))
             .filter_map(|sujet| Some((sujet, note_sans_suite(sujet)?)))
@@ -1105,7 +1107,7 @@ impl Fenetre {
             .subtitle(dit)
             .trailing(quand)
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.deplier_le_rayon_de(&cle, cx);
+                this.montrer_dans_la_liste(&cle);
                 this.ouvrir_sujet(&cle, cx);
             }))
             .into_any_element()

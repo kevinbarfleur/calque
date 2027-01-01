@@ -5,6 +5,7 @@ A delivery is a folder: your files, and a `depot.json` that describes them. Anyt
 ```json
 {
   "sujet": "Fights",
+  "chantier": "Fights you can follow",
   "dossier": "Combat",
   "fil": "Rules",
   "titre": "Archers aim at the weakest",
@@ -20,6 +21,7 @@ The field names never change. What you write in them is in the person's language
 | Field | What it says |
 |---|---|
 | `sujet` | The subject: what the person picks in the list on the left. Required. Always written the same way: another name opens another subject. |
+| `chantier` | The goal this subject serves, alone or with others, 40 letters at most: “Fights you can follow”. Required for a new subject. A new try for the same goal goes in the same one: reuse its name, which `--verifier` proposes. It only counts as long as nobody has grouped this subject in the list. |
 | `dossier` | The folder of the list where this subject goes, 40 letters at most. Reuse a name that already exists: `--rangement` gives them. It only counts if nobody has put this subject somewhere yet: what is arranged by hand does not move. |
 | `remplace` | The subjects this delivery makes out of date, by name: `["The old test"]`. They go to the archives, and nothing is erased. No need for a newer version of the same subject: it already replaces the views it brings. |
 | `fil` | The thread, that is, who delivers: your role, or the name of your conversation. Required. It is who the person leaves their note to, and `--notes "Rules"` gives it back. |
@@ -141,6 +143,6 @@ For what does not open inside Calque: a tool, or a game made with another engine
 
 `--notes` gives you all of this in plain words: you don't have to look for it.
 
-`livrables/dossiers.json` remembers the folders of the list. It is only changed by `--ranger`, or with the mouse in Calque.
+`livrables/dossiers.json` remembers the folders and the workstreams of the list, and what the person arranged themselves. It is only changed by `--ranger`, or with the mouse in Calque.
 
 

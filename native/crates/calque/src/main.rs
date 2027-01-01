@@ -11,6 +11,7 @@
 mod apparence;
 mod bibliotheque;
 mod brouillons;
+mod chantiers;
 mod commandes;
 mod depot;
 mod document;
@@ -61,7 +62,8 @@ pub struct Demandes {
 impl Demandes {
     fn lire(arguments: impl IntoIterator<Item = String>) -> Self {
         let mut demandes = Self::default();
-        let (mut vue, mut element, mut dossier) = (None, None, None);
+        let (mut vue, mut element) = (None, None);
+        let (mut dossier, mut chantier, mut de_force) = (None, None, false);
         let mut arguments = arguments.into_iter().peekable();
         while let Some(argument) = arguments.next() {
             match argument.as_str() {
@@ -70,6 +72,8 @@ impl Demandes {
                 "--vue" => vue = arguments.next(),
                 "--element" => element = arguments.next(),
                 "--dossier" => dossier = arguments.next(),
+                "--chantier" => chantier = arguments.next(),
+                "--force" => de_force = true,
                 "--montrer" => {
                     let sujet = arguments.next_if(|suivant| !suivant.starts_with('-'));
                     demandes.commande = Some(Commande::Montrer(AMontrer {
@@ -86,7 +90,7 @@ impl Demandes {
                     }
                     demandes.commande = Some(Commande::Ranger(ARanger {
                         quoi,
-                        dossier: None,
+                        ..ARanger::default()
                     }));
                 }
                 "--jouer" => demandes.jouer = true,
@@ -115,7 +119,11 @@ impl Demandes {
         }
         match &mut demandes.commande {
             Some(Commande::Montrer(voulu)) => (voulu.vue, voulu.element) = (vue, element),
-            Some(Commande::Ranger(voulu)) => voulu.dossier = dossier,
+            Some(Commande::Ranger(voulu)) => {
+                (voulu.dossier, voulu.chantier, voulu.de_force) = (dossier, chantier, de_force);
+            }
+            // « --ranger » a été oublié : l'aide le dit, et rien ne s'ouvre.
+            None if chantier.is_some() || de_force => demandes.commande = Some(Commande::Aide),
             _ => demandes.vue = vue.and_then(|vue| Genre::depuis(&vue)),
         }
         demandes
@@ -216,6 +224,7 @@ mod tests {
             Some(Commande::Ranger(ARanger {
                 quoi: quoi.iter().map(|nom| nom.to_string()).collect(),
                 dossier: dossier.map(String::from),
+                ..ARanger::default()
             }))
         };
         assert_eq!(
@@ -230,6 +239,15 @@ mod tests {
             ranger(&["plage"], Some("Lieux"))
         );
         assert_eq!(lire("--ranger plage").0, ranger(&["plage"], None));
+        assert_eq!(
+            lire("--ranger plage --chantier Marcher --force").0,
+            Some(Commande::Ranger(ARanger {
+                quoi: vec!["plage".into()],
+                dossier: None,
+                chantier: Some("Marcher".into()),
+                de_force: true,
+            }))
+        );
         assert_eq!(lire("--avis").0, Some(Commande::Notes(None)));
         assert_eq!(
             lire("--notes combats").0,
@@ -252,7 +270,7 @@ mod tests {
             lire("--vue carte --montrer combats --element 2").0,
             voulu(Some("combats"), Some("carte"), Some("2"))
         );
-        for aide in ["--deposer", "--help", "-h", "/?", "--inconnu"] {
+        for aide in ["--deposer", "--help", "-h", "/?", "--inconnu", "--force"] {
             assert_eq!(lire(aide).0, Some(Commande::Aide), "{aide}");
         }
         assert_eq!(lire("--releve").0, None);

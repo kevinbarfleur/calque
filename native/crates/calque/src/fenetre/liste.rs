@@ -1,8 +1,10 @@
 //! La colonne de gauche : les sujets. Sans dossier, ils sont groupés par ce qui presse ; dès qu'il y en a un,
-//! par dossier (`rayons`).
+//! par dossier (`rayons`), sous ce qui bouge en ce moment (`maintenant`).
 
 use super::entete::{DansLEntete as _, Deplace as _, vide};
+use super::maintenant::titre_de_partie;
 use super::mode_d_emploi::Chapitre;
+use super::onglets::Gardee;
 use super::rayons::{Nommage, Vise, compte, signe_de_la_ligne};
 use super::{Fenetre, entete};
 use crate::apparence;
@@ -20,7 +22,8 @@ use ui::{
     ActiveTheme as _, Button, ControlSize, IconButton, IconName, ListRow, SectionLabel, Status,
 };
 
-pub const LARGEUR: Pixels = px(280.);
+/// Un nom de chantier y tient en entier, avec son nombre et son âge.
+pub const LARGEUR: Pixels = px(320.);
 
 impl Fenetre {
     pub(super) fn colonne_liste(
@@ -31,12 +34,22 @@ impl Fenetre {
     ) -> AnyElement {
         let couleurs = cx.theme().colors;
         let maintenant = Timestamp::now();
-        let (rayons, filtree) = self.rayons_montres(biblio);
-        let lignes = if biblio.rayons().is_empty() {
-            self.liste_par_etat(biblio, maintenant, cx)
+        let Gardee {
+            libres,
+            rayons,
+            rangee,
+            filtree,
+        } = self.ce_que_garde_la_liste(biblio);
+        let lignes = if rangee {
+            self.liste_rangee(&libres, &rayons, filtree, maintenant, window, cx)
         } else {
-            self.liste_rangee(biblio, &rayons, filtree, maintenant, window, cx)
+            self.liste_par_etat(biblio, maintenant, cx)
         };
+        // Ce qui bouge, puis tout. Une liste triée a déjà son propre titre.
+        let en_haut = rangee && !filtree;
+        let recents = en_haut
+            .then(|| self.maintenant(biblio, maintenant, cx))
+            .flatten();
         let nouveau = matches!(self.nommage, Some(Nommage::Nouveau(_)));
         div()
             .w(LARGEUR)
@@ -120,6 +133,10 @@ impl Fenetre {
                     .flex_col()
                     .gap(space::ROW_GAP)
                     .children(self.ce_que_montre_la_liste(biblio, cx))
+                    .children(recents)
+                    .when(en_haut, |liste| {
+                        liste.child(titre_de_partie("Everything", &couleurs))
+                    })
                     .children(lignes)
                     .when(biblio.sujets.is_empty(), |liste| {
                         liste.child(

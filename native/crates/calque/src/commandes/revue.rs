@@ -2,7 +2,9 @@
 //! passe de temps en temps : chacun range sa livraison, lui voit l'ensemble.
 
 use super::rangement::combien;
+use super::regroupement::{a_regrouper, dans_son_chantier};
 use crate::bibliotheque::{Bibliotheque, DepotLu, Etat, Sujet};
+use crate::chantiers::Ligne;
 use crate::depot::{Element, Genre};
 use crate::rayons::est_les_archives;
 use crate::systeme;
@@ -20,15 +22,16 @@ pub(super) fn passer(biblio: &Bibliotheque, maintenant: Timestamp) -> String {
     let rayons = biblio.rayons();
     let (archives, montres): (Vec<_>, Vec<_>) =
         (rayons.iter()).partition(|rayon| est_les_archives(rayon.nom));
-    let libres: Vec<&Sujet> = biblio.sans_rayon().collect();
-    let ranges: usize = archives.iter().map(|rayon| rayon.sujets.len()).sum();
+    let libres = biblio.sans_rayon();
+    let ranges: usize = archives.iter().map(|rayon| rayon.lignes.len()).sum();
     let mut parts = vec![format!(
         "Calque's review: {}, {ranges} of them in the archives.",
         combien(biblio.sujets.len(), "subject")
     )];
 
-    let visibles = || (montres.iter().flat_map(|rayon| &rayon.sujets)).chain(&libres);
+    let visibles = || (montres.iter().flat_map(|rayon| &rayon.lignes)).chain(&libres);
     let mut a_reprendre: Vec<String> = visibles()
+        .flat_map(|ligne| &ligne.sujets)
         .flat_map(|sujet| {
             (ce_qui_cloche(sujet, &quand).into_iter())
                 .map(|probleme| format!("- “{}”: {probleme}", sujet.nom))
@@ -38,8 +41,15 @@ pub(super) fn passer(biblio: &Bibliotheque, maintenant: Timestamp) -> String {
     if !a_reprendre.is_empty() {
         parts.push(format!("To fix\n{}", a_reprendre.join("\n")));
     }
+    let a_regrouper = a_regrouper(biblio, maintenant);
+    if !a_regrouper.is_empty() {
+        parts.push(format!(
+            "Workstreams and folders\n- {}",
+            a_regrouper.join("\n- ")
+        ));
+    }
 
-    let decrire = |sujet: &Sujet| {
+    let decrire = |ligne: &Ligne, sujet: &Sujet| {
         let vues: Vec<String> = (sujet.vues(None).iter())
             .map(|vue| {
                 let depot = &vue.depot.depot;
@@ -56,15 +66,19 @@ pub(super) fn passer(biblio: &Bibliotheque, maintenant: Timestamp) -> String {
                 )
             })
             .collect();
-        format!("- {}\n{}", sujet.nom, vues.join("\n"))
+        let nom = dans_son_chantier(ligne, sujet);
+        format!("- {nom}\n{}", vues.join("\n"))
+    };
+    let toutes = |lignes: &[Ligne]| {
+        let sujets = (lignes.iter())
+            .flat_map(|ligne| ligne.sujets.iter().map(|sujet| decrire(ligne, sujet)));
+        sujets.collect::<Vec<_>>().join("\n")
     };
     if !libres.is_empty() {
-        let sujets: Vec<String> = libres.iter().map(|sujet| decrire(sujet)).collect();
-        parts.push(format!("No folder\n{}", sujets.join("\n")));
+        parts.push(format!("No folder\n{}", toutes(&libres)));
     }
-    for rayon in montres.iter().filter(|rayon| !rayon.sujets.is_empty()) {
-        let sujets: Vec<String> = rayon.sujets.iter().map(|sujet| decrire(sujet)).collect();
-        parts.push(format!("“{}”\n{}", rayon.nom, sujets.join("\n")));
+    for rayon in montres.iter().filter(|rayon| !rayon.lignes.is_empty()) {
+        parts.push(format!("“{}”\n{}", rayon.nom, toutes(&rayon.lignes)));
     }
     parts.push(
         "For each subject: is it still true, and is it still useful? If not, \
