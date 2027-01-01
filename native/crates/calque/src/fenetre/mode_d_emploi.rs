@@ -45,7 +45,7 @@ const PHRASES: [(&str, &str); 4] = [
     ),
     (
         "Tidy up the list in Calque.",
-        "It puts in a folder what has none, and archives what is no longer useful.",
+        "It puts together what serves the same goal, and archives what is no longer useful.",
     ),
     (
         "Update the Calque skill.",
@@ -227,12 +227,20 @@ impl Fenetre {
                     .child(les_sortes(&couleurs))
                     .child(paragraphe(
                         "The small sign in front of each deliverable says what it is. Calque works it out from \
-                            what is inside; a game comes first in its folder. A question becomes a document \
-                            again once you have answered it.",
+                            what is inside. A question becomes a document again once you have answered it.",
                     )),
             )
             .child(
                 partie("Organising the list")
+                    .child(paragraphe(
+                        "“Now”, at the top, shows what moved in the last three days: five lines at most, and one \
+                            click opens the deliverable to look at. Everything else is below, in folders, closed when \
+                            Calque opens.",
+                    ))
+                    .child(paragraphe(
+                        "Several deliverables that serve the same goal are one workstream, on one line, with how many \
+                            there are. Open it: the latest comes first, and the earlier steps are folded behind it.",
+                    ))
                     .child(dossiers(&couleurs))
                     .child(paragraphe(
                         "Right-click a deliverable to put it in a folder; you can also drag it there. \
@@ -240,10 +248,13 @@ impl Fenetre {
                             the right of a folder, says how many deliverables you have not opened there yet.",
                     ))
                     .child(paragraphe(
-                        "Your agent organises too: it names a folder with each delivery, and puts in \
-                            “Archives” what is no longer useful. A delivery never moves what you have \
-                            placed yourself; it only brings back from the archives the subject it \
-                            picks up again.",
+                        "Drag a deliverable onto a workstream to add it, or onto the folder to take it out. Drag a \
+                            workstream to another folder, and everything in it follows. Right-click it to rename it.",
+                    ))
+                    .child(paragraphe(
+                        "Your agent organises too: it names a goal and a folder with each delivery, and puts in \
+                            “Archives” what is no longer useful. It never moves what you have placed yourself, \
+                            unless you ask for it; a new delivery only brings its subject back from the archives.",
                     )),
             )
             .child(

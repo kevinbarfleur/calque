@@ -5,7 +5,8 @@ use super::EnChangement as _;
 use super::Fenetre;
 use super::rayons::{avec_ses_nouveaux, compte};
 use crate::bibliotheque::{Bibliotheque, Sujet};
-use crate::rayons::{RayonMontre, est_les_archives};
+use crate::chantiers::{Ligne, garder};
+use crate::rayons::RayonMontre;
 use crate::sortes::Sorte;
 use gpui_kit::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, div,
@@ -75,29 +76,43 @@ impl Onglet {
     }
 }
 
+/// Ce que la liste garde, selon l'onglet choisi.
+pub(super) struct Gardee<'a> {
+    pub libres: Vec<Ligne<'a>>,
+    pub rayons: Vec<RayonMontre<'a>>,
+    pub rangee: bool,
+    pub filtree: bool,
+}
+
 impl Fenetre {
     /// Ce que la liste montre en ce moment. Les archives n'ont leur place que dans la liste entière. Le
     /// sujet qu'on y a ouvert y reste : répondre à une question ne le retire pas de sous la souris.
     pub(super) fn liste_montre(&self, biblio: &Bibliotheque, sujet: &Sujet) -> bool {
         self.onglet == Onglet::Accueil
             || self.tenu_dans_l_onglet.as_ref() == Some(&sujet.cle)
-            || (self.onglet.garde(sujet) && !biblio.rayon_de(sujet).is_some_and(est_les_archives))
+            || (self.onglet.garde(sujet) && !biblio.est_archive(sujet))
     }
 
-    /// Les dossiers, avec seulement ce que la liste montre. `true` : on ne voit pas tout.
-    pub(super) fn rayons_montres<'a>(
-        &self,
-        biblio: &'a Bibliotheque,
-    ) -> (Vec<RayonMontre<'a>>, bool) {
-        let mut rayons = biblio.rayons();
+    /// Ce qui n'a pas de dossier, puis les dossiers, avec seulement ce que la liste montre : un chantier n'y
+    /// garde que les siens. `rangee` : la liste a au moins un dossier ou un chantier. `filtree` : on ne voit
+    /// pas tout.
+    pub(super) fn ce_que_garde_la_liste<'a>(&self, biblio: &'a Bibliotheque) -> Gardee<'a> {
+        let (mut libres, mut rayons) = (biblio.sans_rayon(), biblio.rayons());
+        let rangee = !rayons.is_empty() || libres.iter().any(|ligne| ligne.chantier.is_some());
         let filtree = self.onglet != Onglet::Accueil;
         if filtree {
+            garder(&mut libres, |sujet| self.liste_montre(biblio, sujet));
             for rayon in &mut rayons {
-                (rayon.sujets).retain(|sujet| self.liste_montre(biblio, sujet));
+                garder(&mut rayon.lignes, |sujet| self.liste_montre(biblio, sujet));
             }
-            rayons.retain(|rayon| !rayon.sujets.is_empty());
+            rayons.retain(|rayon| !rayon.lignes.is_empty());
         }
-        (rayons, filtree)
+        Gardee {
+            libres,
+            rayons,
+            rangee,
+            filtree,
+        }
     }
 
     pub(super) fn choisir_l_onglet(&mut self, onglet: Onglet, cx: &mut Context<Self>) {
@@ -122,7 +137,7 @@ impl Fenetre {
         let nouveaux = self.combien_de_nouveaux(&sujets, cx);
         let en_attente = (sujets.iter())
             .filter(|sujet| Onglet::Repondre.garde(sujet))
-            .filter(|sujet| !biblio.rayon_de(sujet).is_some_and(est_les_archives))
+            .filter(|sujet| !biblio.est_archive(sujet))
             .count();
         let choisi = Onglet::TOUS
             .iter()

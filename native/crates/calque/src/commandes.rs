@@ -3,15 +3,17 @@
 //! `Calque.exe`.
 
 mod rangement;
+mod regroupement;
 mod revue;
 
 pub use rangement::ARanger;
 
 use crate::bibliotheque::{self, Bibliotheque, Etat, Sujet, cle, nom_de, reste_dans_le_depot};
+use crate::chantiers::nom_de_chantier;
 use crate::depot::{self, Depot, Element, Genre};
 use crate::document;
 use crate::programme::{self, AVoir, Demande};
-use crate::rayons::{est_les_archives, nom_valable};
+use crate::rayons::{cle_du_rayon, est_les_archives, nom_valable};
 use crate::reglages;
 use crate::retours::{Avis, Retour};
 use crate::systeme;
@@ -25,7 +27,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Chaque commande, et ce qu'elle fait.
-pub const COMMANDES: [(&str, &str); 11] = [
+pub const COMMANDES: [(&str, &str); 13] = [
     (
         "--notes [subject or thread]",
         "gives the notes waiting for a follow-up, and where their photos are",
@@ -47,7 +49,7 @@ pub const COMMANDES: [(&str, &str); 11] = [
     ),
     (
         "--rangement",
-        "says how the list is organised: its folders, and what is in each one",
+        "says how the list is organised: its folders, its workstreams, and what is in each one",
     ),
     (
         "--ranger <subject> --dossier <name>",
@@ -55,9 +57,18 @@ pub const COMMANDES: [(&str, &str); 11] = [
             them out",
     ),
     (
+        "--chantier <name>",
+        "after --ranger: puts them in a workstream, the goal they serve together. “none” leaves them on \
+            their own",
+    ),
+    (
+        "--force",
+        "after --ranger: also moves what the person arranged themselves. Only when they asked for it",
+    ),
+    (
         "--revue",
-        "helps put the list back in order: what no longer opens, what is out of date, and what each \
-            subject shows",
+        "helps put the list back in order: what no longer opens, what is out of date, what to group, \
+            and what each subject shows",
     ),
     (
         "--verifier <folder>",
@@ -166,8 +177,9 @@ pub fn faire(commande: &Commande, livrables: &Path) -> Result<String, String> {
                 let biblio = bibliotheque::lire(livrables);
                 let ou = rangement::ou_est(&biblio, &depot.sujet);
                 let partis = rangement::remplaces(&biblio, depot);
+                let autour = regroupement::autour(&biblio, &depot.sujet);
                 Ok(format!(
-                    "Delivered: {}\nCalque shows it on its home screen within seconds, and in the list{ou}.{partis}",
+                    "Delivered: {}\nCalque shows it on its home screen within seconds, and in the list{ou}.{partis}{autour}",
                     cible.display()
                 ))
             })
@@ -447,6 +459,7 @@ impl Examen {
             "sujet",
             "fil",
             "dossier",
+            "chantier",
             "remplace",
             "date",
             "titre",
@@ -549,15 +562,18 @@ impl Examen {
     fn deja_la(&mut self, depot: &Depot, livrables: &Path) {
         let biblio = bibliotheque::lire(livrables);
         let rayons = biblio.rayons();
-        let range = (biblio.nomme(&depot.sujet))
-            .and_then(|sujet| biblio.rayon_de(sujet))
-            .is_some_and(|nom| !est_les_archives(nom));
+        // Il est déjà dans un dossier, ou il va dans celui de son chantier.
+        let range = (biblio.nomme(&depot.sujet).into_iter())
+            .chain(biblio.membres(&depot.chantier))
+            .filter_map(|sujet| biblio.rayon_de(sujet))
+            .any(|nom| !est_les_archives(nom));
         if depot.dossier.is_empty() && !range && !rayons.is_empty() {
             self.remarques.push(format!(
                 "the list has folders, and this subject is in none of them: name one in “dossier”. There is {}",
                 enumerer(rayons.iter().map(|rayon| rayon.nom))
             ));
         }
+        self.chantier(depot, &biblio);
         for nom in &depot.remplace {
             match biblio.nomme(nom) {
                 _ if cle(nom) == cle(&depot.sujet) => self.erreurs.push(format!(
@@ -567,6 +583,15 @@ impl Examen {
                     "“remplace”: “{nom}” is not a subject of the list. There is {}",
                     enumerer(biblio.sujets.iter().map(|sujet| sujet.nom.as_str()))
                 )),
+                Some(ancien)
+                    if (biblio.rayons.tenu(ancien)).is_some_and(|ici| !est_les_archives(ici)) =>
+                {
+                    self.remarques.push(format!(
+                        "“{}” stays where it is: the person put it there themselves. If your work makes it \
+                            out of date, tell them",
+                        ancien.nom
+                    ));
+                }
                 Some(ancien) if ancien.etat() == Etat::Note => self.remarques.push(format!(
                     "“{}” goes to the archives with a note waiting for a follow-up: read it first",
                     ancien.nom
@@ -609,6 +634,49 @@ impl Examen {
                     must also say what the others brought",
                 titres.join(", ")
             ));
+        }
+    }
+}
+
+/// Le but d'une livraison.
+impl Examen {
+    /// Un nouveau sujet dit quel but il sert. Déjà rangé, il n'a rien à redire.
+    fn chantier(&mut self, depot: &Depot, biblio: &Bibliotheque) {
+        let deja = biblio.nomme(&depot.sujet);
+        if depot.chantier.is_empty() {
+            if deja.is_none() {
+                self.erreurs.push(regroupement::lequel(biblio, depot));
+            }
+            return;
+        }
+        let nom = match nom_de_chantier(&depot.chantier) {
+            Ok(nom) => nom,
+            Err(erreur) => {
+                self.erreurs.push(format!("“chantier”: {erreur}"));
+                return;
+            }
+        };
+        match deja.and_then(|sujet| biblio.rayons.chantier_choisi(sujet)) {
+            Some(ici) if cle_du_rayon(ici) != cle_du_rayon(&nom) => {
+                let ou = if ici.is_empty() {
+                    "on its own".to_string()
+                } else {
+                    format!("in the workstream “{ici}”")
+                };
+                self.remarques.push(format!(
+                    "“{}” is already {ou}, chosen in the list: “chantier” does not move it, --ranger does",
+                    depot.sujet
+                ));
+            }
+            Some(_) => {}
+            None if biblio.chantier_connu(&nom).is_some() => {}
+            None => {
+                if let Some(autre) = regroupement::sosie(biblio, &nom) {
+                    self.remarques.push(format!(
+                        "“{nom}” is a new workstream, and looks a lot like “{autre}”. The same goal? Write “{autre}”"
+                    ));
+                }
+            }
         }
     }
 }
@@ -1080,6 +1148,7 @@ mod tests {
     }
 
     const COMBAT: &str = r#"{ "sujet": "Les combats", "fil": "Règles", "titre": "Trois combats",
+        "chantier": "Bien viser",
         "change": "Les archers visent mieux.", "a_regarder": "Trop court ?",
         "vues": [ { "vue": "jouer", "elements": [
             { "titre": "Un", "programme": "jeu/Combat.exe", "arguments": ["--", "--combat", "1"] },
@@ -1120,7 +1189,7 @@ mod tests {
         assert_eq!(bibliotheque::lire(&ici).sujets[0].depots.len(), 2);
         // Un nom écrit autrement ouvrirait un sujet à part.
         let autre = preparer(
-            r#"{ "sujet": "Combats", "fil": "Règles", "vues": [ { "vue": "fiche", "texte": "Ici." } ] }"#,
+            r#"{ "sujet": "Combats", "fil": "Règles", "chantier": "Bien viser", "vues": [ { "vue": "fiche", "texte": "Ici." } ] }"#,
             &[],
         );
         let dit = faire(&Commande::Verifier(autre.path().into()), &ici).unwrap();
@@ -1168,7 +1237,7 @@ mod tests {
         }
         assert!(verifier("{", &[]).unwrap_err().contains("depot.json"));
         let dit = verifier(
-            r#"{ "sujet": "Les unités", "fil": "Dessin", "change": "Deux.", "a_regarder": ["Leur taille."],
+            r#"{ "sujet": "Les unités", "fil": "Dessin", "chantier": "Les dessiner", "change": "Deux.", "a_regarder": ["Leur taille."],
                  "vues": [ { "vue": "dessins", "fichier": "a.png" } ] }"#,
             &[("a.png", b"".as_slice()), ("b.png", b"".as_slice())],
         );
@@ -1327,9 +1396,17 @@ mod tests {
         let a_ranger = ARanger {
             quoi: vec!["La cabane".into()],
             dossier: Some("Lieux".into()),
+            chantier: Some("La cabane".into()),
+            ..ARanger::default()
         };
         let dit = faire(&Commande::Ranger(a_ranger), ici);
-        assert_eq!(dit, Ok("In the folder “Lieux”: “La cabane”.".into()));
+        assert_eq!(
+            dit,
+            Ok(
+                "In the workstream “La cabane”: “La cabane”.\nIn the folder “Lieux”: “La cabane”."
+                    .into()
+            )
+        );
         assert!(faire(&Commande::Notes(Some("la cabane".into())), ici).is_ok());
         // La suite va avec le reste, pas dans un second sujet du même nom.
         let suite = preparer(fiche, &[]);
@@ -1415,10 +1492,9 @@ mod tests {
         assert!(dit.contains("for a new project"), "{dit}");
         for dossier in [".claude/skills/calque", ".agents/skills/calque"] {
             let skill = projet.path().join(dossier);
-            assert!(
-                dit.contains(&skill.join("SKILL.md").display().to_string()),
-                "{dit}"
-            );
+            // Avec les barres de ce système.
+            let ici = PathBuf::from_iter(skill.join("SKILL.md").components());
+            assert!(dit.contains(&ici.display().to_string()), "{dit}");
             let texte = std::fs::read_to_string(skill.join("SKILL.md")).unwrap();
             assert!(texte.starts_with("---\nname: calque\n"));
             for (nom, contenu) in document::FICHIERS {
@@ -1532,7 +1608,7 @@ mod tests {
     fn un_document_se_depose_avec_son_style() {
         let livrables = tempfile::tempdir().unwrap();
         let source = preparer(
-            r#"{ "sujet": "Les combats", "fil": "Règles", "change": "Le bilan.", "a_regarder": "Le titre.",
+            r#"{ "sujet": "Les combats", "fil": "Règles", "chantier": "Bien viser", "change": "Le bilan.", "a_regarder": "Le titre.",
                  "vues": [ { "vue": "page", "elements": [
                     { "titre": "Le bilan", "fichier": "bilan/page.html" }, { "titre": "Un essai", "fichier": "essai.html" } ] } ] }"#,
             &[

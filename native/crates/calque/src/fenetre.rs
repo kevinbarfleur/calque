@@ -6,12 +6,16 @@
 //!
 //! Ce fichier tient l'état et ce qui le change. Le dessin est à côté : `liste`, `note`, `reponses` (celles
 //! données dans les pages), `planche` (les images), `pages` (les pages, les films, la musique), `vues` (le
-//! reste), `rayons` (les dossiers de la liste), `entete` (le haut de la fenêtre).
+//! reste), `rayons` (les dossiers de la liste et leurs chantiers), `maintenant` (ce qui bouge, au-dessus),
+//! `entete` (le haut de la fenêtre).
 
 mod accueil;
 mod blocs;
 mod entete;
+#[cfg(test)]
+mod essais;
 mod liste;
+mod maintenant;
 mod mode_d_emploi;
 mod note;
 mod onglets;
@@ -49,7 +53,7 @@ use mode_d_emploi::Chapitre;
 use note::Place;
 use onglets::Onglet;
 use planche::{Glisse, Regard};
-use rayons::{MenuDeLigne, Nommage};
+use rayons::{MenuDeLigne, Nommage, Plis};
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -68,8 +72,8 @@ use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 
 /// La taille de la fenêtre la première fois, et la plus petite permise.
-const TAILLE: (f32, f32) = (1480., 920.);
-const TAILLE_MINIMALE: (f32, f32) = (900., 560.);
+const TAILLE: (f32, f32) = (1520., 920.);
+const TAILLE_MINIMALE: (f32, f32) = (940., 560.);
 /// À quel rythme le dossier des livrables est relu.
 const RELECTURE: Duration = Duration::from_secs(2);
 /// À quel rythme le niveau est surveillé.
@@ -180,7 +184,9 @@ pub struct Fenetre {
     /// La place du sujet ouvert dans la liste, tant qu'on y écrit.
     groupe_garde: Option<(String, Etat)>,
 
-    /// Le dossier de la liste qu'on est en train de nommer, le champ pour l'écrire, et ce qui n'y va pas.
+    /// Ce qui est ouvert dans la liste : dossiers, chantiers, étapes d'avant.
+    plis: Plis,
+    /// La ligne de la liste qu'on est en train de nommer, le champ pour l'écrire, et ce qui n'y va pas.
     nommage: Option<Nommage>,
     nom_du_rayon: Entity<InputState>,
     nom_refuse: Option<SharedString>,
@@ -448,6 +454,7 @@ impl Fenetre {
             note_en_cours: None,
             derniere_ecriture: None,
             groupe_garde: None,
+            plis: Plis::default(),
             nommage: None,
             nom_du_rayon,
             nom_refuse: None,
@@ -579,7 +586,7 @@ impl Fenetre {
         // L'agent parle de la dernière version.
         self.versions.remove(&demande.sujet);
         self.onglet = Onglet::Accueil;
-        self.deplier_le_rayon_de(&demande.sujet, cx);
+        self.montrer_dans_la_liste(&demande.sujet);
         self.ouvrir_sujet(&demande.sujet, cx);
         self.choisir_vue(demande.vue, cx);
         if let Some(rang) = demande.rang {
@@ -666,6 +673,10 @@ impl Fenetre {
         self.garder_les_recents(cx);
         if connue.is_none() {
             self.reprendre_les_brouillons();
+            // Demandé au lancement.
+            if let Some(cle) = self.ouvert.clone() {
+                self.montrer_dans_la_liste(&cle);
+            }
         }
         self.fiches.clear();
         self.images.vider(Some(window), cx);
@@ -1324,11 +1335,10 @@ impl Render for Fenetre {
         let biblio = self.biblio.clone();
         let montre = self.montre(&biblio);
         self.preparer_la_note(montre.as_ref(), window, cx);
-        if let Some(montre) = &montre {
-            self.montrer_dans_la_liste(montre.sujet, cx);
-            if systeme::est_devant(window) {
-                self.retenir_ce_qu_on_voit(montre.sujet, cx);
-            }
+        if let Some(montre) = &montre
+            && systeme::est_devant(window)
+        {
+            self.retenir_ce_qu_on_voit(montre.sujet, cx);
         }
         // Un niveau qui n'est pas la vue montrée se cache, sans s'arrêter.
         let cible = montre.as_ref().and_then(|montre| self.cible(montre));
@@ -1494,7 +1504,10 @@ impl Fenetre {
                 .variant(ButtonVariant::Ghost)
                 .size(ControlSize::Small)
                 .icon(IconName::ArrowLeft)
-                .on_click(cx.listener(move |this, _, _, cx| this.ouvrir_sujet(&cle, cx)));
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.montrer_dans_la_liste(&cle);
+                    this.ouvrir_sujet(&cle, cx);
+                }));
             Some(revenir.into_any_element())
         });
         let retour = self.mode_d_emploi.map(|_| {

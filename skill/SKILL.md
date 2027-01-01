@@ -53,9 +53,11 @@ $calque = Get-Content "$env:LOCALAPPDATA\Calque\programme.txt" -Encoding UTF8
 | `--notes [subject or thread]` | Gives the notes waiting for a follow-up, and where their photos are. |
 | `--montrer <subject>` | Brings Calque to this subject, without covering the other windows. `--vue dessins` picks the view, and `--element "The shop"` the image, the map or the chapter. With no subject, says what it can show. |
 | `--accueil` | Brings Calque to its home screen, where the person sees what is new and what is waiting for them. A delivery already does it. |
-| `--rangement` | Gives the list on the left as the person sees it: its folders, and what is in each one. |
-| `--revue` | Helps put the list back in order: what no longer opens, what is out of date, and what each subject shows. |
+| `--rangement` | Gives the list on the left as the person sees it: its folders, its workstreams, and what is in each one. |
+| `--revue` | Helps put the list back in order: what no longer opens, what is out of date, what to group, and what each subject shows. |
 | `--ranger <subject> --dossier <name>` | Puts one or more subjects in a folder of the list. `Archives` archives them, `none` takes them out. |
+| `--chantier <name>` | After `--ranger`, with or without `--dossier`: puts them in a workstream, the goal they serve together. `none` leaves them on their own. |
+| `--force` | After `--ranger`: also moves what the person arranged themselves. **Only when they asked you for it.** |
 | `--skill .` | Updates this skill, after a new version of Calque. `CALQUE.md` does not change. |
 
 None of them covers the person's windows or takes their keyboard. A name with a space goes in quotation marks. If `programme.txt` is missing, look for `Calque.exe` on the computer, or ask the person to open it once. If you work on another machine than theirs, you can neither deliver nor read their notes: say so.
@@ -63,7 +65,7 @@ None of them covers the person's windows or takes their keyboard. A name with a 
 ## Delivering work
 
 1. **Read the notes** that are waiting. They come before anything new.
-2. **Choose the subject and the view**, with the sheet. A delivery asks one or two questions, the ones that move things forward. It does not tell the story of your day.
+2. **Choose the subject, the goal it serves (`chantier`) and the view**, with the sheet. A delivery asks one or two questions, the ones that move things forward. It does not tell the story of your day.
 3. **Prepare a folder outside the project**, in the temporary folder for example: your files and `depot.json`. The format is in [depot.md](depot.md). Read [document.md](document.md) too for what is read in a page: Calque provides its style. And [jeu.md](jeu.md) for a game played in the window.
 4. **Look at it as they will see it**: each image, the page at Calque's width, in light and in dark, the game run without a window and what it writes. What you could not try, say it in `change`.
 5. **Deliver**, after a `--verifier`. The command refuses an incomplete folder and says why. Read its “Worth knowing” lines too: they say what the person already has next to it, and this is the moment to name in `remplace` what your work makes out of date. **You have nothing else to run**: Calque goes to its home screen by itself, and the person finds your delivery there as soon as they open the window again.
@@ -118,11 +120,16 @@ The list on the left is the person's desk. Keeping it in order is your job, not 
 
 ### Each agent, when it delivers
 
+- **Name the goal**, with `chantier`: `"chantier": "Fights you can follow"`. A workstream (`chantier`) is one goal, and every subject that leads to it. **A new try for the same goal goes in the same workstream**: trial 11 joins the first ten. The list shows them on one line, the latest in front, the earlier ones folded behind it. Name what is wanted, not what you deliver: “Fights you can follow”, not “Trial 11”.
+  - A new subject without one is refused. The answer gives the goals in progress, the most alike first: take one of these names, or write a new one if the goal is new.
+  - A subject that already has one has nothing to say again.
 - **Name the folder**, with `dossier` in `depot.json`: `"dossier": "Combat"`. The subject goes there on arrival.
 - **Reuse the folders that exist.** Look at `--rangement` before inventing one. One per area of the game, three to seven in all, with a short and common name: Combat, Creatures, Characters, Places, Items, Interfaces, Sounds, Documents, in the person's language. Calque gives it its icon and colour from that name, in English and in French.
 - **Go back to a subject that exists**, rather than opening one next to it. A new subject is a new thing to follow, not a new step.
 - **Say what you replace**, with `remplace`: `"remplace": ["The old test"]`. That subject goes to “Archives”. You may have forgotten it, or another agent delivered it: `--verifier` gives you what is already in the same folder.
-- **What is already in a folder stays there**, unless you archive it or the person asks: they may have put it there themselves.
+- **What is already in a folder stays there**, unless you archive it or the person asks.
+- **What the person arranged with the mouse is theirs.** No delivery moves it, and `--ranger` refuses to. `--force` is for when they asked you for that change, in their own words, and what it moves then counts as arranged by them. Never use it to get past a refusal.
+- **Read the end of the answer** to `--deposer`: up to three lines say what is to tidy right around your delivery, each with its command.
 
 Nothing is ever erased, and a new delivery brings a subject back out of the archives on its own.
 
@@ -138,9 +145,14 @@ It reviews the list when a stage ends, when several deliveries have arrived sinc
    - *Its program changed*: the text describes an old version. Deliver it again with the right `change`.
    - *Nothing new to play*: the game probably no longer knows how to open on a situation. Repair that in the game, before the next documents: [jeu.md](jeu.md).
    - *A note is waiting*: pass it on to the agent that delivered.
-3. **Go through each subject**, and ask yourself whether it is still true, and whether it is still useful. Archive an abandoned option, a proposal already decided or already done, a document that another one contradicts, a subject where all is good and nothing more is planned: `--ranger "The old test" --dossier Archives`. If you don't know, ask the agent that delivered it, or leave it.
-4. **Compare with the recent work.** What has been done and can be played, looked at or listened to, but is not in Calque, is asked from its author.
-5. **Tell the person in two sentences** what you archived and what is missing.
+3. **Group what is under “Workstreams and folders”.** Each line gives the command that corrects it; you decide whether it is right.
+   - *Look like the same goal*: one goal has two names. Join them, unless they really are two.
+   - *Has no workstream*: put it with the goal it serves, or give it its own. Don't settle for the name of the subject when several of them serve one goal.
+   - *No delivery for a week*: reached or abandoned, archive it; waiting for the person, leave it.
+   - *Too many lines*: seven at most in a folder. Group first, archive next.
+4. **Go through each subject**, and ask yourself whether it is still true, and whether it is still useful. Archive an abandoned option, a proposal already decided or already done, a document that another one contradicts, a subject where all is good and nothing more is planned: `--ranger "The old test" --dossier Archives`. If you don't know, ask the agent that delivered it, or leave it.
+5. **Compare with the recent work.** What has been done and can be played, looked at or listened to, but is not in Calque, is asked from its author.
+6. **Tell the person in two sentences** what you grouped, what you archived and what is missing.
 
 It does not tidy in place of the others: when an agent always forgets the same thing, it corrects the sheet, or the project's rules.
 
