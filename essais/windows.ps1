@@ -331,7 +331,9 @@ if ($fenetre) {
     foreach ($nom in 'Premier essai', 'Second essai') { Livrer $nom 'Un combat lisible' | Out-Null }
     Livrer 'Un autre plan' 'Un autre plan' | Out-Null
     $but = 'Un combat lisible, 2 subjects'
-    Verifier '« Now » montre un chantier une fois, avec le sujet à regarder' ([bool](Trouver 'Un combat lisible, Second essai · 1 question for you' 'ListItem' 10)); Photo 'now'
+    Verifier '« Now » montre le chantier une fois, et dit combien attendent' ([bool](Trouver 'Un combat lisible, 2 to open' 'ListItem' 10)); Photo 'now'
+    Verifier 'et dessous, une ligne par sujet pas encore ouvert' ([bool](Trouver 'Second essai, Un combat lisible' 'ListItem') -and [bool](Trouver 'Premier essai, Un combat lisible' 'ListItem'))
+    Verifier 'un sujet seul y dit ce qu''il demande' ([bool](Trouver 'Un autre plan, Combat · 1 question for you' 'ListItem'))
     Cliquer 'Combat, 3 new' 'ListItem'; Cliquer "$but, 2 new" 'ListItem'; Start-Sleep 1; Photo 'chantier-ouvert'; Noms 'noms-chantier.txt'
     Verifier 'ouvert, il montre le dernier, et replie les étapes d''avant' ([bool](Trouver 'Second essai' 'ListItem') -and -not (Trouver 'Premier essai' 'ListItem' 1))
     Cliquer '1 earlier step, 1 new' 'Button'
@@ -347,6 +349,14 @@ if ($fenetre) {
     Verifier 'glissé sur le dossier, il en sort' ([bool](Attendre { ((Rangement).chantiers | Where-Object nom -eq '').sujets -contains 'un-autre-plan' } 3))
     Clic-Droit "$but, 2 new" 'ListItem'; Cliquer 'Rename'; Start-Sleep 1; Photo 'renommer-un-chantier'; Taper 'Des combats lisibles pour tous{ENTER}'
     Verifier 'un chantier se renomme' ([bool](Attendre { (Rangement).chantiers.nom -contains 'Des combats lisibles pour tous' } 3)); Photo 'chantier-renomme'
+    # Un clic tout en haut : le sujet s'ouvre, et sa ligne ne s'en va pas sous la souris.
+    $nom = 'Premier essai, Des combats lisibles pour tous'; $avant = Trouver $nom 'ListItem'
+    Cliquer $nom 'ListItem'; $apres = Trouver $nom 'ListItem'; Photo 'ouvert-d-en-haut'
+    Verifier 'ouvert d''en haut, un sujet garde sa place sous la souris' ($avant -and $apres -and $avant.Y -eq $apres.Y -and [bool](Trouver 'Des combats lisibles pour tous, 1 to open' 'ListItem')) "de $($avant.Y) à $($apres.Y)"
+    # La souris sortie de la liste, l'autre ouvert, il n'a plus à y être.
+    Cliquer 'Second essai, Des combats lisibles pour tous' 'ListItem'
+    $place = [Win]::Place($fenetre); [Win]::SetCursorPos([int]($place.D - 500), [int](($place.H + $place.B) / 2)) | Out-Null
+    Verifier 'et s''en va quand on passe à autre chose' ([bool](Attendre { -not (Trouver $nom 'ListItem' 0) } 5)); Photo 'plus-rien-n-attend'
 }
 if ($releve) { $calque = $releve; $calque.CloseMainWindow() | Out-Null; $calque.WaitForExit(8000) | Out-Null }
 if (-not $calque.HasExited) { $calque.Kill() }

@@ -120,7 +120,7 @@ The list on the left is the person's desk. Keeping it in order is your job, not 
 
 ### Each agent, when it delivers
 
-- **Name the goal**, with `chantier`: `"chantier": "Fights you can follow"`. A workstream (`chantier`) is one goal, and every subject that leads to it. **A new try for the same goal goes in the same workstream**: trial 11 joins the first ten. The list shows them on one line, the latest in front, the earlier ones folded behind it. Name what is wanted, not what you deliver: “Fights you can follow”, not “Trial 11”.
+- **Name the goal**, with `chantier`: `"chantier": "Fights you can follow"`. A workstream (`chantier`) is one goal, and every subject that leads to it. **A new try for the same goal goes in the same workstream**: trial 11 joins the first ten. The list shows them on one line, the latest in front, the earlier ones folded behind it. What the person has not opened yet always shows at the top of the list, under “Now”, one line per subject. Name what is wanted, not what you deliver: “Fights you can follow”, not “Trial 11”.
   - A new subject without one is refused. The answer gives the goals in progress, the most alike first: take one of these names, or write a new one if the goal is new.
   - A subject that already has one has nothing to say again.
 - **Name the folder**, with `dossier` in `depot.json`: `"dossier": "Combat"`. The subject goes there on arrival.

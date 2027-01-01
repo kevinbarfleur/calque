@@ -233,13 +233,14 @@ impl Fenetre {
             .child(
                 partie("Organising the list")
                     .child(paragraphe(
-                        "“Now”, at the top, shows what moved in the last three days: five lines at most, and one \
-                            click opens the deliverable to look at. Everything else is below, in folders, closed when \
-                            Calque opens.",
+                        "“Now”, at the top, shows everything you have not opened yet, with a blue dot, then what moved \
+                            in the last three days. One click opens the deliverable to look at. Everything is also \
+                            below, in folders, closed when Calque opens.",
                     ))
                     .child(paragraphe(
                         "Several deliverables that serve the same goal are one workstream, on one line, with how many \
-                            there are. Open it: the latest comes first, and the earlier steps are folded behind it.",
+                            there are. Open it: the latest comes first, and the earlier steps are folded behind it. \
+                            There, a deliverable that starts with the name of its workstream is written without it.",
                     ))
                     .child(dossiers(&couleurs))
                     .child(paragraphe(

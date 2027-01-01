@@ -49,7 +49,7 @@ One subject holds several views. You go from the level to its plan, then to its 
 
 **Never wonder which version you are looking at.** Each new delivery takes the place of the previous one, and the older ones stay one click away, under the title.
 
-**Know where to look.** What moved in the last three days is at the top of the list, under “Now”. Everything that serves the same goal, the first try and the tenth, stays on one line, with the latest in front.
+**Know where to look.** Everything you have not opened yet is at the top of the list, under “Now”, then what moved in the last three days. Everything that serves the same goal, the first try and the tenth, stays on one line, with the latest in front.
 
 **Keep the list tidy, or let your agents do it.** Subjects live in folders. Each agent says which goal its work serves and what it replaces, and what is out of date goes to the archives. What you arrange with the mouse stays where you put it.
 

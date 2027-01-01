@@ -58,7 +58,7 @@ pub fn ramener_devant(_: isize) {}
 
 /// On se sert de Calque en ce moment : la fenêtre de devant est la sienne, ou celle d'une page qu'il
 /// montre.
-#[cfg(windows)]
+#[cfg(all(windows, not(test)))]
 pub fn est_devant(_: &Window) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetForegroundWindow, GetWindowThreadProcessId,
@@ -68,9 +68,21 @@ pub fn est_devant(_: &Window) -> bool {
     programme == std::process::id()
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, test)))]
 pub fn est_devant(window: &Window) -> bool {
     window.is_window_active()
+}
+
+/// Dessinée en mémoire, la fenêtre d'un essai est la seule qu'on regarde.
+#[cfg(test)]
+pub fn est_devant(_: &Window) -> bool {
+    true
+}
+
+/// La souris est à gauche de cette largeur, dans la fenêtre. Partie sur une page ou sur un niveau, qui sont
+/// d'autres fenêtres, elle n'y est plus.
+pub fn la_souris_est_a_gauche(window: &Window, largeur: Pixels) -> bool {
+    (cfg!(test) || window.is_window_hovered()) && window.mouse_position().x < largeur
 }
 
 /// La fenêtre est dans la barre des tâches : personne ne la voit.

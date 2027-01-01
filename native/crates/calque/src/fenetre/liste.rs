@@ -48,10 +48,17 @@ impl Fenetre {
         // Ce qui bouge, puis tout. Une liste triée a déjà son propre titre.
         let en_haut = rangee && !filtree;
         let recents = en_haut
-            .then(|| self.maintenant(biblio, maintenant, cx))
+            .then(|| self.maintenant(biblio, maintenant, window, cx))
             .flatten();
         let nouveau = matches!(self.nommage, Some(Nommage::Nouveau(_)));
         div()
+            .id("liste.colonne")
+            // La souris sortie, ce qu'on vient d'ouvrir peut quitter « Now ».
+            .on_hover(cx.listener(|_, dedans: &bool, _, cx| {
+                if !dedans {
+                    cx.notify();
+                }
+            }))
             .w(LARGEUR)
             .flex_none()
             .h_full()
