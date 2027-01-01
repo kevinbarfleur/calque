@@ -105,6 +105,7 @@ $dit = En-Bash $deposer
 Verifier 'un dossier complet est déposé, et rangé dans la liste' ($dit -match 'Delivered: .*\\un-auto-battler-d-essai\\.*-tools' -and $dit -match 'in the folder “Combat”\.' -and $dit -match 'code 0$') "`n$dit"
 Verifier 'le style des documents voyage avec lui' ([bool](Get-ChildItem "$range\*\calque\document.css"))
 Verifier 'il arrive dans la liste, dans son dossier' ([bool](Trouver 'Combat, 1 new' 'ListItem' 10))
+Verifier 'et tout en haut, avec sa question' ([bool](Trouver "$sujet, Combat · 1 question for you" 'ListItem'))
 Verifier "et l'accueil le met en avant" ([bool](Trouver "Open `“$sujet`”" 'Button')); Start-Sleep 2; Photo 'l-accueil'; Noms 'noms-accueil-livre.txt'
 # Un « Done » de trop se reprend.
 Cliquer 'Done' 'Button'
@@ -203,7 +204,7 @@ Verifier 'le jeu se cache pendant ce temps' ($vue -and -not [Win]::IsWindowVisib
 # --- Le jeu sans l'exporter, avec un éditeur de Godot : le plus ancien dont Calque ouvre les jeux
 $ancien = 'Godot_v4.4-stable_win64.exe'
 $chantier = New-Item -ItemType Directory -Force "$env:TEMP\chantier"
-Ecrire "$chantier\depot.json" ('{ "sujet": "Le chantier", "fil": "Tools", "vues": [ { "vue": "jouer", "programme": "EDITEUR", "projet": "PROJET", "arguments": [PILOTE, "--combat", "2"] } ] }'.
+Ecrire "$chantier\depot.json" ('{ "sujet": "Le chantier", "chantier": "Jouer sans export", "fil": "Tools", "vues": [ { "vue": "jouer", "programme": "EDITEUR", "projet": "PROJET", "arguments": [PILOTE, "--combat", "2"] } ] }'.
     Replace('EDITEUR', "$Godot\$ancien".Replace('\', '/')).Replace('PROJET', $projet.Replace('\', '/')).Replace('PILOTE', $pilote))
 $dit = En-Bash "$calque_sh`n`"`$CALQUE`" --deposer `"`$TEMP/chantier`""
 Verifier 'un projet se dépose sans export' ($dit -match 'Delivered: ' -and $dit -match 'the list has folders, and this subject is in none of them') "`n$dit"
@@ -260,7 +261,7 @@ if ($fenetre) {
     $redit = Attendre {
         $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $sujet
         [System.Windows.Automation.AutomationElement]::FromHandle($fenetre).FindAll([System.Windows.Automation.TreeScope]::Descendants, $c) |
-            Where-Object { $_.Current.BoundingRectangle.X -gt $la.G + 300 } | Select-Object -First 1
+            Where-Object { $_.Current.BoundingRectangle.X -gt $la.G + 340 } | Select-Object -First 1
     } 10
     Noms 'noms-rouvert.txt'
     Verifier "sur l'accueil" ([bool]$redit)

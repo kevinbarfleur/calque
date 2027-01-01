@@ -126,8 +126,10 @@ Verifier "un autre s'archive par son menu" ([bool](Attendre { (Rangement).archiv
 # Le menu se suit aussi aux flèches. Sa première ligne renomme.
 Clic-Droit 'Lieux' 'ListItem'; Taper '{DOWN}'; Start-Sleep 1; Photo 'menu-au-clavier'; Taper '{ENTER}'; Start-Sleep 1; Taper 'Les lieux{ENTER}'
 Verifier 'un dossier se renomme au clavier, depuis son menu' ([bool](Attendre { (Rangement).dossiers.nom -contains 'Les lieux' } 3))
-# Puis un agent range à son tour, sans ouvrir de fenêtre : la liste le suit.
+# Puis un agent range à son tour, sans ouvrir de fenêtre. Ce qu'elle a placé elle-même ne bouge que si elle l'a demandé.
 $dit = & $Programme --livrables $livrables --ranger 'La chanson' --dossier 'Musiques' | Out-String
+Verifier 'un agent ne défait pas ce que la personne a rangé' ($dit -match 'Nothing moved: the person arranged this themselves' -and (Dedans 'Archives') -contains 'chanson') $dit.Trim()
+$dit = & $Programme --livrables $livrables --ranger 'La chanson' --dossier 'Musiques' --force | Out-String
 Verifier 'un agent range par une commande' ([bool](Trouver 'Musiques') -and (Dedans 'Musiques') -contains 'chanson') $dit.Trim()
 $dit = & $Programme --livrables $livrables --rangement | Out-String
 Verifier 'et lit la liste comme la personne la voit' ($dit -match '(?s)“Les lieux”\s+- La cabane .*“Musiques”\s+- La chanson ') "`n$dit"
@@ -294,7 +296,10 @@ $fenetre = Attendre { LaFenetre $calque.Id } 30
 [Win]::SetForegroundWindow($fenetre) | Out-Null; Start-Sleep 3; Photo 'note-retrouvee'
 # Cette fois Calque n'est pas muet : une page s'entend tant qu'on la voit, et se tait quand on la quitte.
 function Son { Select-String -Path "$env:CALQUE_PROFIL\journal.txt" -Pattern 'page: it (can be heard|goes quiet)' | Select-Object -Last 1 | ForEach-Object { $_.Matches[0].Groups[1].Value } }
-Cliquer 'La chanson'; Attendre { Page } 30 | Out-Null; Start-Sleep 1; $montree = Son
+# Les dossiers sont fermés à l'ouverture, sauf celui du sujet demandé.
+Verifier 'un dossier est fermé quand Calque s''ouvre' ([bool](Trouver 'Musiques' 'ListItem') -and -not (Trouver 'La chanson' 'ListItem' 1))
+Cliquer 'Musiques' 'ListItem'
+Cliquer 'La chanson' 'ListItem'; Attendre { Page } 30 | Out-Null; Start-Sleep 1; $montree = Son
 Cliquer 'La cabane'; Start-Sleep 1; $quittee = Son
 Verifier "une page s'entend, puis se tait quand on la quitte" ($montree -eq 'can be heard' -and $quittee -eq 'goes quiet') "$montree, puis $quittee"
 # Le même programme avec un octet de plus : Windows l'ouvre pareil, et ce n'est plus le même fichier.
@@ -309,6 +314,40 @@ Verifier 'la nouvelle prend sa place' ([bool]$fenetre -and (Get-Item $Programme)
 Verifier "l'ancienne s'efface" ([bool](Attendre { -not (Test-Path (Join-Path (Split-Path $Programme) 'Calque-avant.exe')) } 10))
 Start-Sleep 5; Photo 'releve'
 Verifier 'il ne reste rien à remplacer' (-not (Trouver 'New version' '' 1))
+
+# --- Les chantiers : ce qui sert un même but tient sur une ligne, et ce qui bouge est tout en haut
+function Livrer($sujet, $chantier) {
+    $ici = New-Item -ItemType Directory -Force (Join-Path $Sortie 'a-livrer')
+    $json = [ordered]@{ sujet = $sujet; fil = 'Tools'; dossier = 'Combat'; a_regarder = @('Est-ce mieux ?'); vues = @(@{ vue = 'fiche'; texte = "# $sujet" }) }
+    if ($chantier) { $json.chantier = $chantier }
+    [IO.File]::WriteAllText("$ici\depot.json", ($json | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+    & $Programme --livrables $livrables --deposer $ici | Out-String
+    Start-Sleep -Milliseconds 1100 # Deux livraisons n'arrivent pas dans la même seconde.
+}
+if ($fenetre) {
+    [Win]::SetForegroundWindow($fenetre) | Out-Null
+    $dit = Livrer 'Premier essai' ''
+    Verifier 'un nouveau sujet sans chantier est refusé' ($dit -match '“chantier” is missing' -and -not (Test-Path "$livrables\premier-essai")) "`n$dit"
+    foreach ($nom in 'Premier essai', 'Second essai') { Livrer $nom 'Un combat lisible' | Out-Null }
+    Livrer 'Un autre plan' 'Un autre plan' | Out-Null
+    $but = 'Un combat lisible, 2 subjects'
+    Verifier '« Now » montre un chantier une fois, avec le sujet à regarder' ([bool](Trouver 'Un combat lisible, Second essai · 1 question for you' 'ListItem' 10)); Photo 'now'
+    Cliquer 'Combat, 3 new' 'ListItem'; Cliquer "$but, 2 new" 'ListItem'; Start-Sleep 1; Photo 'chantier-ouvert'; Noms 'noms-chantier.txt'
+    Verifier 'ouvert, il montre le dernier, et replie les étapes d''avant' ([bool](Trouver 'Second essai' 'ListItem') -and -not (Trouver 'Premier essai' 'ListItem' 1))
+    Cliquer '1 earlier step, 1 new' 'Button'
+    Verifier 'les étapes d''avant se déplient' ([bool](Trouver 'Premier essai' 'ListItem')); Photo 'etapes'
+    $prise = Trouver 'Un autre plan' 'ListItem'; $la = Trouver "$but, 2 new" 'ListItem'
+    if ($prise -and $la) { Glisser $prise.X $prise.Y $la.X $la.Y }
+    Verifier 'un sujet glissé sur un chantier y entre' ([bool](Attendre { (Rangement).a_la_main.chantiers -contains 'un-autre-plan' } 3)); Photo 'glisse-dans-un-chantier'
+    $dit = & $Programme --livrables $livrables --ranger 'Un autre plan' --chantier none | Out-String
+    Verifier 'et un agent ne l''en sort pas' ($dit -match 'is in the workstream “Un combat lisible”') $dit.Trim()
+    # Lâché sur la ligne du dossier, il n'est plus dans le chantier.
+    $prise = Trouver 'Un autre plan' 'ListItem'; $la = Trouver 'Combat, 3 new' 'ListItem'
+    if ($prise -and $la) { Glisser $prise.X $prise.Y $la.X $la.Y }
+    Verifier 'glissé sur le dossier, il en sort' ([bool](Attendre { ((Rangement).chantiers | Where-Object nom -eq '').sujets -contains 'un-autre-plan' } 3))
+    Clic-Droit "$but, 2 new" 'ListItem'; Cliquer 'Rename'; Start-Sleep 1; Photo 'renommer-un-chantier'; Taper 'Des combats lisibles pour tous{ENTER}'
+    Verifier 'un chantier se renomme' ([bool](Attendre { (Rangement).chantiers.nom -contains 'Des combats lisibles pour tous' } 3)); Photo 'chantier-renomme'
+}
 if ($releve) { $calque = $releve; $calque.CloseMainWindow() | Out-Null; $calque.WaitForExit(8000) | Out-Null }
 if (-not $calque.HasExited) { $calque.Kill() }
 Verifier 'Calque retient sa fenêtre' (Test-Path "$env:CALQUE_PROFIL\reglages.json")
